@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Footer } from "@/features/navigation/ui/Footer";
-import { Header } from "@/features/navigation/ui/Header";
+import { StorefrontHeaderShell } from "@/features/navigation/ui/StorefrontHeaderShell";
 
 export default function StorefrontLayout({
   children,
@@ -9,7 +9,7 @@ export default function StorefrontLayout({
 }>) {
   return (
     <div className="flex min-h-screen flex-col">
-      <Header />
+      <StorefrontHeaderShell />
       {children}
       <Footer />
     </div>

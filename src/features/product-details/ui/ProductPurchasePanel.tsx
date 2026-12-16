@@ -13,6 +13,7 @@ import { getDiscountPercentage } from "@/entities/product/model/product.utils";
 import { ProductBadge } from "@/entities/product/ui/ProductBadge";
 import { ProductPrice } from "@/entities/product/ui/ProductPrice";
 import { VariantSelector } from "@/entities/product/ui/VariantSelector";
+import { useCartStore } from "@/features/cart/model/cart.store";
 import { Button, IconButton } from "@/shared/ui";
 
 export interface AddToBagPayload {
@@ -62,7 +63,13 @@ export function ProductPurchasePanel({
     if (!matchedVariant || !matchedVariant.available) {
       return;
     }
-    onAddToBag?.({ product, variant: matchedVariant, quantity });
+    if (onAddToBag) {
+      onAddToBag({ product, variant: matchedVariant, quantity });
+    } else {
+      const { addItem, openDrawer } = useCartStore.getState();
+      addItem(product.id, matchedVariant.id, quantity);
+      openDrawer();
+    }
     setJustAdded(true);
   };
 
