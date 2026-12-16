@@ -41,11 +41,11 @@ Motion must be **purposeful, editorial, and calm** — never random bouncing or 
 - **Single Source of Truth:** Centralize durations, editorial easing curves (e.g. `[0.22, 1, 0.36, 1]`), stagger intervals, and spring presets in `animation.config.ts`.
 - **Allowed Animated Properties:** Only `transform`, `opacity`, and Motion `layoutId`. Never animate `width`, `height`, `top`, `left`, or `margin`.
 - **Section Strategy:**
-  - **Hero:** Choreographed staggered headline/media entrance without blocking CTA or navigation.
-  - **Category Filter & Swatches:** Smooth `layoutId` pill/indicator transitions.
-  - **Product Cards & Details:** Crossfade gallery, hover/tap image swap, `ImageMagnifier` zoom, instant slide-over `CartDrawer`.
+  - **Studio Hero:** Asymmetric studio-framed composition with masked headline reveal, subtle media settle, and desktop scroll depth without blocking CTA or navigation.
+  - **Orbital & Lookbook Showcase (`RunwayShowcase`):** Desktop `Orbital` (`Circle` → Click Rotation & Radial Arc Zoom + Floating Dark Preview Card → `layoutId` `"Open"` Quick-Inspect Morph) ↔ `Grid` toggle; mobile touch rail + bottom-docked preview sheet.
+  - **Category Filter & Cards:** Smooth `layoutId` pill/swatch indicator transitions, `AnimatePresence` filtered grid, and data-driven dimensional hover motion (`Product.motionPreset`: `"turn" | "pack-drop" | "precision" | "tilt"`) with `actionSlot` always accessible.
+  - **Product Details:** Swipeable directional gallery, circular texture magnifying loupe (`ImageMagnifier`), `"Front / Detail"` flip toggle, variant-synced image/price transitions, tactile Add-to-Bag micro-drop, and `font-mono` expandable specification accordions.
   - **Checkout:** Calm, minimal validation & summary transitions only — no parallax or distracting motion.
-  - **Optional Showcases (`RunwayShowcase`, `OrbitalRingShowcase`):** Enabled via `src/data/homepage/homepage.data.ts` only when fitting the store's category.
 - **Desktop vs. Mobile Parity:**
   - Desktop: pointer/hover reveals, optional layered parallax, optional `MagneticInteraction`.
   - Mobile: touch/swipe rails, lightweight vertical reveals, and vertical fallbacks for pinned/horizontal desktop sequences.

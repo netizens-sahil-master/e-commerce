@@ -3,6 +3,15 @@ import type { Product } from "@/entities/product/model/product.types";
 import { categoriesData } from "@/data/categories/categories.data";
 import { productsData } from "./products.data";
 
+/**
+ * Catalog Repository Boundary
+ *
+ * Currently backed by static local demo data (products.data.ts, categories.data.ts).
+ * When integrating a live backend/CMS API, convert these functions to `async`
+ * (fetch + map + validate with Zod) and `await` them in Server Components
+ * (HomePage, /products/[slug]/page.tsx). UI components and entities remain unchanged.
+ */
+
 export function getAllProducts(): Product[] {
   return productsData;
 }

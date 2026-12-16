@@ -1,6 +1,15 @@
-export { Button, type ButtonProps } from "./primitives/Button";
+export {
+  Button,
+  type ButtonProps,
+  type ButtonSize,
+  type ButtonVariant,
+} from "./primitives/Button";
 export { IconButton, type IconButtonProps } from "./primitives/IconButton";
-export { Badge, type BadgeProps } from "./primitives/Badge";
+export {
+  Badge,
+  type BadgeProps,
+  type BadgeVariant,
+} from "./primitives/Badge";
 export { Input, type InputProps } from "./primitives/Input";
 export { Select, type SelectProps } from "./primitives/Select";
 export { Checkbox, type CheckboxProps } from "./primitives/Checkbox";
@@ -10,6 +19,10 @@ export { Skeleton, type SkeletonProps } from "./primitives/Skeleton";
 
 export { AppImage, type AppImageProps } from "./media/AppImage";
 export { AppVideo, type AppVideoProps } from "./media/AppVideo";
+export {
+  ImageMagnifier,
+  type ImageMagnifierProps,
+} from "./media/ImageMagnifier";
 export {
   MediaFrame,
   type MediaFrameProps,

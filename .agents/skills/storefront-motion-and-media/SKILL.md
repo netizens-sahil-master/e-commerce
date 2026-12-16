@@ -8,25 +8,30 @@ description: >-
 
 ## Media Rules (`AppImage`, `AppVideo`, `MediaFrame`)
 - **Zero Layout Shift (CLS = 0):** Always wrap `AppImage` and `AppVideo` inside a fixed-aspect `MediaFrame`.
-- **Images:** Use local `.webp` / `.avif` under `public/media/`. Pass accurate `sizes`. Set `priority` / eager loading **ONLY** on the above-the-fold hero image.
-- **Videos:** Compressed `.mp4` (H.264, `1–4 MB` max) + `.webp` `poster`.
-  - Below-the-fold videos MUST use `preload="none"` and `IntersectionObserver` to play only near the viewport.
-  - When `prefers-reduced-motion: reduce` is active, render the `poster` image instead of auto-playing video.
+- **Real Studio Media Only (No Gradient Placeholders):** Production & presentation builds must use real high-resolution studio `.webp`/`.avif` photography matched seamlessly to `--color-bg`/`--color-surface`, and crisp compressed H.264 `.mp4` (`1–4 MB`) + `.webp` `poster` assets under `public/media/`. Pass accurate `sizes`, and set `priority` **ONLY** on the above-the-fold hero image.
+- **Videos:** Below-the-fold videos MUST use `preload="none"` and `IntersectionObserver` to play only near the viewport. When `prefers-reduced-motion: reduce` is active, render the `poster` image instead of auto-playing video.
 
 ## Global Motion Language (`src/shared/animations/animation.config.ts`)
-Centralize durations, editorial easing curves, stagger intervals, and spring presets in `animation.config.ts`. Keep shared primitives minimal and composable: `Reveal`, `Stagger`, `TextReveal`, `Parallax`, `PageTransition`, `ScrollSection`, `MagneticInteraction` (desktop-only).
+Centralize durations, editorial easing curves, stagger intervals, and spring presets (`pill`, `drawer`, `orbital`, `dimensional`) in `animation.config.ts`. Keep shared primitives composable: `Reveal`, `Stagger`, `TextReveal`, `ImageReveal`, `HairlineRule`, `ScrollSection`, `Parallax`, `PageTransition`, `MagneticInteraction` (desktop-only).
+
+## Data-Driven Dimensional & Variant Presets (Category-Agnostic)
+Never write `if (category === ...)` conditionals. Drive specialized interactive choreography from `Product.motionPreset` (`"turn" | "pack-drop" | "precision" | "tilt"`):
+- **`"turn"` (garments/wearables):** 3D perspective hover turn (`rotateY`/`rotateZ`) + smooth front-to-back/detail crossfade & PDP `"Front / Detail"` flip toggle.
+- **`"pack-drop"` (pantry/consumables):** Pack-weight/size tier price roll (`AnimatePresence`) + tactile floating pack-into-bag drop confirmation on Add to Bag.
+- **`"precision"` (electronics/instruments):** Color/tier selection triggers radial swatch halo pulse, dimensional angle shift, and rolling price/spec transitions.
+- **`"tilt"` (home/objects default):** Smooth pointer-tracked 3D perspective tilt + secondary angle crossfade.
 
 ## Performance & Library Rules
-1. **Allowed Properties:** Animate **only `transform`, `opacity`, and Motion `layoutId`**.
-2. **Motion vs. GSAP:** Use Motion (`motion/react`) as primary. Use GSAP + `@gsap/react` (Phase 5 optional) ONLY for pinned/scrubbed scroll timelines (`RunwayShowcase`, `OrbitalRingShowcase`). **NEVER animate the same property on the same element with both Motion and GSAP.**
-3. **Lenis (Phase 5 optional):** Must disable under `prefers-reduced-motion: reduce` and sync cleanly with GSAP `ScrollTrigger`. Zero scroll-jacking.
-4. **Cleanup:** Always clean up GSAP `gsap.context()`, `ScrollTrigger` instances, and `IntersectionObserver`s on unmount.
-5. **Accessibility:** Root `src/app/layout.tsx` wraps the app in `<MotionConfig reducedMotion="user">`.
+1. **Allowed Properties:** Animate **only `transform` (including 3D `perspective`/`rotateX`/`rotateY`/`rotateZ`/`scale`), `opacity`, and Motion `layoutId`**.
+2. **Motion vs. GSAP:** Use Motion (`motion/react`) as primary. Avoid adding GSAP/Lenis unless a sequence cannot be built cleanly in Motion. **NEVER animate the same property on the same element with both Motion and GSAP.**
+3. **Cleanup:** Always clean up observers and motion values on unmount.
+4. **Accessibility:** Root `src/app/layout.tsx` wraps the app in `<MotionConfig reducedMotion="user">`.
 
 ## Section-Specific Motion & Mobile Parity
-- **Hero:** Staggered headline/media entrance without blocking CTA or nav.
-- **Category Filter & Swatches:** `layoutId` pill/indicator transitions.
-- **Product Details:** Crossfade gallery, `ImageMagnifier` zoom, instant slide-over `CartDrawer`.
+- **Hero:** Studio-framed asymmetric editorial entrance with masked headline, gentle media settle, and subtle scroll-linked depth without blocking CTA or nav.
+- **Orbital & Lookbook Showcase (`RunwayShowcase`):** Desktop `Orbital` (`Circle` → Click Rotation & Radial Arc Zoom + Floating Dark Card → `layoutId` `"Open"` Quick-Inspect Morph) ↔ `Grid` toggle; mobile opens in a touch-swipeable arc/rail with a bottom-docked preview sheet.
+- **Category Filter & Swatches:** `layoutId` pill/swatch ring transitions + `AnimatePresence` grid filtering + dual-image hover crossfades.
+- **Product Details:** Directional swipeable gallery, `ImageMagnifier` circular texture loupe + lightbox, `layoutId` variant pills, animated price roll, Add-to-Bag micro-drop, and `font-mono` expandable specification accordions.
 - **Checkout:** Calm, minimal validation/summary transitions only — no parallax.
-- **Mobile Parity:** Desktop supports hover/parallax; mobile uses touch/swipe rails, lightweight vertical reveals, and vertical fallbacks for pinned/horizontal desktop sequences. Never gate an essential action behind hover.
+- **Mobile Parity:** Desktop supports hover/3D pointer tilt/loupe; mobile uses touch/swipe rails, bottom sheets, and lightweight vertical reveals. Never gate an essential action behind hover.
 
