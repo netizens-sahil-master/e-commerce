@@ -9,8 +9,9 @@
    - Search `src/shared/lib/`, `src/shared/hooks/`, `src/entities/*/model/` before creating a new utility or hook.
    - Never duplicate price formatting (use `formatMoney()`), class merging (use `cn()`), or variant matching logic (use `product.selectors.ts`).
 
-3. **YAGNI & Lean Code:**
+3. **YAGNI, Lean Code & Explicit Error Handling:**
    - Zero dead code, unused imports, commented-out blocks, or speculative abstractions.
+   - **Never write empty or blind `catch` blocks** (`catch {}` or `.catch(() => {})`). Always narrow expected errors explicitly (e.g., `error instanceof DOMException && (error.name === "AbortError" || error.name === "NotAllowedError")`) and log or handle unexpected errors.
    - Keep functions small, single-purpose, and shallow (prefer early returns over nested `if/else`).
 
 4. **Naming & Clarity:**

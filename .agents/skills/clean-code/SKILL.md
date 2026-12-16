@@ -25,5 +25,6 @@ description: >-
 - **NO raw `next/image` or `next/link` imports** outside `src/shared/ui/`.
 - **NO category conditionals** (`if (category === "clothing")`).
 - **NO dead code**, unused imports, or commented-out blocks.
+- **NO empty or blind `catch` blocks** (`catch {}` / `.catch(() => {})`) — narrow expected errors explicitly and log/handle unexpected ones.
 - **NO floating-point money** — always integer minor units (`amountMinor`).
 
