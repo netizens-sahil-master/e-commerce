@@ -1,4 +1,5 @@
 import { homepageData } from "@/data/homepage/homepage.data";
+import { looksData } from "@/data/looks/looks.data";
 import {
   getAllCategories,
   getAllProducts,
@@ -21,6 +22,7 @@ export function HomePage() {
         categories={categories}
         products={products}
         featuredProducts={featuredProducts}
+        looks={looksData}
       />
     </main>
   );

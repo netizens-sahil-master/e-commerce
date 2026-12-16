@@ -53,10 +53,19 @@ export interface BrandStoryConfig {
   pillars: BrandPillar[];
 }
 
+export interface RunwayShowcaseConfig {
+  type: "runway-showcase";
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}
+
 export type HomeSectionConfig =
   | HeroSectionConfig
   | CategoryShowcaseConfig
   | FeaturedProductsConfig
   | EditorialSectionConfig
+  | RunwayShowcaseConfig
   | BrandStoryConfig;
 

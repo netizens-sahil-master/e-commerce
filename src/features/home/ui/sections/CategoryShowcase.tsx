@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion } from "motion/react";
 import type { Category } from "@/entities/category/model/category.types";
 import { CategoryPill } from "@/entities/category/ui/CategoryPill";
 import type { Product } from "@/entities/product/model/product.types";
 import { ProductCard } from "@/entities/product/ui/ProductCard";
 import type { CategoryShowcaseConfig } from "@/features/home/model/homepage.types";
+import { animationConfig, Reveal, TextReveal } from "@/shared/animations";
 import { AppLink, Button, Container, EmptyState, Grid, Section } from "@/shared/ui";
 
 export interface CategoryShowcaseProps {
@@ -38,15 +40,21 @@ export function CategoryShowcase({
       <Container>
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-fg-muted">
-              {config.eyebrow}
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              {config.title}
-            </h2>
-            <p className="mt-2 max-w-xl text-sm text-fg-muted">
-              {config.subtitle}
-            </p>
+            <Reveal>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] text-fg-muted">
+                {config.eyebrow}
+              </p>
+            </Reveal>
+            <TextReveal className="mt-2">
+              <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+                {config.title}
+              </h2>
+            </TextReveal>
+            <Reveal delay={0.08}>
+              <p className="mt-2 max-w-xl text-sm text-fg-muted">
+                {config.subtitle}
+              </p>
+            </Reveal>
           </div>
 
           <div
@@ -88,18 +96,28 @@ export function CategoryShowcase({
           ) : (
             <Grid cols={4}>
               {filteredProducts.map((product) => (
-                <ProductCard
+                <motion.div
                   key={product.id}
-                  product={product}
-                  actionSlot={
-                    <AppLink
-                      href={`/products/${product.slug}`}
-                      className="text-xs font-medium uppercase tracking-wider text-fg underline-offset-4 hover:underline"
-                    >
-                      View
-                    </AppLink>
-                  }
-                />
+                  layout
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: animationConfig.duration.base,
+                    ease: animationConfig.ease.editorial,
+                  }}
+                >
+                  <ProductCard
+                    product={product}
+                    actionSlot={
+                      <AppLink
+                        href={`/products/${product.slug}`}
+                        className="text-xs font-medium uppercase tracking-wider text-fg underline-offset-4 hover:underline"
+                      >
+                        View
+                      </AppLink>
+                    }
+                  />
+                </motion.div>
               ))}
             </Grid>
           )}

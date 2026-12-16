@@ -47,6 +47,13 @@ export const homepageData: HomeSectionConfig[] = [
     subtitle: "Discover our signature pieces across apparel, pantry, and home.",
   },
   {
+    type: "runway-showcase",
+    id: "lookbook",
+    eyebrow: "Seasonal Lookbook",
+    title: "Studies in form and texture",
+    subtitle: "A curated horizontal gallery on desktop, adaptive grid on mobile.",
+  },
+  {
     type: "brand-story",
     id: "story",
     eyebrow: "Our Ethos",

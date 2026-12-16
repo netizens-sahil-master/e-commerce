@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
-import { animationConfig } from "@/shared/animations/animation.config";
+import { animationConfig, MagneticInteraction } from "@/shared/animations";
 import { AppImage, AppLink, Button, Container, MediaFrame } from "@/shared/ui";
 
 export interface HeroSectionProps {
@@ -47,34 +47,92 @@ export function HeroSection({ config }: HeroSectionProps) {
         <div className="absolute inset-0 flex items-end">
           <Container className="pb-10 sm:pb-16 lg:pb-20">
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: animationConfig.duration.hero,
-                ease: animationConfig.ease.editorial,
+              initial="hidden"
+              animate="visible"
+              variants={{
+                hidden: {},
+                visible: {
+                  transition: {
+                    staggerChildren: animationConfig.stagger.base,
+                  },
+                },
               }}
               className="max-w-2xl text-fg-inverse"
             >
-              <p className="text-xs font-medium uppercase tracking-[0.22em] text-fg-inverse/80">
+              <motion.p
+                variants={{
+                  hidden: { opacity: 0, y: 12 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: animationConfig.duration.base,
+                      ease: animationConfig.ease.editorial,
+                    },
+                  },
+                }}
+                className="text-xs font-medium uppercase tracking-[0.22em] text-fg-inverse/80"
+              >
                 {config.eyebrow}
-              </p>
-              <h1 className="mt-3 font-serif text-3xl leading-[1.08] font-medium tracking-tight sm:text-5xl lg:text-6xl">
+              </motion.p>
+              <motion.h1
+                variants={{
+                  hidden: { opacity: 0, y: 16 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: animationConfig.duration.hero,
+                      ease: animationConfig.ease.editorial,
+                    },
+                  },
+                }}
+                className="mt-3 font-serif text-3xl leading-[1.08] font-medium tracking-tight sm:text-5xl lg:text-6xl"
+              >
                 {config.title}
-              </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-fg-inverse/85 sm:text-base">
+              </motion.h1>
+              <motion.p
+                variants={{
+                  hidden: { opacity: 0, y: 14 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: animationConfig.duration.slow,
+                      ease: animationConfig.ease.editorial,
+                    },
+                  },
+                }}
+                className="mt-4 max-w-xl text-sm leading-relaxed text-fg-inverse/85 sm:text-base"
+              >
                 {config.subtitle}
-              </p>
-              <div className="mt-6">
-                <AppLink href={config.ctaHref}>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="bg-bg text-fg hover:bg-surface"
-                  >
-                    {config.ctaLabel}
-                  </Button>
-                </AppLink>
-              </div>
+              </motion.p>
+              <motion.div
+                variants={{
+                  hidden: { opacity: 0, y: 12 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: animationConfig.duration.base,
+                      ease: animationConfig.ease.editorial,
+                    },
+                  },
+                }}
+                className="mt-6"
+              >
+                <MagneticInteraction>
+                  <AppLink href={config.ctaHref}>
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      className="bg-bg text-fg hover:bg-surface"
+                    >
+                      {config.ctaLabel}
+                    </Button>
+                  </AppLink>
+                </MagneticInteraction>
+              </motion.div>
             </motion.div>
           </Container>
         </div>
