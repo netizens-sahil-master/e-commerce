@@ -20,6 +20,10 @@ export { Skeleton, type SkeletonProps } from "./primitives/Skeleton";
 export { AppImage, type AppImageProps } from "./media/AppImage";
 export { AppVideo, type AppVideoProps } from "./media/AppVideo";
 export {
+  ImageMagnifier,
+  type ImageMagnifierProps,
+} from "./media/ImageMagnifier";
+export {
   MediaFrame,
   type MediaFrameProps,
   type MediaAspectRatio,
