@@ -52,6 +52,8 @@ export type ProductAttribute = {
   value: string;
 };
 
+export type ProductMotionPreset = "turn" | "pack-drop" | "precision" | "tilt";
+
 export type Product = {
   id: string;
   slug: string;
@@ -66,6 +68,7 @@ export type Product = {
   optionGroups: ProductOptionGroup[];
   variants: ProductVariant[];
   attributes: ProductAttribute[];
+  motionPreset?: ProductMotionPreset;
   featured?: boolean;
   isNew?: boolean;
 };
