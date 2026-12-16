@@ -29,4 +29,5 @@ The exact same codebase must support **Clothing** (`Size: S/M/L/XL`, `Colour`), 
    - Provide `resolveVariantPrice(product, variant)` and `isOptionValueAvailable(product, currentSelection, groupId, valueId)`.
 3. **Repository Isolation (`src/data/products/product.repository.ts`):**
    - Features read catalog data through repository functions (`getAllProducts`, `getProductBySlug`, `getRelatedProducts`, `getProductsByCategory`), never importing raw arrays directly into UI components.
+   - **API Migration Note:** Currently backed by static local demo arrays (`products.data.ts`, `categories.data.ts`). When integrating a live API/CMS, convert `product.repository.ts` functions to `async` (fetching + mapping + validating with Zod) and `await` them in Server Components (`HomePage`, `/products/[slug]/page.tsx`)—keeping `entities/` and UI components unchanged.
 

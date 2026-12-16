@@ -39,5 +39,5 @@ All catalog, category, homepage, and lookbook data live in `src/data/`:
 - `src/data/homepage/homepage.data.ts` — Ordered `HomeSectionConfig[]` controlling which sections (`hero`, `category-showcase`, `featured-products`, `editorial`, `runway-showcase`, `orbital-ring-showcase`, `brand-story`) render on `/`
 - `src/data/looks/looks.data.ts` — Optional lookbook pairings for `RunwayShowcase`
 
-**Why:** Swapping local `.ts` files for a headless CMS or REST/GraphQL API later only requires updating `product.repository.ts` — zero changes to `features/` or `entities/`.
+**Why:** Swapping local `.ts` files for a headless CMS or REST/GraphQL API later only requires updating `product.repository.ts` (making its queries `async` with `fetch` + Zod validation and `await`ing them in Server Components like `HomePage` and `/products/[slug]/page.tsx`) — zero changes to `entities/` or UI components.
 
