@@ -47,7 +47,7 @@ export function ProductInteractiveShowcase({
 
   return (
     <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
-      <div className="lg:col-span-7">
+      <div className="min-w-0 lg:col-span-7">
         <ProductGallery
           media={product.media}
           activeMediaId={activeMediaId}
@@ -55,7 +55,7 @@ export function ProductInteractiveShowcase({
         />
       </div>
 
-      <div className="lg:col-span-5">
+      <div className="min-w-0 lg:col-span-5">
         <div className="lg:sticky lg:top-24">
           <ProductPurchasePanel
             product={product}
