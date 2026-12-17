@@ -59,6 +59,7 @@ export function RenderHomeSections({
                 key={section.id}
                 config={section}
                 looks={looks}
+                products={products}
               />
             );
           case "brand-story":

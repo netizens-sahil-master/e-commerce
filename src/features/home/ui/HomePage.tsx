@@ -5,6 +5,7 @@ import {
   getAllProducts,
   getFeaturedProducts,
 } from "@/data/products/product.repository";
+import { PageTransition } from "@/shared/animations";
 import { RenderHomeSections } from "./RenderHomeSections";
 
 /**
@@ -17,13 +18,15 @@ export function HomePage() {
 
   return (
     <main className="flex-1">
-      <RenderHomeSections
-        sections={homepageData}
-        categories={categories}
-        products={products}
-        featuredProducts={featuredProducts}
-        looks={looksData}
-      />
+      <PageTransition>
+        <RenderHomeSections
+          sections={homepageData}
+          categories={categories}
+          products={products}
+          featuredProducts={featuredProducts}
+          looks={looksData}
+        />
+      </PageTransition>
     </main>
   );
 }

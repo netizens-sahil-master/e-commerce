@@ -8,7 +8,7 @@ const rawCategories: Category[] = [
     name: "Apparel",
     description: "Breathable natural-fiber garments tailored for daily wear.",
     image: {
-      src: "/media/categories/apparel.webp",
+      src: "/media/studio/categories/apparel.webp",
       alt: "Editorial natural-fiber apparel collection",
     },
   },
@@ -18,7 +18,7 @@ const rawCategories: Category[] = [
     name: "Pantry & Spices",
     description: "Single-origin harvests stone-ground in small batches.",
     image: {
-      src: "/media/categories/pantry.webp",
+      src: "/media/studio/categories/pantry.webp",
       alt: "Single-origin Kashmiri spices and pantry staples",
     },
   },
@@ -28,7 +28,7 @@ const rawCategories: Category[] = [
     name: "Home Objects",
     description: "Tactile ceramic and stoneware essentials for slow rituals.",
     image: {
-      src: "/media/categories/objects.webp",
+      src: "/media/studio/categories/objects.webp",
       alt: "Minimalist stoneware and pour-over home objects",
     },
   },

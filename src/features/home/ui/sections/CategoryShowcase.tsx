@@ -7,7 +7,12 @@ import { CategoryPill } from "@/entities/category/ui/CategoryPill";
 import type { Product } from "@/entities/product/model/product.types";
 import { ProductCard } from "@/entities/product/ui/ProductCard";
 import type { CategoryShowcaseConfig } from "@/features/home/model/homepage.types";
-import { animationConfig, Reveal, TextReveal } from "@/shared/animations";
+import {
+  animationConfig,
+  HairlineRule,
+  Reveal,
+  TextReveal,
+} from "@/shared/animations";
 import { AppLink, Button, Container, EmptyState, Grid, Section } from "@/shared/ui";
 
 export interface CategoryShowcaseProps {
@@ -17,7 +22,8 @@ export interface CategoryShowcaseProps {
 }
 
 /**
- * Interactive category filter section using Motion layoutId pills.
+ * Interactive category filter section using Motion layoutId pills and
+ * staggered AnimatePresence card transitions.
  */
 export function CategoryShowcase({
   config,
@@ -38,13 +44,19 @@ export function CategoryShowcase({
   return (
     <Section id={config.id} className="scroll-mt-20">
       <Container>
+        <HairlineRule className="mb-8" />
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <Reveal>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] text-fg-muted">
-                {config.eyebrow}
-              </p>
-            </Reveal>
+            <div className="flex items-center gap-3">
+              <Reveal>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+                  {config.eyebrow}
+                </p>
+              </Reveal>
+              <span className="font-mono text-[11px] text-fg-muted/80 tabular-nums">
+                · {String(filteredProducts.length).padStart(2, "0")} pieces
+              </span>
+            </div>
             <TextReveal className="mt-2">
               <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
                 {config.title}
@@ -60,7 +72,7 @@ export function CategoryShowcase({
           <div
             role="group"
             aria-label="Filter products by category"
-            className="flex flex-wrap gap-1.5 rounded-pill border border-border bg-surface/70 p-1"
+            className="flex flex-wrap gap-1.5 rounded-pill border border-border bg-surface p-1"
           >
             <CategoryPill
               label="All"
@@ -95,15 +107,16 @@ export function CategoryShowcase({
             />
           ) : (
             <Grid cols={4}>
-              {filteredProducts.map((product) => (
+              {filteredProducts.map((product, index) => (
                 <motion.div
                   key={product.id}
                   layout
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, y: 14, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{
                     duration: animationConfig.duration.base,
                     ease: animationConfig.ease.editorial,
+                    delay: index * animationConfig.stagger.tight,
                   }}
                 >
                   <ProductCard
@@ -126,4 +139,3 @@ export function CategoryShowcase({
     </Section>
   );
 }
-

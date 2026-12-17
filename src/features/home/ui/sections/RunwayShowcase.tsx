@@ -1,78 +1,541 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
 import type { EditorialLook } from "@/data/looks/looks.data";
+import {
+  findMatchingVariant,
+  getDefaultSelection,
+  resolveVariantPrice,
+  type VariantSelection,
+} from "@/entities/product/model/product.selectors";
+import type { Product } from "@/entities/product/model/product.types";
+import { VariantSelector } from "@/entities/product/ui/VariantSelector";
+import { useCartStore } from "@/features/cart/model/cart.store";
 import type { RunwayShowcaseConfig } from "@/features/home/model/homepage.types";
-import { Reveal, TextReveal } from "@/shared/animations";
+import {
+  animationConfig,
+  HairlineRule,
+  Reveal,
+  TextReveal,
+} from "@/shared/animations";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
-import { AppImage, AppLink, Container, Grid, MediaFrame, Section } from "@/shared/ui";
+import { formatMoney } from "@/shared/lib/formatters";
+import { cn } from "@/shared/lib/utils";
+import {
+  AppImage,
+  AppLink,
+  Button,
+  Grid,
+  IconButton,
+  MediaFrame,
+  Section,
+} from "@/shared/ui";
 
 export interface RunwayShowcaseProps {
   config: RunwayShowcaseConfig;
   looks: EditorialLook[];
+  products?: Product[];
+}
+
+type RunwayViewMode = "orbital" | "grid";
+type OrbitalStage = "ring" | "arc" | "open";
+
+function extractSlug(href: string): string {
+  const parts = href.split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? "";
+}
+
+function getCircularOffset(index: number, activeIndex: number, total: number): number {
+  if (total === 0) return 0;
+  let diff = (index - activeIndex) % total;
+  if (diff > total / 2) diff -= total;
+  if (diff < -total / 2) diff += total;
+  return diff;
+}
+
+interface FlyingBagItem {
+  id: number;
+  src: string;
+  alt: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+}
+
+interface OrbitalLookCardProps {
+  look: EditorialLook;
+  displaySrc: string;
+  stage: OrbitalStage;
+  baseAngleDeg: number;
+  smoothWheelDeg: MotionValue<number>;
+  arcX: number;
+  arcY: number;
+  cardScale: number;
+  cardOpacity: number;
+  isSelected: boolean;
+  isHovered: boolean;
+  focalRef?: React.RefObject<HTMLButtonElement | null>;
+  onHoverStart: () => void;
+  onHoverEnd: () => void;
+  onClick: () => void;
+}
+
+function OrbitalLookCard({
+  look,
+  displaySrc,
+  stage,
+  baseAngleDeg,
+  smoothWheelDeg,
+  arcX,
+  arcY,
+  cardScale,
+  cardOpacity,
+  isSelected,
+  isHovered,
+  focalRef,
+  onHoverStart,
+  onHoverEnd,
+  onClick,
+}: OrbitalLookCardProps) {
+  const ringX = useTransform(
+    smoothWheelDeg,
+    (deg) => Math.cos(((baseAngleDeg + deg) * Math.PI) / 180) * 248,
+  );
+  const ringY = useTransform(
+    smoothWheelDeg,
+    (deg) => Math.sin(((baseAngleDeg + deg) * Math.PI) / 180) * 248,
+  );
+
+  return (
+    <motion.button
+      ref={isSelected ? focalRef : undefined}
+      type="button"
+      onMouseEnter={onHoverStart}
+      onMouseLeave={onHoverEnd}
+      onClick={onClick}
+      animate={
+        stage === "ring"
+          ? { scale: cardScale, opacity: cardOpacity }
+          : { x: arcX, y: arcY, scale: cardScale, opacity: cardOpacity }
+      }
+      transition={{
+        duration:
+          stage === "ring"
+            ? animationConfig.duration.fast
+            : animationConfig.duration.slow,
+        ease: animationConfig.ease.editorial,
+      }}
+      style={
+        stage === "ring"
+          ? {
+              x: ringX,
+              y: ringY,
+              zIndex: isSelected ? 25 : isHovered ? 20 : 12,
+            }
+          : {
+              zIndex: isSelected ? 25 : isHovered ? 20 : 12,
+            }
+      }
+      className={cn(
+        "group absolute top-1/2 left-1/2 w-[264px] -translate-x-1/2 -translate-y-1/2 cursor-pointer overflow-hidden rounded-2xl border bg-surface-elevated text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        isSelected && stage !== "ring"
+          ? "border-border-strong shadow-xl"
+          : "border-border/75 hover:border-border-strong",
+      )}
+    >
+      <MediaFrame ratio="4/5" className="bg-surface">
+        <AppImage
+          src={displaySrc}
+          alt={look.image.alt}
+          fill
+          sizes="300px"
+          className="transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+        />
+      </MediaFrame>
+      <div
+        className={cn(
+          "px-3.5 py-2.5",
+          stage !== "ring" && isSelected && "sr-only",
+        )}
+      >
+        <p className="truncate font-serif text-base font-medium text-fg">
+          {look.title}
+        </p>
+      </div>
+    </motion.button>
+  );
 }
 
 /**
- * Optional lookbook showcase: scroll-linked horizontal rail on desktop,
- * clean responsive grid fallback on mobile and reduced-motion.
+ * Interactive spatial lookbook inspired by ElevenLabs Store:
+ * 60fps GPU wheel-driven orbital ring -> right-sided half-wheel arc ->
+ * left-sided Quick-Inspect panel with wave-into-bag & Next Section jump.
  */
-export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
+export function RunwayShowcase({
+  config,
+  looks,
+  products = [],
+}: RunwayShowcaseProps) {
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const orbitalStageRef = useRef<HTMLDivElement>(null);
+  const focalCardRef = useRef<HTMLButtonElement | null>(null);
+  const wheelSpinTarget = useMotionValue(0);
+  const arcWheelAccumRef = useRef<number>(0);
+  const flyingIdRef = useRef(0);
 
-  const { scrollYProgress } = useScroll({
-    target: trackRef,
-    offset: ["start end", "end start"],
+  const [viewMode, setViewMode] = useState<RunwayViewMode>("orbital");
+  const [stage, setStage] = useState<OrbitalStage>("ring");
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [flyingItems, setFlyingItems] = useState<FlyingBagItem[]>([]);
+  const [selectionByProduct, setSelectionByProduct] = useState<
+    Record<string, VariantSelection>
+  >({});
+  const [overrideMediaByProduct, setOverrideMediaByProduct] = useState<
+    Record<string, string>
+  >({});
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const smoothWheelDeg = useSpring(wheelSpinTarget, {
+    stiffness: 120,
+    damping: 22,
+    mass: 0.35,
   });
 
-  const x = useTransform(scrollYProgress, [0, 1], ["4%", "-24%"]);
-  const useHorizontalRail = isDesktop && !prefersReducedMotion;
+  useEffect(() => {
+    const el = orbitalStageRef.current;
+    if (!el || prefersReducedMotion || !isDesktop || viewMode !== "orbital") {
+      return;
+    }
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+
+      if (stage === "ring") {
+        wheelSpinTarget.set(wheelSpinTarget.get() + event.deltaY * 0.28);
+        arcWheelAccumRef.current = 0;
+        return;
+      }
+
+      // If detail panel is open, scrolling closes it and steps to next/prev piece
+      arcWheelAccumRef.current += event.deltaY;
+      const threshold = stage === "open" ? 45 : 85;
+      if (Math.abs(arcWheelAccumRef.current) >= threshold) {
+        const delta = arcWheelAccumRef.current > 0 ? 1 : -1;
+        arcWheelAccumRef.current = 0;
+        if (stage === "open") {
+          setStage("arc");
+        }
+        setActiveIndex((prev) => (prev + delta + looks.length) % looks.length);
+        setJustAddedId(null);
+      }
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", handleWheel);
+    };
+  }, [isDesktop, looks.length, prefersReducedMotion, stage, viewMode, wheelSpinTarget]);
+
+  const productBySlug = useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const product of products) {
+      map.set(product.slug, product);
+    }
+    return map;
+  }, [products]);
+
+  const activeLook = looks[activeIndex] ?? looks[0];
+  const activeProduct = activeLook
+    ? productBySlug.get(extractSlug(activeLook.href))
+    : undefined;
+
+  const activeSelection = useMemo(() => {
+    if (!activeProduct) return {};
+    return (
+      selectionByProduct[activeProduct.id] ?? getDefaultSelection(activeProduct)
+    );
+  }, [activeProduct, selectionByProduct]);
+
+  const activeVariant = activeProduct
+    ? findMatchingVariant(activeProduct, activeSelection)
+    : undefined;
+
+  const activePrice = activeProduct
+    ? resolveVariantPrice(activeProduct, activeVariant)
+    : undefined;
+
+  const isAvailable = Boolean(activeVariant && activeVariant.available);
+
+  const activeProductImages = activeProduct
+    ? activeProduct.media.filter((m) => m.type === "image")
+    : [];
+
+  const activeInspectImage = (() => {
+    if (!activeLook) return undefined;
+    if (!activeProduct) return activeLook.image;
+    const overrideId = overrideMediaByProduct[activeProduct.id];
+    const matched =
+      activeProductImages.find((m) => m.id === overrideId) ??
+      activeProductImages.find((m) => m.id === activeVariant?.mediaId) ??
+      activeProductImages[0];
+    return matched ? { src: matched.src, alt: matched.alt } : activeLook.image;
+  })();
+
+  const handleSelectOption = (groupId: string, valueId: string) => {
+    if (!activeProduct) return;
+    setJustAddedId(null);
+    const nextSelection = {
+      ...activeSelection,
+      [groupId]: valueId,
+    };
+    setSelectionByProduct((prev) => ({
+      ...prev,
+      [activeProduct.id]: nextSelection,
+    }));
+
+    const nextVariant = findMatchingVariant(activeProduct, nextSelection);
+    if (nextVariant?.mediaId) {
+      setOverrideMediaByProduct((prev) => ({
+        ...prev,
+        [activeProduct.id]: nextVariant.mediaId!,
+      }));
+    }
+  };
+
+  const handleQuickAdd = (triggerEl?: HTMLElement | null) => {
+    if (!activeProduct || !activeVariant || !activeVariant.available) return;
+    const { addItem } = useCartStore.getState();
+    addItem(activeProduct.id, activeVariant.id, 1);
+    setJustAddedId(activeVariant.id);
+
+    if (!prefersReducedMotion && activeInspectImage) {
+      const sourceEl = focalCardRef.current ?? triggerEl;
+      const bagEl = document.querySelector<HTMLElement>('[data-bag-target="true"]');
+      if (sourceEl && bagEl) {
+        const sourceRect = sourceEl.getBoundingClientRect();
+        const bagRect = bagEl.getBoundingClientRect();
+        const id = ++flyingIdRef.current;
+        setFlyingItems((prev) => [
+          ...prev,
+          {
+            id,
+            src: activeInspectImage.src,
+            alt: activeInspectImage.alt,
+            startX: sourceRect.left + sourceRect.width / 2 - 36,
+            startY: sourceRect.top + sourceRect.height / 2 - 44,
+            endX: bagRect.left + bagRect.width / 2 - 14,
+            endY: bagRect.top + bagRect.height / 2 - 14,
+          },
+        ]);
+      }
+    }
+  };
+
+  const handleGoToHero = () => {
+    const heroEl = document.getElementById("hero");
+    if (heroEl) {
+      heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const handleGoToNextSection = () => {
+    const nextEl = document.getElementById("categories");
+    if (nextEl) {
+      nextEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const selectLookDesktop = (index: number, nextStage: OrbitalStage = "arc") => {
+    setActiveIndex(index);
+    setStage(nextStage);
+    setJustAddedId(null);
+  };
+
+  const stepArc = (delta: number) => {
+    if (looks.length === 0) return;
+    setActiveIndex((prev) => (prev + delta + looks.length) % looks.length);
+    setJustAddedId(null);
+  };
+
+  if (looks.length === 0) {
+    return null;
+  }
+
+  const isPinnedOrbital = isDesktop && viewMode === "orbital" && !prefersReducedMotion;
 
   return (
-    <Section id={config.id} className="scroll-mt-20 overflow-hidden bg-surface/30">
-      <Container>
-        <div className="max-w-2xl">
-          <Reveal>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-fg-muted">
-              {config.eyebrow}
-            </p>
-          </Reveal>
-          <TextReveal className="mt-2">
-            <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-              {config.title}
-            </h2>
-          </TextReveal>
-          <Reveal delay={0.1}>
-            <p className="mt-2 text-sm text-fg-muted">{config.subtitle}</p>
-          </Reveal>
-        </div>
-      </Container>
+    <Section
+      id={config.id}
+      className={cn(
+        "scroll-mt-20 overflow-x-clip bg-surface/40",
+        isPinnedOrbital && "lg:py-0",
+      )}
+    >
+      <div
+        className={cn(isPinnedOrbital && "lg:min-h-screen")}
+      >
+      {/* Floating Wave-to-Bag Product Thumbnail Portal */}
+      <div className="pointer-events-none fixed inset-0 z-50">
+        {flyingItems.map((item) => {
+          const midX = (item.startX + item.endX) / 2 + 64;
+          const peakY = Math.min(item.startY, item.endY) - 88;
+          return (
+            <motion.div
+              key={item.id}
+              initial={{
+                x: item.startX,
+                y: item.startY,
+                scale: 1,
+                opacity: 0.96,
+              }}
+              animate={{
+                x: [item.startX, midX, item.endX],
+                y: [item.startY, peakY, item.endY],
+                scale: [1, 0.72, 0.24],
+                opacity: [0.96, 1, 0.15],
+              }}
+              transition={{
+                duration: 0.82,
+                ease: animationConfig.ease.editorial,
+              }}
+              onAnimationComplete={() => {
+                setFlyingItems((prev) =>
+                  prev.filter((entry) => entry.id !== item.id),
+                );
+              }}
+              className="fixed top-0 left-0 h-22 w-18 overflow-hidden rounded-xl border border-border-strong bg-surface shadow-2xl"
+            >
+              <AppImage
+                src={item.src}
+                alt={item.alt}
+                fill
+                sizes="72px"
+              />
+            </motion.div>
+          );
+        })}
+      </div>
 
-      <div ref={trackRef} className="mt-10">
-        {useHorizontalRail ? (
-          <motion.div
-            style={{ x }}
-            className="flex gap-6 px-10"
-          >
+      <div
+        className={cn(
+          isPinnedOrbital &&
+            "lg:sticky lg:top-0 lg:flex lg:min-h-screen lg:w-full lg:flex-col lg:justify-between",
+        )}
+      >
+      <div
+        className={cn(
+          isPinnedOrbital
+            ? "mx-auto flex w-full items-center justify-between px-6 pt-5 pb-2 lg:px-10"
+            : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8",
+        )}
+      >
+        {!isPinnedOrbital && <HairlineRule className="mb-8" />}
+        <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            <Reveal>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+                {config.eyebrow}
+              </p>
+            </Reveal>
+            {!isPinnedOrbital && (
+              <TextReveal className="mt-2">
+                <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
+                  {config.title}
+                </h2>
+              </TextReveal>
+            )}
+            <Reveal delay={0.08}>
+              <p className={cn("text-sm text-fg-muted", isPinnedOrbital ? "mt-1" : "mt-2")}>
+                {config.subtitle}
+              </p>
+            </Reveal>
+          </div>
+
+          {isDesktop && !prefersReducedMotion && (
+            <div
+              role="group"
+              aria-label="Lookbook layout mode"
+              className="inline-flex w-fit shrink-0 rounded-pill border border-border bg-surface-elevated p-1"
+            >
+              {(["orbital", "grid"] as const).map((mode) => {
+                const active = viewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setViewMode(mode);
+                      if (mode === "orbital") setStage("ring");
+                    }}
+                    className={cn(
+                      "relative rounded-pill px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors",
+                      active ? "text-accent-fg" : "text-fg-muted hover:text-fg",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="runway-view-pill"
+                        transition={animationConfig.spring.pill}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-pill bg-accent"
+                      />
+                    )}
+                    <span className="relative z-10">{mode}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          isPinnedOrbital
+            ? "w-full flex-1"
+            : "mx-auto mt-8 w-full max-w-7xl px-4 sm:px-6 lg:px-8",
+        )}
+      >
+        {prefersReducedMotion ? (
+          <Grid cols={4}>
             {looks.map((look) => (
               <AppLink
                 key={look.id}
                 href={look.href}
-                className="group w-[320px] shrink-0 overflow-hidden rounded-md border border-border/60 bg-surface-elevated transition-colors hover:border-border-strong xl:w-[360px]"
+                className="group block"
               >
-                <MediaFrame ratio="4/5">
+                <MediaFrame ratio="4/5" className="rounded-2xl bg-surface">
                   <AppImage
                     src={look.image.src}
                     alt={look.image.alt}
                     fill
-                    sizes="360px"
-                    className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    sizes="(max-width: 768px) 100vw, 25vw"
                   />
                 </MediaFrame>
-                <div className="p-4">
+                <div className="pt-3">
                   <h3 className="font-serif text-lg font-medium text-fg">
                     {look.title}
                   </h3>
@@ -82,39 +545,611 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
                 </div>
               </AppLink>
             ))}
-          </motion.div>
-        ) : (
-          <Container>
-            <Grid cols={4}>
-              {looks.map((look) => (
-                <AppLink
-                  key={look.id}
-                  href={look.href}
-                  className="group overflow-hidden rounded-md border border-border/60 bg-surface-elevated transition-colors hover:border-border-strong"
+          </Grid>
+        ) : isDesktop && viewMode === "orbital" ? (
+          /* Desktop Full-Bleed Infinite Wheel-Driven Orbital Ring -> Half-Wheel Arc -> Open Panel */
+          <div
+            ref={orbitalStageRef}
+            className="relative h-[calc(100vh-5.25rem)] min-h-[600px] w-full overflow-hidden bg-bg/60"
+          >
+            {stage === "ring" && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
+              >
+                <span className="font-serif text-[13rem] leading-none tracking-tighter text-fg/[0.025] xl:text-[17rem]">
+                  ATELIER
+                </span>
+              </div>
+            )}
+
+            {/* Full-scale circular hairline ring driven by GPU spring + right-sided half-wheel zoom */}
+            <motion.div
+              aria-hidden="true"
+              animate={
+                stage === "ring"
+                  ? {
+                      scale: 1,
+                      x: 0,
+                      opacity: 1,
+                    }
+                  : {
+                      scale: 2.8,
+                      x: -360,
+                      opacity: stage === "open" ? 0.25 : 0.75,
+                    }
+              }
+              transition={{
+                duration: animationConfig.duration.curtain,
+                ease: animationConfig.ease.editorial,
+              }}
+              style={stage === "ring" ? { rotate: smoothWheelDeg } : undefined}
+              className="pointer-events-none absolute top-1/2 left-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border-strong/55 xl:h-[620px] xl:w-[620px]"
+            />
+
+            <AnimatePresence>
+              {stage === "open" && (
+                <motion.div
+                  aria-hidden="true"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: animationConfig.duration.base }}
+                  className="pointer-events-none absolute inset-0 z-10 bg-bg/88 backdrop-blur-[2px]"
+                />
+              )}
+            </AnimatePresence>
+
+            {stage === "ring" && (
+              <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 text-center">
+                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                  Orbital Showcase
+                </p>
+                <p className="mt-1 font-serif text-base text-fg">
+                  Scroll to spin · Click to inspect
+                </p>
+              </div>
+            )}
+
+            {stage !== "ring" && (
+              <div className="absolute top-4 left-4 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStage("ring")}
+                  className="inline-flex items-center gap-1.5 rounded-pill border border-border-strong bg-surface-elevated/95 px-3.5 py-1.5 text-xs font-medium uppercase tracking-wider text-fg shadow-sm backdrop-blur-sm transition-colors hover:border-fg"
                 >
-                  <MediaFrame ratio="4/5">
-                    <AppImage
-                      src={look.image.src}
-                      alt={look.image.alt}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 25vw"
-                    />
-                  </MediaFrame>
-                  <div className="p-4">
-                    <h3 className="font-serif text-lg font-medium text-fg">
-                      {look.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-fg-muted">
-                      {look.caption}
-                    </p>
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Orbital Ring</span>
+                </button>
+                <div className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface-elevated/90 p-0.5 backdrop-blur-sm">
+                  <IconButton
+                    aria-label="Previous look in arc"
+                    onClick={() => stepArc(-1)}
+                    className="h-7 w-7"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </IconButton>
+                  <IconButton
+                    aria-label="Next look in arc"
+                    onClick={() => stepArc(1)}
+                    className="h-7 w-7"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </IconButton>
+                </div>
+              </div>
+            )}
+
+            {/* Upright crisp orbital/arc look cards (GPU-driven ring spin + right-sided half-wheel) */}
+            {looks.map((look, index) => {
+              const matchedProduct = productBySlug.get(extractSlug(look.href));
+              const secondaryImg = matchedProduct?.media.find(
+                (m) => m.type === "image" && m.src !== look.image.src,
+              );
+              const isSelected = index === activeIndex;
+              const isHovered = hoveredIndex === index;
+
+              const baseAngleDeg = (index - activeIndex) * (360 / looks.length);
+              const arcOffset = getCircularOffset(index, activeIndex, looks.length);
+              const arcX =
+                arcOffset === 0
+                  ? -210
+                  : -315 - Math.abs(arcOffset) * 32;
+              const arcY = arcOffset * 385;
+
+              const cardScale =
+                stage === "ring"
+                  ? isHovered
+                    ? 0.62
+                    : 0.56
+                  : isSelected
+                    ? 1.04
+                    : 0.52;
+
+              const cardOpacity =
+                stage === "open"
+                  ? isSelected
+                    ? 1
+                    : 0.16
+                  : stage === "arc"
+                    ? isSelected
+                      ? 1
+                      : Math.abs(arcOffset) <= 1
+                        ? 0.65
+                        : 0
+                    : 1;
+
+              const displaySrc =
+                stage === "open" && isSelected && activeInspectImage
+                  ? activeInspectImage.src
+                  : isHovered && secondaryImg
+                    ? secondaryImg.src
+                    : look.image.src;
+
+              return (
+                <OrbitalLookCard
+                  key={look.id}
+                  look={look}
+                  displaySrc={displaySrc}
+                  stage={stage}
+                  baseAngleDeg={baseAngleDeg}
+                  smoothWheelDeg={smoothWheelDeg}
+                  arcX={arcX}
+                  arcY={arcY}
+                  cardScale={cardScale}
+                  cardOpacity={cardOpacity}
+                  isSelected={isSelected}
+                  isHovered={isHovered}
+                  focalRef={focalCardRef}
+                  onHoverStart={() => setHoveredIndex(index)}
+                  onHoverEnd={() => setHoveredIndex(null)}
+                  onClick={() => {
+                    if (stage === "ring") {
+                      selectLookDesktop(index, "arc");
+                    } else if (!isSelected) {
+                      selectLookDesktop(index, "arc");
+                    } else {
+                      setStage(stage === "open" ? "arc" : "open");
+                    }
+                  }}
+                />
+              );
+            })}
+
+            {/* Focal Thumbnail Switcher when stage === "open" (under right-sided focal product) */}
+            <AnimatePresence>
+              {stage === "open" && activeProductImages.length > 1 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{
+                    duration: animationConfig.duration.base,
+                    ease: animationConfig.ease.editorial,
+                  }}
+                  className="absolute bottom-5 left-1/2 z-30 flex -translate-x-[315px] gap-2 rounded-xl border border-border bg-surface-elevated/95 p-1.5 shadow-md backdrop-blur-sm"
+                >
+                  {activeProductImages.slice(0, 4).map((mediaItem) => {
+                    const isCurrent = activeInspectImage?.src === mediaItem.src;
+                    return (
+                      <button
+                        key={mediaItem.id}
+                        type="button"
+                        aria-label={`Preview ${mediaItem.alt}`}
+                        onClick={() => {
+                          if (!activeProduct) return;
+                          setOverrideMediaByProduct((prev) => ({
+                            ...prev,
+                            [activeProduct.id]: mediaItem.id,
+                          }));
+                        }}
+                        className={cn(
+                          "relative h-12 w-10 overflow-hidden rounded-md border transition-opacity",
+                          isCurrent
+                            ? "border-accent opacity-100 ring-1 ring-accent"
+                            : "border-border opacity-70 hover:opacity-100",
+                        )}
+                      >
+                        <AppImage
+                          src={mediaItem.src}
+                          alt={mediaItem.alt}
+                          fill
+                          sizes="48px"
+                        />
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Left-Hand Floating Dark Preview Card -> Smooth Open Panel */}
+            <AnimatePresence mode="wait">
+              {stage === "arc" && activeLook && (
+                <motion.div
+                  key={`arc-card-${activeLook.id}`}
+                  initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                  transition={{
+                    duration: animationConfig.duration.base,
+                    ease: animationConfig.ease.editorial,
+                  }}
+                  className="absolute top-1/2 right-6 z-30 w-full max-w-[385px] -translate-y-1/2 rounded-2xl bg-accent p-4 text-accent-fg shadow-2xl"
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent-fg/65">
+                        {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                        {String(looks.length).padStart(2, "0")}
+                      </p>
+                      <h3 className="mt-1 truncate font-serif text-lg font-medium text-accent-fg">
+                        {activeProduct?.name ?? activeLook.title}
+                      </h3>
+                      <p className="mt-0.5 font-mono text-xs text-accent-fg/80 tabular-nums">
+                        {activePrice
+                          ? formatMoney(activePrice.price.amountMinor, {
+                              currency: activePrice.price.currency,
+                            })
+                          : activeLook.caption}
+                      </p>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-accent-fg/70">
+                        {activeLook.caption}
+                      </p>
+                    </div>
+
+                    <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-surface">
+                      <AppImage
+                        src={activeLook.image.src}
+                        alt={activeLook.image.alt}
+                        fill
+                        sizes="80px"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setStage("open")}
+                        className="absolute inset-x-1.5 bottom-1.5 rounded-pill bg-accent px-2.5 py-1 text-center text-[10px] font-medium uppercase tracking-wider text-accent-fg shadow-md transition-opacity hover:opacity-90"
+                      >
+                        Open
+                      </button>
+                    </div>
                   </div>
-                </AppLink>
-              ))}
-            </Grid>
-          </Container>
+                </motion.div>
+              )}
+
+              {stage === "open" && activeLook && (
+                <motion.div
+                  key={`open-panel-${activeLook.id}`}
+                  initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 14, scale: 0.985 }}
+                  transition={{
+                    duration: animationConfig.duration.base,
+                    ease: animationConfig.ease.editorial,
+                  }}
+                  data-quick-inspect-panel="true"
+                  className="absolute top-6 right-6 bottom-6 z-30 flex w-full max-w-[430px] flex-col justify-between overflow-y-auto rounded-2xl bg-accent p-6 text-accent-fg shadow-2xl"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent-fg/65">
+                          Quick Inspect · {activeLook.title}
+                        </p>
+                        <h3 className="mt-1 font-serif text-2xl font-medium text-accent-fg">
+                          {activeProduct?.name ?? activeLook.title}
+                        </h3>
+                        {activePrice && (
+                          <p className="mt-1 font-mono text-base font-medium text-accent-fg tabular-nums">
+                            {formatMoney(activePrice.price.amountMinor, {
+                              currency: activePrice.price.currency,
+                            })}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setStage("arc")}
+                        className="shrink-0 rounded-pill bg-bg px-4 py-1.5 text-xs font-medium uppercase tracking-wider text-fg transition-opacity hover:opacity-90"
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <p className="mt-4 text-xs leading-relaxed text-accent-fg/80">
+                      {activeProduct?.description ?? activeLook.caption}
+                    </p>
+
+                    {activeProduct && activeProduct.optionGroups.length > 0 && (
+                      <div className="mt-5 border-t border-accent-fg/15 pt-5">
+                        <VariantSelector
+                          product={activeProduct}
+                          selection={activeSelection}
+                          onSelectOption={handleSelectOption}
+                          layoutScope="runway-open-desktop"
+                          inverse
+                        />
+                      </div>
+                    )}
+
+                    {activeProduct && activeProduct.attributes.length > 0 && (
+                      <dl className="mt-5 divide-y divide-accent-fg/15 border-y border-accent-fg/15">
+                        {activeProduct.attributes.slice(0, 3).map((attr) => (
+                          <div
+                            key={attr.label}
+                            className="flex items-center justify-between py-2 font-mono text-[11px]"
+                          >
+                            <dt className="text-accent-fg/65">{attr.label}</dt>
+                            <dd className="text-accent-fg">{attr.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+
+                  <div className="mt-6 flex flex-col gap-2.5 pt-2">
+                    {activeProduct && (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        fullWidth
+                        disabled={!isAvailable}
+                        onClick={(e) => handleQuickAdd(e.currentTarget)}
+                        className="bg-bg text-fg hover:bg-surface"
+                      >
+                        {!isAvailable ? (
+                          "Unavailable"
+                        ) : justAddedId === activeVariant?.id ? (
+                          <>
+                            <Check className="h-4 w-4" />
+                            Added to Bag
+                          </>
+                        ) : (
+                          "Add to Bag"
+                        )}
+                      </Button>
+                    )}
+                    <AppLink
+                      href={activeLook.href}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-pill border border-accent-fg/25 py-2.5 text-xs font-medium uppercase tracking-wider text-accent-fg transition-colors hover:border-accent-fg"
+                    >
+                      <span>View Full Details</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </AppLink>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Bottom-Right Navigation Controls (Hero / Next Section) */}
+            {stage !== "open" && (
+              <div className="absolute right-5 bottom-5 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleGoToHero}
+                  className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-surface-elevated/90 px-3.5 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-fg-muted shadow-sm backdrop-blur-sm transition-colors hover:border-fg hover:text-fg"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hero</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGoToNextSection}
+                  className="inline-flex items-center gap-2 rounded-pill border border-border-strong bg-surface-elevated/95 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-fg shadow-sm backdrop-blur-sm transition-colors hover:border-fg hover:bg-accent hover:text-accent-fg"
+                >
+                  <span>Next Section</span>
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Desktop Grid Mode OR Mobile / Tablet Touch Arc Rail + Bottom Dark Preview Sheet */
+          <div>
+            {isDesktop && viewMode === "grid" ? (
+              <Grid cols={4}>
+                {looks.map((look, index) => {
+                  const matchedProduct = productBySlug.get(extractSlug(look.href));
+                  const secondaryImg = matchedProduct?.media.find(
+                    (m) => m.type === "image" && m.src !== look.image.src,
+                  );
+                  return (
+                    <div key={look.id} className="group">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewMode("orbital");
+                          selectLookDesktop(index, "open");
+                        }}
+                        className="relative block w-full overflow-hidden rounded-2xl bg-surface text-left"
+                      >
+                        <MediaFrame ratio="4/5" className="bg-surface">
+                          <AppImage
+                            src={look.image.src}
+                            alt={look.image.alt}
+                            fill
+                            sizes="25vw"
+                            className={cn(
+                              "transition-transform duration-500 ease-out group-hover:scale-[1.02]",
+                              secondaryImg &&
+                                "transition-[transform,opacity] duration-400 ease-out group-hover:opacity-0",
+                            )}
+                          />
+                          {secondaryImg && (
+                            <AppImage
+                              src={secondaryImg.src}
+                              alt={secondaryImg.alt}
+                              fill
+                              sizes="25vw"
+                              className="opacity-0 transition-[transform,opacity] duration-400 ease-out group-hover:scale-[1.02] group-hover:opacity-100"
+                            />
+                          )}
+                        </MediaFrame>
+                      </button>
+                      <div className="flex items-end justify-between gap-2 pt-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate font-serif text-lg font-medium text-fg">
+                            {look.title}
+                          </h3>
+                          <p className="mt-1 line-clamp-1 text-xs text-fg-muted">
+                            {look.caption}
+                          </p>
+                        </div>
+                        <AppLink
+                          href={look.href}
+                          className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-fg underline-offset-4 hover:underline"
+                        >
+                          Open
+                        </AppLink>
+                      </div>
+                    </div>
+                  );
+                })}
+              </Grid>
+            ) : (
+              /* Mobile / Tablet Touch-Swipeable Look Rail + Bottom-Docked Dark Preview Sheet */
+              <div className="space-y-4">
+                <div
+                  role="region"
+                  aria-label="Lookbook swipe gallery"
+                  className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
+                >
+                  {looks.map((look, index) => {
+                    const isActive = index === activeIndex;
+                    return (
+                      <button
+                        key={look.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveIndex(index);
+                          setJustAddedId(null);
+                        }}
+                        className={cn(
+                          "w-[72%] shrink-0 snap-center overflow-hidden rounded-2xl border bg-surface-elevated text-left transition-colors sm:w-[44%]",
+                          isActive
+                            ? "border-accent ring-1 ring-accent"
+                            : "border-border/70 opacity-85",
+                        )}
+                      >
+                        <MediaFrame ratio="4/5" className="bg-surface">
+                          <AppImage
+                            src={look.image.src}
+                            alt={look.image.alt}
+                            fill
+                            sizes="(max-width: 640px) 75vw, 45vw"
+                          />
+                        </MediaFrame>
+                        <div className="p-3">
+                          <h3 className="truncate font-serif text-base font-medium text-fg">
+                            {look.title}
+                          </h3>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
+                            {look.caption}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeLook && (
+                  <div className="rounded-2xl bg-accent p-4 text-accent-fg shadow-lg">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent-fg/65">
+                          {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                          {String(looks.length).padStart(2, "0")}
+                        </p>
+                        <h4 className="mt-0.5 truncate font-serif text-lg font-medium">
+                          {activeProduct?.name ?? activeLook.title}
+                        </h4>
+                        {activePrice && (
+                          <p className="font-mono text-xs text-accent-fg/80 tabular-nums">
+                            {formatMoney(activePrice.price.amountMinor, {
+                              currency: activePrice.price.currency,
+                            })}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setMobileOpen((prev) => !prev)}
+                        className="rounded-pill bg-bg px-4 py-1.5 text-xs font-medium uppercase tracking-wider text-fg"
+                      >
+                        {mobileOpen ? "Close" : "Open"}
+                      </button>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {mobileOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 8 }}
+                          transition={{
+                            duration: animationConfig.duration.fast,
+                            ease: animationConfig.ease.editorial,
+                          }}
+                          className="mt-4 space-y-4 border-t border-accent-fg/15 pt-4"
+                        >
+                          <p className="text-xs leading-relaxed text-accent-fg/80">
+                            {activeProduct?.description ?? activeLook.caption}
+                          </p>
+
+                          {activeProduct && activeProduct.optionGroups.length > 0 && (
+                            <VariantSelector
+                              product={activeProduct}
+                              selection={activeSelection}
+                              onSelectOption={handleSelectOption}
+                              layoutScope="runway-open-mobile"
+                              inverse
+                            />
+                          )}
+
+                          <div className="flex flex-col gap-2">
+                            {activeProduct && (
+                              <Button
+                                variant="secondary"
+                                size="md"
+                                fullWidth
+                                disabled={!isAvailable}
+                                onClick={(e) => handleQuickAdd(e.currentTarget)}
+                                className="bg-bg text-fg hover:bg-surface"
+                              >
+                                {!isAvailable ? (
+                                  "Unavailable"
+                                ) : justAddedId === activeVariant?.id ? (
+                                  <>
+                                    <Check className="h-4 w-4" />
+                                    Added to Bag
+                                  </>
+                                ) : (
+                                  "Add to Bag"
+                                )}
+                              </Button>
+                            )}
+                            <AppLink
+                              href={activeLook.href}
+                              className="inline-flex items-center justify-center gap-1 rounded-pill border border-accent-fg/25 py-2 text-xs font-medium uppercase tracking-wider text-accent-fg"
+                            >
+                              <span>View Full Details</span>
+                              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </AppLink>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
+      </div>
+      </div>
       </div>
     </Section>
   );
 }
-

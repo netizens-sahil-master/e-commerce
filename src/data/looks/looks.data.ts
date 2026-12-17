@@ -16,7 +16,7 @@ export const looksData: EditorialLook[] = [
     caption: "220 GSM garment-washed European linen in Midnight Black.",
     href: "/products/linen-overshirt",
     image: {
-      src: "/media/products/linen-overshirt/black.webp",
+      src: "/media/studio/products/linen-overshirt/black.webp",
       alt: "Look 01 featuring Relaxed Linen Overshirt in Midnight Black",
     },
   },
@@ -26,7 +26,7 @@ export const looksData: EditorialLook[] = [
     caption: "Single-origin cold-milled Kashmiri chili in airtight packs.",
     href: "/products/kashmiri-chili-masala",
     image: {
-      src: "/media/products/kashmiri-chili-masala/main.webp",
+      src: "/media/studio/products/kashmiri-chili-masala/main.webp",
       alt: "Look 02 featuring Single-Origin Kashmiri Chili",
     },
   },
@@ -36,7 +36,7 @@ export const looksData: EditorialLook[] = [
     caption: "High-fired matte stoneware pour-over kettle.",
     href: "/products/ceramic-pourover-kettle",
     image: {
-      src: "/media/products/ceramic-pourover-kettle/main.webp",
+      src: "/media/studio/products/ceramic-pourover-kettle/main.webp",
       alt: "Look 03 featuring Stoneware Pour-Over Kettle",
     },
   },
@@ -46,7 +46,7 @@ export const looksData: EditorialLook[] = [
     caption: "Extra-fine Australian merino wool in Moss Olive.",
     href: "/products/merino-knit-beanie",
     image: {
-      src: "/media/products/merino-knit-beanie/olive.webp",
+      src: "/media/studio/products/merino-knit-beanie/olive.webp",
       alt: "Look 04 featuring Ribbed Merino Beanie in Moss Olive",
     },
   },

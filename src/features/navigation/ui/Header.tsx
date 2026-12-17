@@ -56,12 +56,13 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             {onOpenCart ? (
               <IconButton
                 aria-label={`Open shopping bag (${cartCount} items)`}
+                data-bag-target="true"
                 onClick={onOpenCart}
                 className="relative"
               >
                 <ShoppingBag className="h-5 w-5" />
                 {cartCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent px-1 text-[10px] font-medium text-accent-fg">
+                  <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent px-1 text-[10px] font-medium text-accent-fg transition-transform duration-300">
                     {cartCount}
                   </span>
                 )}
@@ -70,6 +71,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
               <AppLink
                 href="/checkout"
                 aria-label="Go to checkout"
+                data-bag-target="true"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-pill text-fg transition-colors hover:bg-surface"
               >
                 <ShoppingBag className="h-5 w-5" />

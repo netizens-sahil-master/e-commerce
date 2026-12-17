@@ -81,7 +81,11 @@ export function CartDrawer() {
               Shipping calculated at demo checkout.
             </p>
             <div className="mt-4">
-              <AppLink href="/checkout" onClick={closeDrawer}>
+              <AppLink
+                href="/checkout"
+                onClick={closeDrawer}
+                className="block w-full"
+              >
                 <Button variant="primary" size="lg" fullWidth>
                   Proceed to Checkout
                 </Button>

@@ -13,21 +13,30 @@ const rawProducts: Product[] = [
     tags: ["linen", "outerwear", "bestseller"],
     basePrice: { amountMinor: 349900, currency: "INR" },
     compareAtPrice: { amountMinor: 429900, currency: "INR" },
+    motionPreset: "turn",
     featured: true,
     isNew: true,
     media: [
       {
         id: "overshirt-main",
         type: "image",
-        src: "/media/products/linen-overshirt/main.webp",
+        src: "/media/studio/products/linen-overshirt/main.webp",
         alt: "Relaxed Linen Overshirt editorial front view",
+        width: 800,
+        height: 1000,
+      },
+      {
+        id: "overshirt-back",
+        type: "image",
+        src: "/media/studio/products/linen-overshirt/back.webp",
+        alt: "Relaxed Linen Overshirt turned back view",
         width: 800,
         height: 1000,
       },
       {
         id: "overshirt-black",
         type: "image",
-        src: "/media/products/linen-overshirt/black.webp",
+        src: "/media/studio/products/linen-overshirt/black.webp",
         alt: "Relaxed Linen Overshirt in Midnight Black",
         width: 800,
         height: 1000,
@@ -35,7 +44,7 @@ const rawProducts: Product[] = [
       {
         id: "overshirt-sand",
         type: "image",
-        src: "/media/products/linen-overshirt/sand.webp",
+        src: "/media/studio/products/linen-overshirt/sand.webp",
         alt: "Relaxed Linen Overshirt in Warm Sand",
         width: 800,
         height: 1000,
@@ -43,7 +52,7 @@ const rawProducts: Product[] = [
       {
         id: "overshirt-detail",
         type: "image",
-        src: "/media/products/linen-overshirt/detail.webp",
+        src: "/media/studio/products/linen-overshirt/detail.webp",
         alt: "Close-up of linen weave and corozo button",
         width: 800,
         height: 1000,
@@ -51,8 +60,8 @@ const rawProducts: Product[] = [
       {
         id: "overshirt-video",
         type: "video",
-        src: "/media/products/linen-overshirt/showcase.mp4",
-        poster: "/media/products/linen-overshirt/poster.webp",
+        src: "/media/studio/products/linen-overshirt/showcase.mp4",
+        poster: "/media/studio/products/linen-overshirt/poster.webp",
         alt: "Relaxed Linen Overshirt movement showcase",
       },
     ],
@@ -137,13 +146,14 @@ const rawProducts: Product[] = [
     categoryId: "pantry",
     tags: ["spices", "single-origin", "pantry"],
     basePrice: { amountMinor: 24900, currency: "INR" },
+    motionPreset: "pack-drop",
     featured: true,
     isNew: true,
     media: [
       {
         id: "chili-main",
         type: "image",
-        src: "/media/products/kashmiri-chili-masala/main.webp",
+        src: "/media/studio/products/kashmiri-chili-masala/main.webp",
         alt: "Single-Origin Kashmiri Chili pouch",
         width: 800,
         height: 1000,
@@ -151,7 +161,7 @@ const rawProducts: Product[] = [
       {
         id: "chili-250g",
         type: "image",
-        src: "/media/products/kashmiri-chili-masala/pack-250g.webp",
+        src: "/media/studio/products/kashmiri-chili-masala/pack-250g.webp",
         alt: "Kashmiri Chili 250 g tin",
         width: 800,
         height: 1000,
@@ -159,7 +169,7 @@ const rawProducts: Product[] = [
       {
         id: "chili-1kg",
         type: "image",
-        src: "/media/products/kashmiri-chili-masala/pack-1kg.webp",
+        src: "/media/studio/products/kashmiri-chili-masala/pack-1kg.webp",
         alt: "Kashmiri Chili 1 kg chef refill pack",
         width: 800,
         height: 1000,
@@ -167,8 +177,8 @@ const rawProducts: Product[] = [
       {
         id: "chili-video",
         type: "video",
-        src: "/media/products/kashmiri-chili-masala/pouring.mp4",
-        poster: "/media/products/kashmiri-chili-masala/poster.webp",
+        src: "/media/studio/products/kashmiri-chili-masala/pouring.mp4",
+        poster: "/media/studio/products/kashmiri-chili-masala/poster.webp",
         alt: "Cold-milled Kashmiri chili texture loop",
       },
     ],
@@ -237,12 +247,13 @@ const rawProducts: Product[] = [
     tags: ["ceramics", "kitchen", "minimal"],
     basePrice: { amountMinor: 289900, currency: "INR" },
     compareAtPrice: { amountMinor: 329900, currency: "INR" },
+    motionPreset: "tilt",
     featured: true,
     media: [
       {
         id: "kettle-main",
         type: "image",
-        src: "/media/products/ceramic-pourover-kettle/main.webp",
+        src: "/media/studio/products/ceramic-pourover-kettle/main.webp",
         alt: "Stoneware Pour-Over Kettle side profile",
         width: 800,
         height: 1000,
@@ -250,7 +261,7 @@ const rawProducts: Product[] = [
       {
         id: "kettle-angle",
         type: "image",
-        src: "/media/products/ceramic-pourover-kettle/angle.webp",
+        src: "/media/studio/products/ceramic-pourover-kettle/angle.webp",
         alt: "Stoneware Pour-Over Kettle angled view",
         width: 800,
         height: 1000,
@@ -281,12 +292,13 @@ const rawProducts: Product[] = [
     categoryId: "apparel",
     tags: ["wool", "accessories", "winter"],
     basePrice: { amountMinor: 149900, currency: "INR" },
+    motionPreset: "turn",
     featured: true,
     media: [
       {
         id: "beanie-main",
         type: "image",
-        src: "/media/products/merino-knit-beanie/main.webp",
+        src: "/media/studio/products/merino-knit-beanie/main.webp",
         alt: "Ribbed Merino Beanie",
         width: 800,
         height: 1000,
@@ -294,7 +306,7 @@ const rawProducts: Product[] = [
       {
         id: "beanie-charcoal",
         type: "image",
-        src: "/media/products/merino-knit-beanie/charcoal.webp",
+        src: "/media/studio/products/merino-knit-beanie/charcoal.webp",
         alt: "Ribbed Merino Beanie in Charcoal",
         width: 800,
         height: 1000,
@@ -302,7 +314,7 @@ const rawProducts: Product[] = [
       {
         id: "beanie-olive",
         type: "image",
-        src: "/media/products/merino-knit-beanie/olive.webp",
+        src: "/media/studio/products/merino-knit-beanie/olive.webp",
         alt: "Ribbed Merino Beanie in Moss Olive",
         width: 800,
         height: 1000,
