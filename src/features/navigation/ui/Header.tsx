@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -15,7 +15,8 @@ export interface HeaderProps {
 }
 
 /**
- * Top announcement ticker bar + floating glassmorphic pill navbar.
+ * Floating dark glassmorphic pill navbar.
+ * Visible across all sections and routes, hiding only when the orbital lookbook focus is active.
  */
 export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const pathname = usePathname();
@@ -24,31 +25,43 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [wishlisted, setWishlisted] = useState(false);
+  const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isHome) {
+      return;
+    }
+
+    const syncOrbitalState = () => {
+      setIsOrbitalFocused(
+        document.documentElement.classList.contains("orbital-focus"),
+      );
+    };
+
+    syncOrbitalState();
+
+    const observer = new MutationObserver(syncOrbitalState);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => observer.disconnect();
+  }, [isHome]);
+
+  const hideNavbar = isHome && isOrbitalFocused;
 
   return (
     <>
-      {/* 1. Slim Full-Width Black Top Announcement Bar */}
-      <div className="relative z-50 flex h-8 w-full items-center justify-center bg-[#0a0a0a] px-4 text-center">
-        <p className="truncate font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-white/90 sm:text-[11px]">
-          THE WINTER DISCOVERY • COMPLIMENTARY EXPEDITED SHIPPING
-        </p>
-      </div>
-
-      {/* 2. Floating Glassmorphic Pill Navbar */}
+      {/* Floating Dark Glassmorphic Pill Navbar */}
       <div
         className={cn(
-          "z-40 w-full px-2 pt-3 transition-colors sm:px-0",
-          isHome ? "fixed top-8 right-0 left-0" : "sticky top-2 pb-2",
+          "z-40 w-full px-2 pt-3 transition-all duration-500 ease-out sm:px-0",
+          isHome ? "fixed top-0 right-0 left-0" : "sticky top-2 pb-2",
+          hideNavbar && "pointer-events-none -translate-y-4 opacity-0",
         )}
       >
-        <header
-          className={cn(
-            "mx-auto flex h-13 max-w-[96%] items-center justify-between gap-3 rounded-full px-3.5 backdrop-blur-md transition-colors sm:h-14 sm:px-5",
-            isHome
-              ? "border border-white/25 bg-white/15 text-white shadow-[0_8px_32px_rgba(0,0,0,0.16)]"
-              : "border border-white/15 bg-[#0a0a0a]/80 text-white shadow-lg",
-          )}
-        >
+        <header className="mx-auto flex h-13 max-w-[96%] items-center justify-between gap-3 rounded-full border border-white/15 bg-[#0a0a0a]/85 px-3.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.22)] backdrop-blur-md transition-colors sm:h-14 sm:px-5">
           {/* Left: Mobile Menu Trigger + Brand Logo + Archive Badge */}
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
@@ -68,7 +81,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             </AppLink>
 
             <span className="hidden rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-white/90 sm:inline-flex">
-              01 / ARCHIVE
+              THE EVERYDAY STORE
             </span>
           </div>
 
@@ -111,8 +124,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                 onFocus={() => setSearchOpen(true)}
                 onBlur={() => setSearchOpen(false)}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search..."
-                aria-label="Search collection"
+                placeholder="Search general store..."
+                aria-label="Search general store"
                 className="ml-2 w-full bg-transparent text-xs text-white placeholder:text-white/65 focus:outline-none"
               />
               {searchQuery && (

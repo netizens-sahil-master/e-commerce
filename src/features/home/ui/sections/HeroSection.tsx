@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -44,30 +44,23 @@ const HERO_SLIDES: HeroSlide[] = [
   {
     id: "slide-01",
     src: "/media/studio/banners/hero-slide-01.webp",
-    alt: "Tailored camel wool trench coat in sunlit concrete courtyard",
-    sceneTitle: "The Wool Trench & Sculptural Vase — Shop the Scene",
-    productSlugs: ["linen-overshirt", "ceramic-pourover-kettle"],
+    alt: "Tailored camel wool coat in sunlit concrete architectural courtyard",
+    sceneTitle: "Tailored Outerwear & Apparel — Shop the Scene",
+    productSlugs: ["linen-overshirt", "canvas-tote"],
   },
   {
     id: "slide-02",
-    src: "/media/studio/banners/hero-slide-02.webp",
-    alt: "Minimalist architectural living space with matte ceramic vessel",
-    sceneTitle: "Stoneware Vessel & Oak Plinth — Shop the Scene",
+    src: "/media/studio/banners/hero-furniture.webp",
+    alt: "Bright Scandinavian living room with upholstered sofa, armchairs, pendant lights, and pale timber flooring",
+    sceneTitle: "Architectural Furniture & Living — Shop the Scene",
     productSlugs: ["ceramic-pourover-kettle", "walnut-pepper-mill"],
   },
   {
     id: "slide-03",
-    src: "/media/studio/banners/hero-slide-03.webp",
-    alt: "Tailored coat lapel and oak desk with ceramic cup in morning light",
-    sceneTitle: "Morning Desk & Merino Knit — Shop the Scene",
-    productSlugs: ["merino-knit-beanie", "canvas-tote"],
-  },
-  {
-    id: "slide-04",
-    src: "/media/studio/banners/hero-slide-04.webp",
-    alt: "Charcoal linen overshirt draped over sculpted oak chair",
-    sceneTitle: "Charcoal Linen & Bridle Carry — Shop the Scene",
-    productSlugs: ["linen-overshirt", "canvas-tote"],
+    src: "/media/studio/banners/hero-studio-tech.webp",
+    alt: "Modern dual-monitor creator desk setup with studio speaker, mechanical keyboard, and warm key lights",
+    sceneTitle: "Modern Audio & Studio Tech — Shop the Scene",
+    productSlugs: ["canvas-tote", "ceramic-pourover-kettle"],
   },
 ];
 
@@ -79,10 +72,39 @@ const HERO_EASE = [0.22, 1, 0.36, 1] as const;
 export function HeroSection({ config }: HeroSectionProps) {
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const isLgDesktop = useMediaQuery("(min-width: 1024px)");
+  const sectionRef = useRef<HTMLElement>(null);
+  const snapLockRef = useRef(false);
   const [stepCount, setStepCount] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [sceneModalOpen, setSceneModalOpen] = useState(false);
   const [addedSlug, setAddedSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || !isLgDesktop || sceneModalOpen) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (snapLockRef.current) {
+        event.preventDefault();
+        return;
+      }
+      if (event.deltaY > 24) {
+        event.preventDefault();
+        snapLockRef.current = true;
+        document.getElementById("lookbook")?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+        window.setTimeout(() => {
+          snapLockRef.current = false;
+        }, 850);
+      }
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [isLgDesktop, prefersReducedMotion, sceneModalOpen]);
 
   const totalSlides = HERO_SLIDES.length;
   const activeSlideIndex = ((stepCount % totalSlides) + totalSlides) % totalSlides;
@@ -143,6 +165,7 @@ export function HeroSection({ config }: HeroSectionProps) {
 
   return (
     <section
+      ref={sectionRef}
       id={config.id}
       aria-label="Featured editorial showcase"
       className="relative h-[calc(100svh-2rem)] min-h-[580px] w-full overflow-hidden bg-[#0a0a0a]"
@@ -216,7 +239,7 @@ export function HeroSection({ config }: HeroSectionProps) {
                 className={cn(
                   "pointer-events-none absolute inset-0 transition-opacity duration-700",
                   isCenter
-                    ? "bg-gradient-to-r from-black/55 via-black/20 to-transparent"
+                    ? "bg-gradient-to-r from-black/65 via-black/30 to-transparent"
                     : "bg-black/40 hover:bg-black/25",
                 )}
               />
@@ -244,13 +267,13 @@ export function HeroSection({ config }: HeroSectionProps) {
               }}
             >
               <h1 className="font-sans text-4xl leading-[0.94] font-extrabold uppercase tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.3)] sm:text-6xl lg:text-7xl xl:text-[5.25rem]">
-                THE ART
+                THE EVERYDAY
                 <br />
-                OF LIVING.
+                ESSENTIALS.
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)] sm:text-base">
-                A fluid curation of modern essentials, architectural furniture,
-                and apparel crafted for everyday rhythm.
+                Curated apparel, artisanal spices, handcrafted kitchenware, and
+                home objects for a thoughtful life.
               </p>
             </motion.div>
           </AnimatePresence>

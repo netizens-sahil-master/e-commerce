@@ -37,6 +37,15 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html.orbital-focus {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html.orbital-focus::-webkit-scrollbar {
+    display: none;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-fg);

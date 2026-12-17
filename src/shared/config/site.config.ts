@@ -19,18 +19,18 @@ export interface SiteConfig {
 }
 
 export const siteConfig: SiteConfig = {
-  name: "NEXUS / SHOP",
-  tagline: "A fluid curation of modern essentials, architectural furniture, and apparel crafted for everyday rhythm.",
+  name: "OMNI",
+  tagline: "Curated apparel, artisanal spices, handcrafted kitchenware, and home objects for a thoughtful life.",
   description:
-    "Modern editorial storefront showcasing architectural essentials, apparel, and tactile objects.",
+    "Modern general storefront showcasing everyday apparel, single-origin pantry staples, and tactile home objects.",
   currency: "INR",
   locale: "en-IN",
   navLinks: [
     { label: "Shop All", href: "/#lookbook" },
-    { label: "Categories", href: "/#lookbook" },
-    { label: "Stories", href: "/#featured" },
+    { label: "Apparel", href: "/#lookbook" },
+    { label: "Pantry & Spices", href: "/#lookbook" },
+    { label: "Home Objects", href: "/#lookbook" },
     { label: "Journal", href: "/#featured" },
-    { label: "Conscious", href: "/#featured" },
   ],
   footerColumns: [
     {

@@ -7,8 +7,6 @@ import {
   ArrowUp,
   ArrowUpRight,
   Check,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 import {
   AnimatePresence,
@@ -44,7 +42,6 @@ import {
   AppLink,
   Button,
   Grid,
-  IconButton,
   MediaFrame,
   Section,
 } from "@/shared/ui";
@@ -264,7 +261,10 @@ function OrbitalLookItem({
           />
         </div>
       ) : (
-        <div className="relative h-full w-full">
+        <div
+          data-orbital-inspect-image={isSelected && !isRing ? "true" : undefined}
+          className="relative h-full w-full"
+        >
           <AnimatePresence initial={false}>
             <motion.div
               key={resolvedInspectSrc}
@@ -292,6 +292,19 @@ function OrbitalLookItem({
   );
 }
 
+type OrbitalBagPhase = "opening" | "closing" | "exiting";
+
+interface OrbitalBagSequence {
+  id: number;
+  src: string;
+  alt: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  phase: OrbitalBagPhase;
+}
+
 /**
  * Interactive spatial lookbook inspired by ElevenLabs Store:
  * 60fps GPU wheel-driven orbital ring -> right-sided half-wheel arc ->
@@ -305,6 +318,8 @@ export function RunwayShowcase({
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const orbitalStageRef = useRef<HTMLDivElement>(null);
+  const skipAutoAlignRef = useRef(false);
+  const skipAutoAlignTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focalCardRef = useRef<HTMLButtonElement | null>(null);
   const wheelSpinTarget = useMotionValue(0);
   const arcSpinTarget = useMotionValue(0);
@@ -312,12 +327,14 @@ export function RunwayShowcase({
   const arcWheelAccumRef = useRef<number>(0);
   const arcLastStepAtRef = useRef<number>(0);
   const flyingIdRef = useRef(0);
+  const bagTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const [viewMode, setViewMode] = useState<RunwayViewMode>("orbital");
   const [stage, setStage] = useState<OrbitalStage>("ring");
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [flyingItems, setFlyingItems] = useState<FlyingBagItem[]>([]);
+  const [bagSequence, setBagSequence] = useState<OrbitalBagSequence | null>(null);
   const [selectionByProduct, setSelectionByProduct] = useState<
     Record<string, VariantSelection>
   >({});
@@ -490,6 +507,14 @@ export function RunwayShowcase({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      for (const timer of bagTimersRef.current) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
+
   const handleQuickAdd = (triggerEl?: HTMLElement | null) => {
     if (!activeProduct || !activeVariant || !activeVariant.available) return;
     const { addItem } = useCartStore.getState();
@@ -497,7 +522,55 @@ export function RunwayShowcase({
     setJustAddedId(activeVariant.id);
 
     if (!prefersReducedMotion && activeInspectImage) {
-      const sourceEl = focalCardRef.current ?? triggerEl;
+      const inspectImgEl = document.querySelector<HTMLElement>(
+        '[data-orbital-inspect-image="true"]',
+      );
+      const sourceEl = inspectImgEl ?? focalCardRef.current ?? triggerEl;
+      if (isPinnedOrbital && sourceEl) {
+        for (const timer of bagTimersRef.current) {
+          clearTimeout(timer);
+        }
+        bagTimersRef.current = [];
+
+        const sourceRect = sourceEl.getBoundingClientRect();
+        const rightOffset = window.innerWidth >= 1280 ? 64 : 44;
+        const bagWidth = 152;
+        const bagTop = Math.round(window.innerHeight * 0.26);
+        const endX = window.innerWidth - rightOffset - bagWidth / 2 - 28;
+        const endY = bagTop + 46;
+        const seqId = ++flyingIdRef.current;
+
+        setBagSequence({
+          id: seqId,
+          src: activeInspectImage.src,
+          alt: activeInspectImage.alt,
+          startX: sourceRect.left + sourceRect.width / 2 - 36,
+          startY: sourceRect.top + sourceRect.height * 0.38 - 44,
+          endX,
+          endY,
+          phase: "opening",
+        });
+
+        bagTimersRef.current.push(
+          setTimeout(() => {
+            setBagSequence((prev) =>
+              prev && prev.id === seqId ? { ...prev, phase: "closing" } : prev,
+            );
+          }, 920),
+          setTimeout(() => {
+            setBagSequence((prev) =>
+              prev && prev.id === seqId ? { ...prev, phase: "exiting" } : prev,
+            );
+          }, 1460),
+          setTimeout(() => {
+            setBagSequence((prev) =>
+              prev && prev.id === seqId ? null : prev,
+            );
+          }, 1880),
+        );
+        return;
+      }
+
       const bagEl = document.querySelector<HTMLElement>('[data-bag-target="true"]');
       if (sourceEl && bagEl) {
         const sourceRect = sourceEl.getBoundingClientRect();
@@ -519,7 +592,29 @@ export function RunwayShowcase({
     }
   };
 
+  const suppressAutoAlign = (ms: number) => {
+    skipAutoAlignRef.current = true;
+    if (skipAutoAlignTimerRef.current) {
+      clearTimeout(skipAutoAlignTimerRef.current);
+    }
+    skipAutoAlignTimerRef.current = setTimeout(() => {
+      skipAutoAlignRef.current = false;
+    }, ms);
+  };
+
+  const alignOrbitalSection = () => {
+    const sectionEl = document.getElementById(config.id);
+    if (sectionEl) {
+      suppressAutoAlign(700);
+      sectionEl.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+  };
+
   const handleGoToHero = () => {
+    suppressAutoAlign(1000);
     const heroEl = document.getElementById("hero");
     if (heroEl) {
       heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -527,7 +622,11 @@ export function RunwayShowcase({
   };
 
   const handleGoToNextSection = () => {
-    const nextEl = document.getElementById("categories");
+    suppressAutoAlign(1000);
+    const sectionEl = document.getElementById(config.id);
+    const nextEl =
+      (sectionEl?.nextElementSibling as HTMLElement | null) ??
+      document.getElementById("material-craft");
     if (nextEl) {
       nextEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -547,33 +646,253 @@ export function RunwayShowcase({
     setJustAddedId(null);
   };
 
-  const stepArc = (delta: number) => {
-    if (looks.length === 0) return;
-    const stepAngle = 360 / looks.length;
-    arcSpinTarget.set(arcSpinTarget.get() - delta * stepAngle);
-    setActiveIndex((prev) => (prev + delta + looks.length) % looks.length);
-    setJustAddedId(null);
-  };
+  const isPinnedOrbital = isDesktop && viewMode === "orbital" && !prefersReducedMotion;
+
+  useEffect(() => {
+    const el = orbitalStageRef.current;
+    if (!el || !isPinnedOrbital) {
+      document.documentElement.classList.remove("orbital-focus");
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+
+        if (
+          entry.intersectionRatio >= 0.35 &&
+          !skipAutoAlignRef.current
+        ) {
+          const sectionEl = document.getElementById(config.id);
+          if (sectionEl && Math.abs(sectionEl.getBoundingClientRect().top) > 10) {
+            suppressAutoAlign(700);
+            sectionEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
+
+        if (entry.intersectionRatio >= 0.72) {
+          document.documentElement.classList.add("orbital-focus");
+        } else {
+          document.documentElement.classList.remove("orbital-focus");
+        }
+      },
+      { threshold: [0, 0.35, 0.72, 1] },
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.documentElement.classList.remove("orbital-focus");
+    };
+  }, [config.id, isPinnedOrbital]);
 
   if (looks.length === 0) {
     return null;
   }
 
-  const isPinnedOrbital = isDesktop && viewMode === "orbital" && !prefersReducedMotion;
-
   return (
     <Section
       id={config.id}
       className={cn(
-        "scroll-mt-20 overflow-x-clip bg-surface/40",
-        isPinnedOrbital && "lg:py-0",
+        "overflow-x-clip bg-surface/40",
+        isPinnedOrbital ? "scroll-mt-0 lg:h-screen lg:overflow-hidden lg:py-0" : "scroll-mt-20",
       )}
     >
       <div
-        className={cn(isPinnedOrbital && "lg:min-h-screen")}
+        className={cn(isPinnedOrbital && "lg:h-screen")}
       >
-      {/* Floating Wave-to-Bag Product Thumbnail Portal */}
+      {/* Floating Wave-to-Bag Product Thumbnail Portal & Boutique Bag Sequence */}
       <div className="pointer-events-none fixed inset-0 z-50">
+        {/* Orbital Right-Side Boutique Carry Bag Sequence */}
+        <AnimatePresence>
+          {bagSequence && (
+            <motion.div
+              key={`bag-seq-${bagSequence.id}`}
+              initial={{ opacity: 0, y: 16, scale: 0.9 }}
+              animate={
+                bagSequence.phase === "exiting"
+                  ? { opacity: 0, y: -12, scale: 0.94 }
+                  : bagSequence.phase === "closing"
+                    ? { opacity: 1, y: [0, 5, 0], scale: [1, 0.985, 1] }
+                    : { opacity: 1, y: 0, scale: 1 }
+              }
+              exit={{ opacity: 0, y: -12, scale: 0.94 }}
+              transition={{
+                duration: bagSequence.phase === "closing" ? 0.36 : 0.34,
+                ease: animationConfig.ease.editorial,
+              }}
+              style={{
+                top: "26vh",
+                perspective: "700px",
+              }}
+              className="fixed right-[44px] w-[152px] xl:right-[64px]"
+            >
+              {/* Back Handle & Back Wall (z-50 — behind flying product) */}
+              <div className="relative z-10 flex flex-col items-center">
+                {/* Back Cord Handle */}
+                <div className="h-5 w-14 rounded-t-full border-2 border-b-0 border-[#2d2c29]/80 shadow-2xs" />
+
+                {/* Bag Mouth Interior (Opens in 3D when phase === 'opening') */}
+                <motion.div
+                  animate={{
+                    scaleY: bagSequence.phase === "opening" ? 1 : 0.15,
+                    opacity: bagSequence.phase === "opening" ? 1 : 0,
+                  }}
+                  transition={{
+                    duration: 0.32,
+                    ease: animationConfig.ease.editorial,
+                  }}
+                  style={{ transformOrigin: "bottom center" }}
+                  className="relative -mb-3 h-7 w-[144px] rounded-t-[100%] border border-white/15 bg-gradient-to-b from-[#232220] via-[#0e0e0d] to-[#040404] shadow-[inset_0_8px_16px_rgba(0,0,0,0.85)]"
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Flying Mini Product Cutout (z-20 — arcs over inspect card and drops behind bag front wall) */}
+        {bagSequence && (
+          <motion.div
+            key={`bag-item-${bagSequence.id}`}
+            initial={{
+              x: bagSequence.startX,
+              y: bagSequence.startY,
+              scale: 1,
+              rotate: 0,
+              opacity: 0.98,
+            }}
+            animate={{
+              x: [
+                bagSequence.startX,
+                (bagSequence.startX + bagSequence.endX) / 2,
+                bagSequence.endX,
+                bagSequence.endX,
+              ],
+              y: [
+                bagSequence.startY,
+                Math.max(105, Math.min(bagSequence.startY, bagSequence.endY) - 48),
+                bagSequence.endY - 14,
+                bagSequence.endY + 34,
+              ],
+              scale: [1, 0.82, 0.56, 0.42],
+              rotate: [0, -6, 3, 0],
+              opacity: [0.98, 1, 1, 0],
+            }}
+            transition={{
+              duration: 0.86,
+              times: [0, 0.42, 0.78, 1],
+              delay: 0.1,
+              ease: animationConfig.ease.editorial,
+            }}
+            className="fixed top-0 left-0 z-20 h-22 w-18 overflow-hidden rounded-xl border border-border-strong/80 bg-surface shadow-2xl"
+          >
+            <AppImage
+              src={bagSequence.src}
+              alt={bagSequence.alt}
+              fill
+              sizes="72px"
+              className="object-contain p-1"
+            />
+          </motion.div>
+        )}
+
+        {/* Bag Front Wall & Front Handle (z-30 — sits IN FRONT of the dropping product) */}
+        <AnimatePresence>
+          {bagSequence && (
+            <motion.div
+              key={`bag-front-${bagSequence.id}`}
+              initial={{ opacity: 0, y: 16, scale: 0.9 }}
+              animate={
+                bagSequence.phase === "exiting"
+                  ? { opacity: 0, y: -12, scale: 0.94 }
+                  : bagSequence.phase === "closing"
+                    ? { opacity: 1, y: [0, 5, 0], scale: [1, 0.985, 1] }
+                    : { opacity: 1, y: 0, scale: 1 }
+              }
+              exit={{ opacity: 0, y: -12, scale: 0.94 }}
+              transition={{
+                duration: bagSequence.phase === "closing" ? 0.36 : 0.34,
+                ease: animationConfig.ease.editorial,
+              }}
+              style={{
+                top: "calc(26vh + 20px)",
+                perspective: "700px",
+              }}
+              className="fixed right-[44px] z-30 flex w-[152px] flex-col items-center xl:right-[64px]"
+            >
+              {/* Front Cord Handle */}
+              <motion.div
+                animate={{
+                  rotateX: bagSequence.phase === "opening" ? -26 : 0,
+                  y: bagSequence.phase === "opening" ? 2 : 0,
+                }}
+                transition={{
+                  duration: 0.32,
+                  ease: animationConfig.ease.editorial,
+                }}
+                style={{ transformOrigin: "bottom center" }}
+                className="-mb-2.5 h-5 w-14 rounded-t-full border-2 border-b-0 border-[#3c3a36]"
+              />
+
+              {/* Structured Matte Obsidian Bag Body */}
+              <motion.div
+                animate={{
+                  rotateX: bagSequence.phase === "opening" ? -10 : 0,
+                }}
+                transition={{
+                  duration: 0.32,
+                  ease: animationConfig.ease.editorial,
+                }}
+                style={{ transformOrigin: "bottom center" }}
+                className="relative flex h-[156px] w-[152px] flex-col items-center justify-between overflow-hidden rounded-b-xl rounded-t-sm border border-white/15 bg-gradient-to-b from-[#1b1a18] via-[#121211] to-[#080808] px-3 py-4 shadow-[0_28px_55px_rgba(0,0,0,0.34)]"
+              >
+                {/* Top Folded Lip & Subtle Side Gussets */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-3 border-b border-white/10 bg-white/[0.04]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-2.5 left-2.5 border-x border-white/[0.05]"
+                />
+
+                {/* Handle Eyelets */}
+                <div className="relative z-10 flex w-14 justify-between pt-0.5">
+                  <span className="h-1.5 w-1.5 rounded-full border border-white/30 bg-[#050505]" />
+                  <span className="h-1.5 w-1.5 rounded-full border border-white/30 bg-[#050505]" />
+                </div>
+
+                {/* Minimalist Embossed Wordmark */}
+                <div className="relative z-10 text-center">
+                  <p className="font-sans text-[11px] font-bold tracking-[0.32em] text-white/80">
+                    OMNI
+                  </p>
+                  <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.22em] text-white/40">
+                    GENERAL STORE
+                  </p>
+                </div>
+
+                {/* Crisp Confirmation Pill on Close */}
+                <div className="relative z-10 flex h-5 items-center justify-center">
+                  <motion.span
+                    initial={false}
+                    animate={{
+                      opacity: bagSequence.phase === "closing" ? 1 : 0,
+                      y: bagSequence.phase === "closing" ? 0 : 4,
+                    }}
+                    transition={{ duration: 0.22 }}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-white/90"
+                  >
+                    <Check className="h-2.5 w-2.5" aria-hidden="true" />
+                    <span>ADDED</span>
+                  </motion.span>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Fallback Wave-to-Bag Thumbnail Portal (Grid Mode / Mobile) */}
         {flyingItems.map((item) => {
           const midX = (item.startX + item.endX) / 2 + 64;
           const peakY = Math.min(item.startY, item.endY) - 88;
@@ -664,7 +983,10 @@ export function RunwayShowcase({
                     aria-pressed={active}
                     onClick={() => {
                       setViewMode(mode);
-                      if (mode === "orbital") setStage("ring");
+                      if (mode === "orbital") {
+                        setStage("ring");
+                        requestAnimationFrame(() => alignOrbitalSection());
+                      }
                     }}
                     className={cn(
                       "relative rounded-pill px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors",
@@ -726,15 +1048,15 @@ export function RunwayShowcase({
           /* Desktop Full-Bleed Infinite Wheel-Driven Orbital Ring -> Half-Wheel Arc -> Open Panel */
           <div
             ref={orbitalStageRef}
-            className="relative h-[calc(100vh-5.25rem)] min-h-[600px] w-full overflow-hidden bg-bg/60"
+            className="relative h-[calc(100vh-4.5rem)] min-h-[580px] w-full overflow-hidden bg-bg/60"
           >
             {stage === "ring" && (
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
               >
-                <span className="font-serif text-[13rem] leading-none tracking-tighter text-fg/[0.025] xl:text-[17rem]">
-                  ATELIER
+                <span className="font-sans text-[12rem] font-extrabold uppercase leading-none tracking-tighter text-fg/[0.025] xl:text-[16rem]">
+                  OMNI
                 </span>
               </div>
             )}
@@ -815,7 +1137,7 @@ export function RunwayShowcase({
                               })
                             : "Studio Piece"}
                         </p>
-                        <p className="mt-1.5 font-serif text-xl font-medium text-fg">
+                        <p className="mt-1.5 font-sans text-xl font-semibold tracking-tight text-fg">
                           {hoveredProduct?.name ?? hoveredLook.title}
                         </p>
                         <p className="mt-1 text-xs text-fg-muted">
@@ -836,7 +1158,7 @@ export function RunwayShowcase({
                         <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
                           Orbital Showcase · {looks.length} Pieces
                         </p>
-                        <p className="mt-1.5 font-serif text-lg text-fg">
+                        <p className="mt-1.5 font-sans text-lg font-medium tracking-tight text-fg">
                           Scroll to spin · Click to inspect
                         </p>
                       </motion.div>
@@ -856,22 +1178,6 @@ export function RunwayShowcase({
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Orbital Ring</span>
                 </button>
-                <div className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface-elevated/90 p-0.5 backdrop-blur-sm">
-                  <IconButton
-                    aria-label="Previous look in arc"
-                    onClick={() => stepArc(-1)}
-                    className="h-7 w-7"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </IconButton>
-                  <IconButton
-                    aria-label="Next look in arc"
-                    onClick={() => stepArc(1)}
-                    className="h-7 w-7"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </IconButton>
-                </div>
               </div>
             )}
 
@@ -1006,7 +1312,7 @@ export function RunwayShowcase({
                     duration: animationConfig.duration.base,
                     ease: animationConfig.ease.editorial,
                   }}
-                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 w-[min(395px,40vw)] -translate-y-1/2 rounded-2xl bg-accent p-4 text-accent-fg shadow-2xl"
+                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 w-[min(395px,40vw)] -translate-y-1/2 rounded-2xl border border-white/15 bg-[#0a0a0a] p-4 text-white shadow-2xl backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0 flex-1">
@@ -1014,7 +1320,7 @@ export function RunwayShowcase({
                         {String(activeIndex + 1).padStart(2, "0")} /{" "}
                         {String(looks.length).padStart(2, "0")}
                       </p>
-                      <h3 className="mt-1 truncate font-serif text-lg font-medium text-accent-fg">
+                      <h3 className="mt-1 truncate font-sans text-lg font-semibold tracking-tight text-white">
                         {activeProduct?.name ?? activeLook.title}
                       </h3>
                       <p className="mt-0.5 font-mono text-xs text-accent-fg/80 tabular-nums">
@@ -1059,7 +1365,7 @@ export function RunwayShowcase({
                     ease: animationConfig.ease.editorial,
                   }}
                   data-quick-inspect-panel="true"
-                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 flex max-h-[calc(100%-3rem)] w-[min(420px,42vw)] -translate-y-1/2 flex-col justify-between overflow-y-auto rounded-2xl bg-accent p-5 text-accent-fg shadow-2xl"
+                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 flex max-h-[calc(100%-3rem)] w-[min(420px,42vw)] -translate-y-1/2 flex-col justify-between overflow-y-auto rounded-2xl border border-white/15 bg-[#0a0a0a] p-5 text-white shadow-2xl backdrop-blur-md"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
@@ -1067,7 +1373,7 @@ export function RunwayShowcase({
                         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent-fg/65">
                           Quick Inspect · {activeLook.title}
                         </p>
-                        <h3 className="mt-1 font-serif text-2xl font-medium text-accent-fg">
+                        <h3 className="mt-1 font-sans text-2xl font-semibold tracking-tight text-white">
                           {activeProduct?.name ?? activeLook.title}
                         </h3>
                         {activePrice && (
@@ -1192,6 +1498,7 @@ export function RunwayShowcase({
                         onClick={() => {
                           setViewMode("orbital");
                           selectLookDesktop(index, "open");
+                          requestAnimationFrame(() => alignOrbitalSection());
                         }}
                         className="relative block w-full overflow-hidden rounded-2xl bg-surface text-left"
                       >
