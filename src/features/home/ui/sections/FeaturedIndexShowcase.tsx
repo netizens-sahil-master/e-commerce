@@ -9,14 +9,12 @@ import {
   useTransform,
 } from "motion/react";
 import type { Product } from "@/entities/product/model/product.types";
-import { getPrimaryImage } from "@/entities/product/model/product.utils";
 import {
   animationConfig,
   HairlineRule,
   MagneticInteraction,
 } from "@/shared/animations";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
-import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import { AppImage, AppLink, MediaFrame } from "@/shared/ui";
 
@@ -24,10 +22,103 @@ export interface FeaturedIndexShowcaseProps {
   products: Product[];
 }
 
+interface CraftChapter {
+  id: string;
+  tag: string;
+  title: string;
+  summary: string;
+  origin: string;
+  spec: string;
+  href: string;
+  image: {
+    src: string;
+    alt: string;
+  };
+  secondaryImage?: {
+    src: string;
+    alt: string;
+  };
+}
+
+const CRAFT_CHAPTERS: CraftChapter[] = [
+  {
+    id: "craft-flax",
+    tag: "Apparel · Provenance",
+    title: "European Flax Linen",
+    summary:
+      "Heavyweight 220 GSM Normandy flax garment-washed for lived-in drape and finished with natural corozo nut buttons.",
+    origin: "Normandy, FR",
+    spec: "220 GSM",
+    href: "/products/linen-overshirt",
+    image: {
+      src: "/media/studio/products/linen-overshirt/detail.webp",
+      alt: "Close-up of 220 GSM European flax linen weave and corozo button",
+    },
+    secondaryImage: {
+      src: "/media/studio/categories/apparel.webp",
+      alt: "Breathable natural-fiber linen apparel archive",
+    },
+  },
+  {
+    id: "craft-pampore",
+    tag: "Pantry · Harvest",
+    title: "Cold-Milled Pampore Chili",
+    summary:
+      "Sun-dried heirloom Kashmiri pods stone-ground in small batches at low temperature to preserve deep crimson aromatics.",
+    origin: "Pampore, IN",
+    spec: "1,500 SHU",
+    href: "/products/kashmiri-chili-masala",
+    image: {
+      src: "/media/studio/products/kashmiri-chili-masala/poster.webp",
+      alt: "Cold-milled single-origin Kashmiri chili texture",
+    },
+    secondaryImage: {
+      src: "/media/studio/categories/pantry.webp",
+      alt: "Single-origin pantry spices in airtight glass and kraft",
+    },
+  },
+  {
+    id: "craft-stoneware",
+    tag: "Objects · Kiln",
+    title: "High-Fired Matte Stoneware",
+    summary:
+      "Wheel-thrown iron-rich clay fired to 1,260°C for natural heat retention, paired with a precision spout and walnut lid.",
+    origin: "1,260°C Kiln",
+    spec: "650 ml",
+    href: "/products/ceramic-pourover-kettle",
+    image: {
+      src: "/media/studio/products/ceramic-pourover-kettle/angle.webp",
+      alt: "Stoneware pour-over kettle spout and walnut lid detail",
+    },
+    secondaryImage: {
+      src: "/media/studio/categories/objects.webp",
+      alt: "Minimalist stoneware and pour-over home objects",
+    },
+  },
+  {
+    id: "craft-canvas-walnut",
+    tag: "Carry & Table · Hardware",
+    title: "Dry-Waxed Canvas & Walnut",
+    summary:
+      "18 oz water-repellent Japanese cotton canvas with espresso bridle leather alongside lathe-turned American walnut.",
+    origin: "18 oz · Solid Wood",
+    spec: "Small Batch",
+    href: "/products/canvas-tote",
+    image: {
+      src: "/media/studio/categories/objects.webp",
+      alt: "Tactile studio objects and natural materials",
+    },
+    secondaryImage: {
+      src: "/media/studio/products/walnut-pepper-mill/angle.webp",
+      alt: "Turned walnut and brushed brass spice mill detail",
+    },
+  },
+];
+
 /**
- * Interactive editorial stage + Curated Index list.
- * Hovering or focusing any index row glides the layoutId highlight and morphs
- * the upright signature stage with scroll-linked depth and swatch previewing.
+ * Interactive Craft & Provenance Index + Signature Stage.
+ * Preserves the exact Curated Index layout while focusing on materials,
+ * origin, and craft stories rather than repeating orbital product cards.
  */
 export function FeaturedIndexShowcase({
   products,
@@ -36,9 +127,6 @@ export function FeaturedIndexShowcase({
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isStageHovered, setIsStageHovered] = useState(false);
-  const [selectedMediaIdByProduct, setSelectedMediaIdByProduct] = useState<
-    Record<string, string>
-  >({});
 
   const { scrollYProgress } = useScroll({
     target: stageContainerRef,
@@ -52,38 +140,24 @@ export function FeaturedIndexShowcase({
 
   if (products.length === 0) return null;
 
-  const activeProduct = products[activeIndex] ?? products[0]!;
-  const primaryImage = getPrimaryImage(activeProduct);
-  const secondaryImage = activeProduct.media.find(
-    (m) => m.type === "image" && m.id !== primaryImage?.id,
-  );
-  const overrideMediaId = selectedMediaIdByProduct[activeProduct.id];
-  const overrideImage = overrideMediaId
-    ? activeProduct.media.find(
-        (m) => m.id === overrideMediaId && m.type === "image",
-      )
-    : undefined;
-
+  const activeChapter = CRAFT_CHAPTERS[activeIndex] ?? CRAFT_CHAPTERS[0]!;
   const displayImage =
-    overrideImage ??
-    (isStageHovered && secondaryImage ? secondaryImage : primaryImage);
-
-  const swatchGroup = activeProduct.optionGroups.find(
-    (group) => group.displayType === "swatch",
-  );
+    isStageHovered && activeChapter.secondaryImage
+      ? activeChapter.secondaryImage
+      : activeChapter.image;
 
   return (
     <div
       ref={stageContainerRef}
-      className="mt-14 grid items-start gap-8 border-t border-border/80 pt-10 lg:grid-cols-12 lg:gap-12"
+      className="mt-6 grid items-start gap-8 border-t border-border/80 pt-10 lg:grid-cols-12 lg:gap-12"
     >
       {/* Mobile Quick-Switch Strip */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
-        {products.map((product, index) => {
+        {CRAFT_CHAPTERS.map((chapter, index) => {
           const isActive = index === activeIndex;
           return (
             <button
-              key={product.id}
+              key={chapter.id}
               type="button"
               onClick={() => setActiveIndex(index)}
               className={cn(
@@ -100,21 +174,21 @@ export function FeaturedIndexShowcase({
               )}
               <span className="relative z-10">
                 {String(index + 1).padStart(2, "0")} ·{" "}
-                {product.name.split(" ")[0]}
+                {chapter.title.split(" ")[0]}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Left: Live Upright Signature Stage */}
+      {/* Left: Live Upright Material & Craft Stage */}
       <div className="lg:sticky lg:top-24 lg:col-span-5">
         <div
           onMouseEnter={() => setIsStageHovered(true)}
           onMouseLeave={() => setIsStageHovered(false)}
           className="group relative"
         >
-          <AppLink href={`/products/${activeProduct.slug}`} className="block">
+          <AppLink href={activeChapter.href} className="block">
             <MediaFrame
               ratio="4/5"
               className="relative overflow-hidden rounded-2xl bg-surface"
@@ -124,35 +198,33 @@ export function FeaturedIndexShowcase({
                 className="relative h-full w-full scale-[1.05]"
               >
                 <AnimatePresence mode="wait" initial={false}>
-                  {displayImage && (
-                    <motion.div
-                      key={`${activeProduct.id}-${displayImage.id}`}
-                      initial={
-                        prefersReducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: 14, scale: 1.03 }
-                      }
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={
-                        prefersReducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: -10, scale: 0.985 }
-                      }
-                      transition={{
-                        duration: prefersReducedMotion ? 0.15 : 0.42,
-                        ease: animationConfig.ease.editorial,
-                      }}
-                      className="relative h-full w-full"
-                    >
-                      <AppImage
-                        src={displayImage.src}
-                        alt={displayImage.alt}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 40vw"
-                        className="transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-                      />
-                    </motion.div>
-                  )}
+                  <motion.div
+                    key={`${activeChapter.id}-${displayImage.src}`}
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 14, scale: 1.03 }
+                    }
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -10, scale: 0.985 }
+                    }
+                    transition={{
+                      duration: prefersReducedMotion ? 0.25 : 0.72,
+                      ease: animationConfig.ease.editorial,
+                    }}
+                    className="relative h-full w-full"
+                  >
+                    <AppImage
+                      src={displayImage.src}
+                      alt={displayImage.alt}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 40vw"
+                      className="transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                    />
+                  </motion.div>
                 </AnimatePresence>
               </motion.div>
 
@@ -160,20 +232,18 @@ export function FeaturedIndexShowcase({
               <div className="pointer-events-none absolute inset-x-4 top-4 flex items-center justify-between">
                 <span className="rounded-pill bg-bg/85 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-fg backdrop-blur-sm">
                   {String(activeIndex + 1).padStart(2, "0")} /{" "}
-                  {String(products.length).padStart(2, "0")}
+                  {String(CRAFT_CHAPTERS.length).padStart(2, "0")}
                 </span>
-                {activeProduct.isNew && (
-                  <span className="rounded-pill bg-accent/90 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-accent-fg backdrop-blur-sm">
-                    New
-                  </span>
-                )}
+                <span className="rounded-pill bg-accent/90 px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-accent-fg backdrop-blur-sm">
+                  {activeChapter.origin}
+                </span>
               </div>
 
-              {/* Bottom-Right Floating Inspect Pill */}
-              <div className="pointer-events-none absolute bottom-4 right-4 hidden sm:block">
+              {/* Bottom-Right Floating Explore Pill */}
+              <div className="pointer-events-none absolute right-4 bottom-4 hidden sm:block">
                 <MagneticInteraction strength={0.18}>
                   <span className="inline-flex items-center gap-1.5 rounded-pill bg-accent/92 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-accent-fg shadow-md backdrop-blur-sm transition-transform duration-300 group-hover:-translate-y-0.5">
-                    Inspect Piece
+                    Explore Craft
                     <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </MagneticInteraction>
@@ -181,11 +251,11 @@ export function FeaturedIndexShowcase({
             </MediaFrame>
           </AppLink>
 
-          {/* Animated Stage Caption + Swatch Preview */}
+          {/* Animated Stage Caption */}
           <div className="mt-4 flex items-start justify-between gap-4">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={activeProduct.id}
+                key={activeChapter.id}
                 initial={
                   prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
                 }
@@ -200,26 +270,24 @@ export function FeaturedIndexShowcase({
                 className="min-w-0 flex-1"
               >
                 <p className="font-mono text-[11px] uppercase tracking-widest text-fg-muted">
-                  Signature Piece
+                  {activeChapter.tag}
                 </p>
                 <AppLink
-                  href={`/products/${activeProduct.slug}`}
+                  href={activeChapter.href}
                   className="mt-1 block font-serif text-2xl font-medium text-fg underline-offset-4 hover:underline"
                 >
-                  {activeProduct.name}
+                  {activeChapter.title}
                 </AppLink>
-                {activeProduct.shortDescription && (
-                  <p className="mt-1 line-clamp-1 text-xs text-fg-muted">
-                    {activeProduct.shortDescription}
-                  </p>
-                )}
+                <p className="mt-1 line-clamp-2 text-xs text-fg-muted">
+                  {activeChapter.summary}
+                </p>
               </motion.div>
             </AnimatePresence>
 
             <div className="shrink-0 text-right">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
-                  key={activeProduct.id}
+                  key={activeChapter.id}
                   initial={
                     prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }
                   }
@@ -232,84 +300,33 @@ export function FeaturedIndexShowcase({
                   transition={{ duration: 0.22 }}
                   className="inline-block font-mono text-sm font-medium text-fg tabular-nums"
                 >
-                  {formatMoney(activeProduct.basePrice.amountMinor, {
-                    currency: activeProduct.basePrice.currency,
-                  })}
+                  {activeChapter.spec}
                 </motion.span>
               </AnimatePresence>
-
-              {swatchGroup && swatchGroup.values.length > 0 && (
-                <div className="mt-2 flex items-center justify-end gap-1.5">
-                  {swatchGroup.values.map((val) => {
-                    const matchedMediaId = activeProduct.variants.find(
-                      (v) =>
-                        v.optionValueIds[swatchGroup.id] === val.id &&
-                        Boolean(v.mediaId),
-                    )?.mediaId;
-                    const isSelectedSwatch =
-                      Boolean(matchedMediaId) &&
-                      selectedMediaIdByProduct[activeProduct.id] ===
-                        matchedMediaId;
-                    return (
-                      <button
-                        key={val.id}
-                        type="button"
-                        aria-label={`Preview ${activeProduct.name} in ${val.label}`}
-                        onMouseEnter={() => {
-                          if (matchedMediaId) {
-                            setSelectedMediaIdByProduct((prev) => ({
-                              ...prev,
-                              [activeProduct.id]: matchedMediaId,
-                            }));
-                          }
-                        }}
-                        onClick={() => {
-                          if (matchedMediaId) {
-                            setSelectedMediaIdByProduct((prev) => ({
-                              ...prev,
-                              [activeProduct.id]: matchedMediaId,
-                            }));
-                          }
-                        }}
-                        className={cn(
-                          "h-4 w-4 rounded-full border transition-transform hover:scale-110",
-                          isSelectedSwatch
-                            ? "border-accent ring-2 ring-accent/35 ring-offset-1 ring-offset-bg"
-                            : "border-border",
-                        )}
-                        style={{
-                          backgroundColor: val.swatch ?? "#1c1b18",
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Right: Interactive Curated Index */}
+      {/* Right: Interactive Craft & Provenance Index */}
       <div className="lg:col-span-7">
         <div className="mb-3 flex items-center justify-between gap-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-            Curated Index
+            Craft & Provenance Index
           </p>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted/75 lg:inline">
-            Hover to preview · Click to open
+            Hover to read · Click to explore piece
           </span>
         </div>
         <HairlineRule className="mb-2" />
 
         <div className="divide-y divide-border/80 border-b border-border/80">
-          {products.map((product, index) => {
-            const thumb = getPrimaryImage(product);
+          {CRAFT_CHAPTERS.map((chapter, index) => {
             const isActive = index === activeIndex;
 
             return (
               <motion.div
-                key={product.id}
+                key={chapter.id}
                 initial={
                   prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14 }
                 }
@@ -337,12 +354,12 @@ export function FeaturedIndexShowcase({
                     layoutId="curated-index-active-bar"
                     transition={animationConfig.spring.pill}
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-3 left-0 top-3 w-0.5 rounded-full bg-accent"
+                    className="pointer-events-none absolute top-3 bottom-3 left-0 w-0.5 rounded-full bg-accent"
                   />
                 )}
 
                 <AppLink
-                  href={`/products/${product.slug}`}
+                  href={chapter.href}
                   className="group relative z-10 flex items-center gap-3.5 px-3 py-4 sm:gap-6 sm:px-5 sm:py-5"
                 >
                   <span
@@ -362,18 +379,16 @@ export function FeaturedIndexShowcase({
                         : "opacity-85 group-hover:opacity-100",
                     )}
                   >
-                    {thumb && (
-                      <AppImage
-                        src={thumb.src}
-                        alt={thumb.alt}
-                        fill
-                        sizes="64px"
-                        className={cn(
-                          "transition-transform duration-500 ease-out",
-                          isActive ? "scale-[1.05]" : "group-hover:scale-[1.03]",
-                        )}
-                      />
-                    )}
+                    <AppImage
+                      src={chapter.image.src}
+                      alt={chapter.image.alt}
+                      fill
+                      sizes="64px"
+                      className={cn(
+                        "transition-transform duration-500 ease-out",
+                        isActive ? "scale-[1.05]" : "group-hover:scale-[1.03]",
+                      )}
+                    />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -385,30 +400,26 @@ export function FeaturedIndexShowcase({
                           : "text-fg/85 group-hover:text-fg",
                       )}
                     >
-                      {product.name}
+                      {chapter.title}
                     </h3>
-                    {product.shortDescription && (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
-                        {product.shortDescription}
-                      </p>
-                    )}
+                    <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
+                      {chapter.summary}
+                    </p>
                   </div>
 
                   <div className="shrink-0 text-right">
                     <p className="font-mono text-sm font-medium text-fg tabular-nums">
-                      {formatMoney(product.basePrice.amountMinor, {
-                        currency: product.basePrice.currency,
-                      })}
+                      {chapter.spec}
                     </p>
                     <p
                       className={cn(
                         "mt-1 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider transition-all duration-300",
                         isActive
-                          ? "translate-x-0.5 text-fg font-medium"
+                          ? "translate-x-0.5 font-medium text-fg"
                           : "text-fg-muted group-hover:text-fg",
                       )}
                     >
-                      {isActive ? "Inspect" : "Select"}
+                      {isActive ? "Explore" : "Read"}
                       <span
                         aria-hidden="true"
                         className={cn(

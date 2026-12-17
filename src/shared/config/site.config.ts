@@ -19,34 +19,34 @@ export interface SiteConfig {
 }
 
 export const siteConfig: SiteConfig = {
-  name: "Atelier Flexible",
-  tagline: "Thoughtfully crafted essentials for everyday living.",
+  name: "NEXUS / SHOP",
+  tagline: "A fluid curation of modern essentials, architectural furniture, and apparel crafted for everyday rhythm.",
   description:
-    "Category-agnostic editorial storefront built with Next.js App Router, FSD-lite architecture, and purposeful motion.",
+    "Modern editorial storefront showcasing architectural essentials, apparel, and tactile objects.",
   currency: "INR",
   locale: "en-IN",
   navLinks: [
-    { label: "Shop", href: "/#featured" },
-    { label: "Categories", href: "/#categories" },
-    { label: "Story", href: "/#story" },
-    { label: "Checkout", href: "/checkout" },
+    { label: "Shop All", href: "/#lookbook" },
+    { label: "Categories", href: "/#lookbook" },
+    { label: "Stories", href: "/#featured" },
+    { label: "Journal", href: "/#featured" },
+    { label: "Conscious", href: "/#featured" },
   ],
   footerColumns: [
     {
       title: "Explore",
       links: [
-        { label: "Featured", href: "/#featured" },
-        { label: "Categories", href: "/#categories" },
-        { label: "Brand Story", href: "/#story" },
+        { label: "Shop All", href: "/#lookbook" },
+        { label: "Curated Index", href: "/#featured" },
+        { label: "Checkout", href: "/checkout" },
       ],
     },
     {
       title: "Support",
       links: [
         { label: "Checkout Demo", href: "/checkout" },
-        { label: "Shipping & Returns", href: "/#story" },
+        { label: "Shipping & Returns", href: "/#featured" },
       ],
     },
   ],
 };
-

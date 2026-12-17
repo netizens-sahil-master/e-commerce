@@ -58,6 +58,45 @@ export interface RunwayShowcaseProps {
 type RunwayViewMode = "orbital" | "grid";
 type OrbitalStage = "ring" | "arc" | "open";
 
+const CUTOUT_BY_SRC: Record<string, string> = {
+  "/media/studio/products/linen-overshirt/main.webp":
+    "/media/studio/products/linen-overshirt/cutout-main.webp",
+  "/media/studio/products/linen-overshirt/back.webp":
+    "/media/studio/products/linen-overshirt/cutout-alt.webp",
+  "/media/studio/products/linen-overshirt/black.webp":
+    "/media/studio/products/linen-overshirt/cutout.webp",
+  "/media/studio/products/linen-overshirt/sand.webp":
+    "/media/studio/products/linen-overshirt/cutout-sand.webp",
+  "/media/studio/products/kashmiri-chili-masala/main.webp":
+    "/media/studio/products/kashmiri-chili-masala/cutout.webp",
+  "/media/studio/products/kashmiri-chili-masala/pack-250g.webp":
+    "/media/studio/products/kashmiri-chili-masala/cutout-alt.webp",
+  "/media/studio/products/kashmiri-chili-masala/pack-1kg.webp":
+    "/media/studio/products/kashmiri-chili-masala/cutout-1kg.webp",
+  "/media/studio/products/ceramic-pourover-kettle/main.webp":
+    "/media/studio/products/ceramic-pourover-kettle/cutout.webp",
+  "/media/studio/products/ceramic-pourover-kettle/angle.webp":
+    "/media/studio/products/ceramic-pourover-kettle/cutout-alt.webp",
+  "/media/studio/products/merino-knit-beanie/main.webp":
+    "/media/studio/products/merino-knit-beanie/cutout.webp",
+  "/media/studio/products/merino-knit-beanie/olive.webp":
+    "/media/studio/products/merino-knit-beanie/cutout.webp",
+  "/media/studio/products/merino-knit-beanie/charcoal.webp":
+    "/media/studio/products/merino-knit-beanie/cutout-charcoal.webp",
+  "/media/studio/products/canvas-tote/main.webp":
+    "/media/studio/products/canvas-tote/cutout.webp",
+  "/media/studio/products/canvas-tote/angle.webp":
+    "/media/studio/products/canvas-tote/cutout-alt.webp",
+  "/media/studio/products/walnut-pepper-mill/main.webp":
+    "/media/studio/products/walnut-pepper-mill/cutout.webp",
+  "/media/studio/products/walnut-pepper-mill/angle.webp":
+    "/media/studio/products/walnut-pepper-mill/cutout-alt.webp",
+};
+
+function resolveCutoutSrc(src: string, fallback: string): string {
+  return CUTOUT_BY_SRC[src] ?? fallback;
+}
+
 function extractSlug(href: string): string {
   const parts = href.split("/").filter(Boolean);
   return parts[parts.length - 1] ?? "";
@@ -81,16 +120,18 @@ interface FlyingBagItem {
   endY: number;
 }
 
-interface OrbitalLookCardProps {
+interface OrbitalLookItemProps {
   look: EditorialLook;
   displaySrc: string;
   stage: OrbitalStage;
   baseAngleDeg: number;
+  arcBaseAngleDeg: number;
+  orbitRadius: number;
+  arcRadius: number;
+  arcCenterX: number;
+  ringItemSize: number;
   smoothWheelDeg: MotionValue<number>;
-  arcX: number;
-  arcY: number;
-  cardScale: number;
-  cardOpacity: number;
+  smoothArcDeg: MotionValue<number>;
   isSelected: boolean;
   isHovered: boolean;
   focalRef?: React.RefObject<HTMLButtonElement | null>;
@@ -99,88 +140,154 @@ interface OrbitalLookCardProps {
   onClick: () => void;
 }
 
-function OrbitalLookCard({
+function OrbitalLookItem({
   look,
   displaySrc,
   stage,
   baseAngleDeg,
+  arcBaseAngleDeg,
+  orbitRadius,
+  arcRadius,
+  arcCenterX,
+  ringItemSize,
   smoothWheelDeg,
-  arcX,
-  arcY,
-  cardScale,
-  cardOpacity,
+  smoothArcDeg,
   isSelected,
   isHovered,
   focalRef,
   onHoverStart,
   onHoverEnd,
   onClick,
-}: OrbitalLookCardProps) {
+}: OrbitalLookItemProps) {
   const ringX = useTransform(
     smoothWheelDeg,
-    (deg) => Math.cos(((baseAngleDeg + deg) * Math.PI) / 180) * 248,
+    (deg) => Math.cos(((baseAngleDeg + deg) * Math.PI) / 180) * orbitRadius,
   );
   const ringY = useTransform(
     smoothWheelDeg,
-    (deg) => Math.sin(((baseAngleDeg + deg) * Math.PI) / 180) * 248,
+    (deg) => Math.sin(((baseAngleDeg + deg) * Math.PI) / 180) * orbitRadius,
   );
+
+  const arcX = useTransform(
+    smoothArcDeg,
+    (deg) =>
+      arcCenterX +
+      Math.cos(((arcBaseAngleDeg + deg) * Math.PI) / 180) * arcRadius,
+  );
+  const arcY = useTransform(
+    smoothArcDeg,
+    (deg) => Math.sin(((arcBaseAngleDeg + deg) * Math.PI) / 180) * arcRadius,
+  );
+
+  const arcScale = useTransform(smoothArcDeg, (deg) => {
+    let diff = ((arcBaseAngleDeg + deg) % 360 + 540) % 360 - 180;
+    diff = Math.abs(diff);
+    if (diff <= 15) return 1.02;
+    if (diff >= 75) return 0.44;
+    return 1.02 - ((diff - 15) / 60) * 0.54;
+  });
+
+  const arcOpacity = useTransform(smoothArcDeg, (deg) => {
+    let diff = ((arcBaseAngleDeg + deg) % 360 + 540) % 360 - 180;
+    diff = Math.abs(diff);
+    if (stage === "open") {
+      return diff < 12 ? 1 : 0.14;
+    }
+    if (diff <= 15) return 1;
+    if (diff >= 95) return 0;
+    return 1 - ((diff - 15) / 80) * 0.55;
+  });
+
+  const isRing = stage === "ring";
+  const resolvedInspectSrc = resolveCutoutSrc(displaySrc, look.cutoutSrc);
 
   return (
     <motion.button
       ref={isSelected ? focalRef : undefined}
       type="button"
+      aria-label={`Inspect ${look.title}`}
       onMouseEnter={onHoverStart}
       onMouseLeave={onHoverEnd}
       onClick={onClick}
       animate={
-        stage === "ring"
-          ? { scale: cardScale, opacity: cardOpacity }
-          : { x: arcX, y: arcY, scale: cardScale, opacity: cardOpacity }
+        isRing
+          ? { scale: isHovered ? 1.08 : 1, opacity: 1 }
+          : undefined
       }
       transition={{
-        duration:
-          stage === "ring"
-            ? animationConfig.duration.fast
-            : animationConfig.duration.slow,
+        duration: animationConfig.duration.base,
         ease: animationConfig.ease.editorial,
       }}
       style={
-        stage === "ring"
+        isRing
           ? {
               x: ringX,
               y: ringY,
-              zIndex: isSelected ? 25 : isHovered ? 20 : 12,
+              width: ringItemSize,
+              height: ringItemSize,
+              zIndex: isHovered ? 25 : 12,
             }
           : {
+              x: arcX,
+              y: arcY,
+              scale: arcScale,
+              opacity: arcOpacity,
               zIndex: isSelected ? 25 : isHovered ? 20 : 12,
             }
       }
       className={cn(
-        "group absolute top-1/2 left-1/2 w-[264px] -translate-x-1/2 -translate-y-1/2 cursor-pointer overflow-hidden rounded-2xl border bg-surface-elevated text-left shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        isSelected && stage !== "ring"
-          ? "border-border-strong shadow-xl"
-          : "border-border/75 hover:border-border-strong",
+        "group absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
+        !isRing && "h-[340px] w-[320px]",
       )}
     >
-      <MediaFrame ratio="4/5" className="bg-surface">
-        <AppImage
-          src={displaySrc}
-          alt={look.image.alt}
-          fill
-          sizes="300px"
-          className="transition-transform duration-500 ease-out group-hover:scale-[1.02]"
-        />
-      </MediaFrame>
-      <div
-        className={cn(
-          "px-3.5 py-2.5",
-          stage !== "ring" && isSelected && "sr-only",
-        )}
-      >
-        <p className="truncate font-serif text-base font-medium text-fg">
-          {look.title}
-        </p>
-      </div>
+      {isRing ? (
+        <div className="relative h-full w-full">
+          <AppImage
+            src={look.cutoutSrc}
+            alt={look.image.alt}
+            fill
+            sizes="220px"
+            className={cn(
+              "object-contain drop-shadow-[0_14px_24px_rgba(20,20,18,0.14)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              isHovered ? "scale-110 opacity-0" : "opacity-100",
+            )}
+          />
+          <AppImage
+            src={look.cutoutAltSrc}
+            alt={`${look.title} alternate view`}
+            fill
+            sizes="220px"
+            className={cn(
+              "object-contain drop-shadow-[0_18px_30px_rgba(20,20,18,0.18)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              isHovered ? "scale-110 opacity-100" : "opacity-0",
+            )}
+          />
+        </div>
+      ) : (
+        <div className="relative h-full w-full">
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={resolvedInspectSrc}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{
+                duration: 0.28,
+                ease: animationConfig.ease.editorial,
+              }}
+              className="absolute inset-0"
+            >
+              <AppImage
+                src={resolvedInspectSrc}
+                alt={look.image.alt}
+                fill
+                sizes="360px"
+                className="object-contain drop-shadow-[0_24px_38px_rgba(20,20,18,0.16)] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      )}
     </motion.button>
   );
 }
@@ -200,7 +307,10 @@ export function RunwayShowcase({
   const orbitalStageRef = useRef<HTMLDivElement>(null);
   const focalCardRef = useRef<HTMLButtonElement | null>(null);
   const wheelSpinTarget = useMotionValue(0);
+  const arcSpinTarget = useMotionValue(0);
+  const [arcAnchorIndex, setArcAnchorIndex] = useState<number>(0);
   const arcWheelAccumRef = useRef<number>(0);
+  const arcLastStepAtRef = useRef<number>(0);
   const flyingIdRef = useRef(0);
 
   const [viewMode, setViewMode] = useState<RunwayViewMode>("orbital");
@@ -216,12 +326,50 @@ export function RunwayShowcase({
   >({});
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
+    width: 1280,
+    height: 760,
+  });
+
+  useEffect(() => {
+    const el = orbitalStageRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setStageSize({
+        width: el.clientWidth,
+        height: el.clientHeight,
+      });
+    };
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isDesktop, viewMode]);
+
+  const ringDiameter = Math.max(
+    520,
+    Math.min(stageSize.height * 0.92, stageSize.width * 0.86, 860),
+  );
+  const ringItemSize = Math.round(ringDiameter * 0.21);
+  const orbitRadius = Math.round(ringDiameter / 2 - ringItemSize * 0.56 - 20);
 
   const smoothWheelDeg = useSpring(wheelSpinTarget, {
-    stiffness: 120,
+    stiffness: 52,
     damping: 22,
-    mass: 0.35,
+    mass: 0.95,
   });
+
+  const smoothArcDeg = useSpring(arcSpinTarget, {
+    stiffness: 42,
+    damping: 20,
+    mass: 1.05,
+  });
+
+  const arcRadius = Math.max(
+    420,
+    Math.min(stageSize.height * 0.56, 500),
+  );
+  const arcCenterX = -arcRadius - Math.min(stageSize.width * 0.13, 180);
 
   useEffect(() => {
     const el = orbitalStageRef.current;
@@ -229,24 +377,34 @@ export function RunwayShowcase({
       return;
     }
 
+    const stepAngle = looks.length > 0 ? 360 / looks.length : 60;
+
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
 
       if (stage === "ring") {
-        wheelSpinTarget.set(wheelSpinTarget.get() + event.deltaY * 0.28);
+        wheelSpinTarget.set(wheelSpinTarget.get() + event.deltaY * 0.22);
         arcWheelAccumRef.current = 0;
         return;
       }
 
-      // If detail panel is open, scrolling closes it and steps to next/prev piece
+      const now = performance.now();
+      if (now - arcLastStepAtRef.current < 460) {
+        arcWheelAccumRef.current = 0;
+        return;
+      }
+
+      // Single-step throttle so 1 scroll gesture advances smoothly by 1 product
       arcWheelAccumRef.current += event.deltaY;
-      const threshold = stage === "open" ? 45 : 85;
+      const threshold = 110;
       if (Math.abs(arcWheelAccumRef.current) >= threshold) {
         const delta = arcWheelAccumRef.current > 0 ? 1 : -1;
         arcWheelAccumRef.current = 0;
+        arcLastStepAtRef.current = now;
         if (stage === "open") {
           setStage("arc");
         }
+        arcSpinTarget.set(arcSpinTarget.get() - delta * stepAngle);
         setActiveIndex((prev) => (prev + delta + looks.length) % looks.length);
         setJustAddedId(null);
       }
@@ -256,7 +414,15 @@ export function RunwayShowcase({
     return () => {
       el.removeEventListener("wheel", handleWheel);
     };
-  }, [isDesktop, looks.length, prefersReducedMotion, stage, viewMode, wheelSpinTarget]);
+  }, [
+    arcSpinTarget,
+    isDesktop,
+    looks.length,
+    prefersReducedMotion,
+    stage,
+    viewMode,
+    wheelSpinTarget,
+  ]);
 
   const productBySlug = useMemo(() => {
     const map = new Map<string, Product>();
@@ -368,6 +534,14 @@ export function RunwayShowcase({
   };
 
   const selectLookDesktop = (index: number, nextStage: OrbitalStage = "arc") => {
+    const stepAngle = looks.length > 0 ? 360 / looks.length : 60;
+    if (stage === "ring") {
+      setArcAnchorIndex(index);
+      arcSpinTarget.set(0);
+    } else {
+      const diff = getCircularOffset(index, activeIndex, looks.length);
+      arcSpinTarget.set(arcSpinTarget.get() - diff * stepAngle);
+    }
     setActiveIndex(index);
     setStage(nextStage);
     setJustAddedId(null);
@@ -375,6 +549,8 @@ export function RunwayShowcase({
 
   const stepArc = (delta: number) => {
     if (looks.length === 0) return;
+    const stepAngle = 360 / looks.length;
+    arcSpinTarget.set(arcSpinTarget.get() - delta * stepAngle);
     setActiveIndex((prev) => (prev + delta + looks.length) % looks.length);
     setJustAddedId(null);
   };
@@ -516,7 +692,7 @@ export function RunwayShowcase({
         className={cn(
           isPinnedOrbital
             ? "w-full flex-1"
-            : "mx-auto mt-8 w-full max-w-7xl px-4 sm:px-6 lg:px-8",
+            : "w-full px-4 sm:px-8 lg:px-12 mt-8",
         )}
       >
         {prefersReducedMotion ? (
@@ -563,7 +739,7 @@ export function RunwayShowcase({
               </div>
             )}
 
-            {/* Full-scale circular hairline ring driven by GPU spring + right-sided half-wheel zoom */}
+            {/* Full-scale circular hairline ring driven by GPU spring + wide half-circle zoom */}
             <motion.div
               aria-hidden="true"
               animate={
@@ -574,17 +750,29 @@ export function RunwayShowcase({
                       opacity: 1,
                     }
                   : {
-                      scale: 2.8,
-                      x: -360,
-                      opacity: stage === "open" ? 0.25 : 0.75,
+                      scale: 1,
+                      x: arcCenterX,
+                      opacity: stage === "open" ? 0.22 : 0.72,
                     }
               }
               transition={{
                 duration: animationConfig.duration.curtain,
                 ease: animationConfig.ease.editorial,
               }}
-              style={stage === "ring" ? { rotate: smoothWheelDeg } : undefined}
-              className="pointer-events-none absolute top-1/2 left-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border-strong/55 xl:h-[620px] xl:w-[620px]"
+              style={
+                stage === "ring"
+                  ? {
+                      rotate: smoothWheelDeg,
+                      width: ringDiameter,
+                      height: ringDiameter,
+                    }
+                  : {
+                      rotate: smoothArcDeg,
+                      width: arcRadius * 2,
+                      height: arcRadius * 2,
+                    }
+              }
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border-strong/55"
             />
 
             <AnimatePresence>
@@ -600,16 +788,63 @@ export function RunwayShowcase({
               )}
             </AnimatePresence>
 
-            {stage === "ring" && (
-              <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 text-center">
-                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
-                  Orbital Showcase
-                </p>
-                <p className="mt-1 font-serif text-base text-fg">
-                  Scroll to spin · Click to inspect
-                </p>
-              </div>
-            )}
+            {stage === "ring" && (() => {
+              const hoveredLook =
+                hoveredIndex !== null ? looks[hoveredIndex] : undefined;
+              const hoveredProduct = hoveredLook
+                ? productBySlug.get(extractSlug(hoveredLook.href))
+                : undefined;
+              return (
+                <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 w-64 -translate-x-1/2 -translate-y-1/2 text-center">
+                  <AnimatePresence mode="wait">
+                    {hoveredLook ? (
+                      <motion.div
+                        key={hoveredLook.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{
+                          duration: 0.42,
+                          ease: animationConfig.ease.editorial,
+                        }}
+                      >
+                        <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                          {hoveredProduct
+                            ? formatMoney(hoveredProduct.basePrice.amountMinor, {
+                                currency: hoveredProduct.basePrice.currency,
+                              })
+                            : "Studio Piece"}
+                        </p>
+                        <p className="mt-1.5 font-serif text-xl font-medium text-fg">
+                          {hoveredProduct?.name ?? hoveredLook.title}
+                        </p>
+                        <p className="mt-1 text-xs text-fg-muted">
+                          Click to inspect →
+                        </p>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="orbital-idle"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{
+                          duration: 0.42,
+                          ease: animationConfig.ease.editorial,
+                        }}
+                      >
+                        <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                          Orbital Showcase · {looks.length} Pieces
+                        </p>
+                        <p className="mt-1.5 font-serif text-lg text-fg">
+                          Scroll to spin · Click to inspect
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })()}
 
             {stage !== "ring" && (
               <div className="absolute top-4 left-4 z-30 flex items-center gap-2">
@@ -640,7 +875,7 @@ export function RunwayShowcase({
               </div>
             )}
 
-            {/* Upright crisp orbital/arc look cards (GPU-driven ring spin + right-sided half-wheel) */}
+            {/* Upright crisp orbital/arc look items (GPU-driven full 6-product ring & wide arc spinner) */}
             {looks.map((look, index) => {
               const matchedProduct = productBySlug.get(extractSlug(look.href));
               const secondaryImg = matchedProduct?.media.find(
@@ -650,34 +885,8 @@ export function RunwayShowcase({
               const isHovered = hoveredIndex === index;
 
               const baseAngleDeg = (index - activeIndex) * (360 / looks.length);
-              const arcOffset = getCircularOffset(index, activeIndex, looks.length);
-              const arcX =
-                arcOffset === 0
-                  ? -210
-                  : -315 - Math.abs(arcOffset) * 32;
-              const arcY = arcOffset * 385;
-
-              const cardScale =
-                stage === "ring"
-                  ? isHovered
-                    ? 0.62
-                    : 0.56
-                  : isSelected
-                    ? 1.04
-                    : 0.52;
-
-              const cardOpacity =
-                stage === "open"
-                  ? isSelected
-                    ? 1
-                    : 0.16
-                  : stage === "arc"
-                    ? isSelected
-                      ? 1
-                      : Math.abs(arcOffset) <= 1
-                        ? 0.65
-                        : 0
-                    : 1;
+              const arcBaseAngleDeg =
+                (index - arcAnchorIndex) * (360 / looks.length);
 
               const displaySrc =
                 stage === "open" && isSelected && activeInspectImage
@@ -687,17 +896,19 @@ export function RunwayShowcase({
                     : look.image.src;
 
               return (
-                <OrbitalLookCard
+                <OrbitalLookItem
                   key={look.id}
                   look={look}
                   displaySrc={displaySrc}
                   stage={stage}
                   baseAngleDeg={baseAngleDeg}
+                  arcBaseAngleDeg={arcBaseAngleDeg}
+                  orbitRadius={orbitRadius}
+                  arcRadius={arcRadius}
+                  arcCenterX={arcCenterX}
+                  ringItemSize={ringItemSize}
                   smoothWheelDeg={smoothWheelDeg}
-                  arcX={arcX}
-                  arcY={arcY}
-                  cardScale={cardScale}
-                  cardOpacity={cardOpacity}
+                  smoothArcDeg={smoothArcDeg}
                   isSelected={isSelected}
                   isHovered={isHovered}
                   focalRef={focalCardRef}
@@ -727,7 +938,7 @@ export function RunwayShowcase({
                     duration: animationConfig.duration.base,
                     ease: animationConfig.ease.editorial,
                   }}
-                  className="absolute bottom-5 left-1/2 z-30 flex -translate-x-[315px] gap-2 rounded-xl border border-border bg-surface-elevated/95 p-1.5 shadow-md backdrop-blur-sm"
+                  className="absolute bottom-5 left-1/2 z-30 flex -translate-x-[220px] gap-2 rounded-xl border border-border bg-surface-elevated/95 p-1.5 shadow-md backdrop-blur-sm"
                 >
                   {activeProductImages.slice(0, 4).map((mediaItem) => {
                     const isCurrent = activeInspectImage?.src === mediaItem.src;
@@ -742,6 +953,26 @@ export function RunwayShowcase({
                             ...prev,
                             [activeProduct.id]: mediaItem.id,
                           }));
+                          const matchingVariants = activeProduct.variants.filter(
+                            (v) => v.mediaId === mediaItem.id,
+                          );
+                          const bestVariant =
+                            matchingVariants.find(
+                              (v) =>
+                                v.available &&
+                                v.optionValueIds.size === activeSelection.size,
+                            ) ??
+                            matchingVariants.find((v) => v.available) ??
+                            matchingVariants[0];
+                          if (bestVariant) {
+                            setSelectionByProduct((prev) => ({
+                              ...prev,
+                              [activeProduct.id]: {
+                                ...activeSelection,
+                                ...bestVariant.optionValueIds,
+                              },
+                            }));
+                          }
                         }}
                         className={cn(
                           "relative h-12 w-10 overflow-hidden rounded-md border transition-opacity",
@@ -775,7 +1006,7 @@ export function RunwayShowcase({
                     duration: animationConfig.duration.base,
                     ease: animationConfig.ease.editorial,
                   }}
-                  className="absolute top-1/2 right-6 z-30 w-full max-w-[385px] -translate-y-1/2 rounded-2xl bg-accent p-4 text-accent-fg shadow-2xl"
+                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 w-[min(395px,40vw)] -translate-y-1/2 rounded-2xl bg-accent p-4 text-accent-fg shadow-2xl"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0 flex-1">
@@ -828,7 +1059,7 @@ export function RunwayShowcase({
                     ease: animationConfig.ease.editorial,
                   }}
                   data-quick-inspect-panel="true"
-                  className="absolute top-6 right-6 bottom-6 z-30 flex w-full max-w-[430px] flex-col justify-between overflow-y-auto rounded-2xl bg-accent p-6 text-accent-fg shadow-2xl"
+                  className="absolute top-1/2 left-[calc(50%+96px)] z-30 flex max-h-[calc(100%-3rem)] w-[min(420px,42vw)] -translate-y-1/2 flex-col justify-between overflow-y-auto rounded-2xl bg-accent p-5 text-accent-fg shadow-2xl"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
@@ -948,7 +1179,7 @@ export function RunwayShowcase({
           /* Desktop Grid Mode OR Mobile / Tablet Touch Arc Rail + Bottom Dark Preview Sheet */
           <div>
             {isDesktop && viewMode === "grid" ? (
-              <Grid cols={4}>
+              <Grid cols={3}>
                 {looks.map((look, index) => {
                   const matchedProduct = productBySlug.get(extractSlug(look.href));
                   const secondaryImg = matchedProduct?.media.find(

@@ -1,177 +1,469 @@
 "use client";
 
-import { ArrowDownRight } from "lucide-react";
-import { motion } from "motion/react";
-import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
+import { useEffect, useState } from "react";
 import {
-  animationConfig,
-  HairlineRule,
-  ImageReveal,
-  MagneticInteraction,
-  TextReveal,
-} from "@/shared/animations";
-import { AppImage, AppLink, Button, Container, MediaFrame } from "@/shared/ui";
+  ArrowDown,
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  ShoppingBag,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { productsData } from "@/data/products/products.data";
+import {
+  findMatchingVariant,
+  getDefaultSelection,
+  resolveVariantPrice,
+} from "@/entities/product/model/product.selectors";
+import { getPrimaryImage } from "@/entities/product/model/product.utils";
+import { useCartStore } from "@/features/cart/model/cart.store";
+import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
+import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { formatMoney } from "@/shared/lib/formatters";
+import { cn } from "@/shared/lib/utils";
+import { AppImage, AppLink } from "@/shared/ui";
 
 export interface HeroSectionProps {
   config: HeroSectionConfig;
 }
 
+interface HeroSlide {
+  id: string;
+  src: string;
+  alt: string;
+  sceneTitle: string;
+  productSlugs: string[];
+}
+
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    id: "slide-01",
+    src: "/media/studio/banners/hero-slide-01.webp",
+    alt: "Tailored camel wool trench coat in sunlit concrete courtyard",
+    sceneTitle: "The Wool Trench & Sculptural Vase — Shop the Scene",
+    productSlugs: ["linen-overshirt", "ceramic-pourover-kettle"],
+  },
+  {
+    id: "slide-02",
+    src: "/media/studio/banners/hero-slide-02.webp",
+    alt: "Minimalist architectural living space with matte ceramic vessel",
+    sceneTitle: "Stoneware Vessel & Oak Plinth — Shop the Scene",
+    productSlugs: ["ceramic-pourover-kettle", "walnut-pepper-mill"],
+  },
+  {
+    id: "slide-03",
+    src: "/media/studio/banners/hero-slide-03.webp",
+    alt: "Tailored coat lapel and oak desk with ceramic cup in morning light",
+    sceneTitle: "Morning Desk & Merino Knit — Shop the Scene",
+    productSlugs: ["merino-knit-beanie", "canvas-tote"],
+  },
+  {
+    id: "slide-04",
+    src: "/media/studio/banners/hero-slide-04.webp",
+    alt: "Charcoal linen overshirt draped over sculpted oak chair",
+    sceneTitle: "Charcoal Linen & Bridle Carry — Shop the Scene",
+    productSlugs: ["linen-overshirt", "canvas-tote"],
+  },
+];
+
+const HERO_EASE = [0.22, 1, 0.36, 1] as const;
+
 /**
- * Asymmetric studio hero with upright crisp photography, masked headline reveal,
- * and immediate primary actions.
+ * Full-viewport 10% - 80% - 10% infinite split carousel Hero Section.
  */
 export function HeroSection({ config }: HeroSectionProps) {
-  const words = config.title.split(" ");
-  const splitIdx = Math.max(1, Math.ceil(words.length / 2));
-  const titleLead = words.slice(0, splitIdx).join(" ");
-  const titleAccent = words.slice(splitIdx).join(" ");
+  const prefersReducedMotion = useReducedMotion();
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [stepCount, setStepCount] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [sceneModalOpen, setSceneModalOpen] = useState(false);
+  const [addedSlug, setAddedSlug] = useState<string | null>(null);
+
+  const totalSlides = HERO_SLIDES.length;
+  const activeSlideIndex = ((stepCount % totalSlides) + totalSlides) % totalSlides;
+  const activeSlide = HERO_SLIDES[activeSlideIndex] ?? HERO_SLIDES[0]!;
+
+  useEffect(() => {
+    if (!isPlaying || prefersReducedMotion || sceneModalOpen) return;
+    const timer = window.setInterval(() => {
+      setStepCount((prev) => prev + 1);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, prefersReducedMotion, sceneModalOpen]);
+
+  const goPrev = () => setStepCount((prev) => prev - 1);
+  const goNext = () => setStepCount((prev) => prev + 1);
+
+  const peekWidth = isDesktop ? 10 : 5;
+  const centerWidth = isDesktop ? 80 : 90;
+
+  const getSlotLayout = (offset: number) => {
+    if (offset === 0) {
+      return { left: `${peekWidth}%`, width: `${centerWidth}%`, opacity: 1 };
+    }
+    if (offset === -1) {
+      return { left: "0%", width: `${peekWidth}%`, opacity: 1 };
+    }
+    if (offset === 1) {
+      return {
+        left: `${peekWidth + centerWidth}%`,
+        width: `${peekWidth}%`,
+        opacity: 1,
+      };
+    }
+    if (offset < -1) {
+      return { left: `-${peekWidth}%`, width: `${peekWidth}%`, opacity: 0 };
+    }
+    return { left: "100%", width: `${peekWidth}%`, opacity: 0 };
+  };
+
+  const sceneProducts = productsData.filter((p) =>
+    activeSlide.productSlugs.includes(p.slug),
+  );
+
+  const handleQuickAddSceneProduct = (slug: string) => {
+    const product = productsData.find((p) => p.slug === slug);
+    if (!product) return;
+    const sel = getDefaultSelection(product);
+    const variant = findMatchingVariant(product, sel) ?? product.variants[0];
+    if (!variant || !variant.available) return;
+    useCartStore.getState().addItem(product.id, variant.id, 1);
+    setAddedSlug(slug);
+    window.setTimeout(() => {
+      setAddedSlug((curr) => (curr === slug ? null : curr));
+    }, 1500);
+  };
+
+  const virtualOffsets = [-2, -1, 0, 1, 2];
 
   return (
     <section
       id={config.id}
-      className="relative overflow-x-clip border-b border-border/70 bg-bg"
+      aria-label="Featured editorial showcase"
+      className="relative h-[calc(100svh-2rem)] min-h-[580px] w-full overflow-hidden bg-[#0a0a0a]"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-6 hidden select-none justify-center overflow-hidden lg:flex"
-      >
-        <span className="font-serif text-[13rem] leading-none tracking-tighter text-fg/[0.025] xl:text-[16rem]">
-          ATELIER
-        </span>
+      {/* Infinite 10% - 80% - 10% Carousel Track */}
+      <div className="relative h-full w-full">
+        {virtualOffsets.map((offset) => {
+          const virtualIndex = stepCount + offset;
+          const slideIdx =
+            ((virtualIndex % totalSlides) + totalSlides) % totalSlides;
+          const slide = HERO_SLIDES[slideIdx] ?? HERO_SLIDES[0]!;
+          const layout = getSlotLayout(offset);
+          const isCenter = offset === 0;
+          const isLeftPeek = offset === -1;
+          const isRightPeek = offset === 1;
+
+          return (
+            <motion.div
+              key={virtualIndex}
+              initial={false}
+              animate={{
+                left: layout.left,
+                width: layout.width,
+                opacity: layout.opacity,
+              }}
+              transition={{
+                duration: prefersReducedMotion ? 0.2 : 0.95,
+                ease: HERO_EASE,
+              }}
+              style={{
+                zIndex: isCenter ? 10 : isLeftPeek || isRightPeek ? 5 : 1,
+                willChange: "left, width, opacity",
+              }}
+              onClick={
+                isLeftPeek ? goPrev : isRightPeek ? goNext : undefined
+              }
+              className={cn(
+                "absolute top-0 bottom-0 overflow-hidden",
+                (isLeftPeek || isRightPeek) && "cursor-pointer",
+              )}
+            >
+              <motion.div
+                initial={false}
+                animate={{
+                  scale: isCenter
+                    ? isPlaying && !prefersReducedMotion
+                      ? [1.08, 1.0]
+                      : 1.0
+                    : 1.08,
+                }}
+                transition={{
+                  duration: isCenter ? 1.15 : 0.95,
+                  ease: HERO_EASE,
+                }}
+                style={{ willChange: "transform" }}
+                className="relative h-full w-full"
+              >
+                <AppImage
+                  src={slide.src}
+                  alt={slide.alt}
+                  fill
+                  priority={isCenter || isLeftPeek || isRightPeek}
+                  sizes={isCenter ? "80vw" : "15vw"}
+                  className="object-cover"
+                />
+              </motion.div>
+
+              {/* Subtle Dark Tint on Side Peek Panels & Readability Scrim on Center */}
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-0 transition-opacity duration-700",
+                  isCenter
+                    ? "bg-gradient-to-r from-black/55 via-black/20 to-transparent"
+                    : "bg-black/40 hover:bg-black/25",
+                )}
+              />
+            </motion.div>
+          );
+        })}
       </div>
 
-      <Container className="relative py-8 sm:py-12 lg:py-16">
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:hidden">
-            <ImageReveal variant="settle" immediate className="rounded-2xl">
-              <MediaFrame ratio="3/4" className="rounded-2xl bg-surface">
-                <AppImage
-                  src={config.mobileImage.src}
-                  alt={config.mobileImage.alt}
-                  fill
-                  priority
-                  sizes="100vw"
-                />
-              </MediaFrame>
-            </ImageReveal>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="flex items-center gap-4">
-              <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: animationConfig.duration.base,
-                  ease: animationConfig.ease.editorial,
-                }}
-                className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-fg-muted"
-              >
-                {config.eyebrow}
-              </motion.p>
-              <HairlineRule immediate className="max-w-20" />
-            </div>
-
-            <TextReveal immediate delay={0.04} className="mt-4">
-              <h1 className="font-serif text-4xl leading-[1.04] font-medium tracking-tight text-fg sm:text-5xl lg:text-6xl xl:text-[4rem]">
-                {titleLead}{" "}
-                <span className="italic font-normal text-fg/85">
-                  {titleAccent}
-                </span>
+      {/* Minimal Hero Content Overlay (Left-aligned over left-center area) */}
+      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-center px-6 sm:px-12 md:px-[12.5%]">
+        <div className="max-w-xl">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeSlide.id}
+              initial={
+                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }
+              }
+              animate={{ opacity: 1, y: 0 }}
+              exit={
+                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }
+              }
+              transition={{
+                duration: prefersReducedMotion ? 0.2 : 0.65,
+                ease: HERO_EASE,
+              }}
+            >
+              <h1 className="font-sans text-4xl leading-[0.94] font-extrabold uppercase tracking-[-0.025em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.3)] sm:text-6xl lg:text-7xl xl:text-[5.25rem]">
+                THE ART
+                <br />
+                OF LIVING.
               </h1>
-            </TextReveal>
-
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: animationConfig.duration.slow,
-                ease: animationConfig.ease.editorial,
-                delay: 0.14,
-              }}
-              className="mt-5 max-w-lg text-sm leading-relaxed text-fg-muted sm:text-base"
-            >
-              {config.subtitle}
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: animationConfig.duration.base,
-                ease: animationConfig.ease.editorial,
-                delay: 0.2,
-              }}
-              className="mt-7 flex flex-wrap items-center gap-4"
-            >
-              <MagneticInteraction>
-                <AppLink href={config.ctaHref}>
-                  <Button variant="primary" size="lg">
-                    {config.ctaLabel}
-                  </Button>
-                </AppLink>
-              </MagneticInteraction>
-
-              <AppLink
-                href="/#lookbook"
-                className="inline-flex items-center gap-1.5 rounded-pill border border-border-strong bg-surface-elevated px-5 py-3 text-xs font-medium uppercase tracking-wider text-fg transition-colors hover:border-fg"
-              >
-                <span>Orbital Lookbook</span>
-                <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </AppLink>
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)] sm:text-base">
+                A fluid curation of modern essentials, architectural furniture,
+                and apparel crafted for everyday rhythm.
+              </p>
             </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3, duration: animationConfig.duration.slow }}
-              className="mt-8 hidden items-center gap-6 border-t border-border/70 pt-5 font-mono text-[11px] uppercase tracking-widest text-fg-muted sm:flex"
-            >
-              <span>01 Apparel</span>
-              <span>02 Pantry & Spices</span>
-              <span>03 Home Objects</span>
-            </motion.div>
+      {/* Bottom Controls Bar */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 px-4 pb-5 sm:px-8 sm:pb-7">
+        {/* Bottom-Left Floating Pill: Now Playing / Shop the Scene */}
+        <button
+          type="button"
+          onClick={() => setSceneModalOpen(true)}
+          className="pointer-events-auto group flex max-w-[290px] items-center gap-3 rounded-2xl border border-white/25 bg-white/15 p-2 pr-4 text-left text-white shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-md transition-all duration-300 hover:bg-white/22 sm:max-w-sm"
+        >
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/20">
+            <AppImage
+              src={activeSlide.src}
+              alt={activeSlide.alt}
+              fill
+              sizes="48px"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
           </div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-medium tracking-wide text-white/75">
+              Now playing:
+            </p>
+            <p className="truncate text-xs font-medium text-white">
+              {activeSlide.sceneTitle}
+            </p>
+          </div>
+        </button>
 
-          <div className="hidden lg:col-span-6 lg:block">
-            <div className="relative">
-              <ImageReveal
-                variant="settle"
-                immediate
-                className="rounded-2xl bg-surface"
-              >
-                <MediaFrame ratio="4/5" className="max-h-[600px] rounded-2xl bg-surface">
-                  <AppImage
-                    src={config.desktopImage.src}
-                    alt={config.desktopImage.alt}
-                    fill
-                    priority
-                    sizes="50vw"
-                  />
-                </MediaFrame>
-              </ImageReveal>
+        {/* Bottom-Center Indicator: SCROLL TO DISCOVER */}
+        <a
+          href="#lookbook"
+          className="pointer-events-auto hidden flex-col items-center gap-2 text-white/90 transition-opacity hover:text-white lg:flex"
+        >
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.22em]">
+            SCROLL TO DISCOVER
+            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+          </span>
+          <span className="relative -mb-7 block h-9 w-px overflow-hidden bg-white/30">
+            <motion.span
+              animate={
+                isPlaying && !prefersReducedMotion
+                  ? { y: ["-100%", "100%"] }
+                  : { y: "0%" }
+              }
+              transition={{
+                repeat: Infinity,
+                duration: 1.8,
+                ease: "easeInOut",
+              }}
+              className="block h-1/2 w-full bg-white"
+            />
+          </span>
+        </a>
 
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay: 0.26,
-                  duration: animationConfig.duration.base,
-                  ease: animationConfig.ease.editorial,
-                }}
-                className="pointer-events-none absolute -bottom-4 left-6 rounded-xl bg-accent px-4 py-2.5 text-accent-fg shadow-lg"
-              >
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent-fg/75">
-                  Edition 01
-                </p>
-                <p className="mt-0.5 font-serif text-sm font-medium">
-                  Tactile Studio Archive
-                </p>
-              </motion.div>
-            </div>
+        {/* Bottom-Right Carousel Control Pill */}
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-white shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-md sm:gap-3 sm:px-4 sm:py-2">
+          <button
+            type="button"
+            onClick={() => setIsPlaying((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-white/90 transition-colors hover:text-white"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">PAUSE MOTION</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">PLAY MOTION</span>
+              </>
+            )}
+          </button>
+
+          <span aria-hidden="true" className="h-3.5 w-px bg-white/25" />
+
+          <span className="font-mono text-[11px] font-medium tabular-nums text-white/95">
+            {String(activeSlideIndex + 1).padStart(2, "0")} /{" "}
+            {String(totalSlides).padStart(2, "0")}
+          </span>
+
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Previous slide"
+              onClick={goPrev}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next slide"
+              onClick={goNext}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
-      </Container>
+      </div>
+
+      {/* Quick-Shop the Scene Modal */}
+      <AnimatePresence>
+        {sceneModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-4 backdrop-blur-sm sm:items-center"
+            onClick={() => setSceneModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: HERO_EASE }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Shop the scene"
+              className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-bg p-5 text-fg shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-fg-muted">
+                    Scene {String(activeSlideIndex + 1).padStart(2, "0")} · Featured Pieces
+                  </p>
+                  <h2 className="mt-1 font-serif text-xl font-medium text-fg">
+                    {activeSlide.sceneTitle.replace(" — Shop the Scene", "")}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close shop the scene"
+                  onClick={() => setSceneModalOpen(false)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-fg-muted hover:text-fg"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {sceneProducts.map((product) => {
+                  const img = getPrimaryImage(product);
+                  const defVariant =
+                    findMatchingVariant(product, getDefaultSelection(product)) ??
+                    product.variants[0];
+                  const price = resolveVariantPrice(product, defVariant);
+                  const isAdded = addedSlug === product.slug;
+
+                  return (
+                    <div
+                      key={product.id}
+                      className="flex items-center gap-4 rounded-xl border border-border/80 bg-surface p-3"
+                    >
+                      <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-bg">
+                        {img && (
+                          <AppImage
+                            src={img.src}
+                            alt={img.alt}
+                            fill
+                            sizes="64px"
+                            className="object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <AppLink
+                          href={`/products/${product.slug}`}
+                          onClick={() => setSceneModalOpen(false)}
+                          className="inline-flex items-center gap-1 font-serif text-base font-medium text-fg hover:underline"
+                        >
+                          <span className="truncate">{product.name}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                        </AppLink>
+                        <p className="mt-0.5 font-mono text-xs text-fg-muted tabular-nums">
+                          {formatMoney(price.price.amountMinor, {
+                            currency: price.price.currency,
+                          })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickAddSceneProduct(product.slug)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-xs font-medium text-accent-fg transition-opacity hover:opacity-90"
+                      >
+                        {isAdded ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Added</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingBag className="h-3.5 w-3.5" />
+                            <span>Add</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
