@@ -27,12 +27,7 @@ import type { Product } from "@/entities/product/model/product.types";
 import { VariantSelector } from "@/entities/product/ui/VariantSelector";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import type { RunwayShowcaseConfig } from "@/features/home/model/homepage.types";
-import {
-  animationConfig,
-  HairlineRule,
-  Reveal,
-  TextReveal,
-} from "@/shared/animations";
+import { animationConfig, HairlineRule } from "@/shared/animations";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { formatMoney } from "@/shared/lib/formatters";
@@ -936,36 +931,28 @@ export function RunwayShowcase({
       <div
         className={cn(
           isPinnedOrbital &&
-            "lg:sticky lg:top-0 lg:flex lg:min-h-screen lg:w-full lg:flex-col lg:justify-between",
+            "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-full lg:flex-col lg:overflow-hidden",
         )}
       >
       <div
         className={cn(
           isPinnedOrbital
-            ? "mx-auto flex w-full items-center justify-between px-6 pt-5 pb-2 lg:px-10"
+            ? cn(
+                "relative z-30 mx-auto flex w-full items-center justify-between px-6 pt-5 pb-2 backdrop-blur-md lg:px-10",
+                stage === "ring" ? "bg-bg/80" : "bg-bg/40",
+              )
             : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8",
         )}
       >
         {!isPinnedOrbital && <HairlineRule className="mb-8" />}
         <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-2xl">
-            <Reveal>
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
-                {config.eyebrow}
-              </p>
-            </Reveal>
-            {!isPinnedOrbital && (
-              <TextReveal className="mt-2">
-                <h2 className="font-serif text-3xl font-medium tracking-tight sm:text-4xl">
-                  {config.title}
-                </h2>
-              </TextReveal>
-            )}
-            <Reveal delay={0.08}>
-              <p className={cn("text-sm text-fg-muted", isPinnedOrbital ? "mt-1" : "mt-2")}>
-                {config.subtitle}
-              </p>
-            </Reveal>
+          <div className="min-w-0 max-w-xl">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+              {config.eyebrow}
+            </p>
+            <p className="mt-1 truncate text-sm text-fg-muted">
+              {config.subtitle}
+            </p>
           </div>
 
           {isDesktop && !prefersReducedMotion && (
@@ -1013,7 +1000,7 @@ export function RunwayShowcase({
       <div
         className={cn(
           isPinnedOrbital
-            ? "w-full flex-1"
+            ? "flex min-h-0 w-full flex-1 flex-col"
             : "w-full px-4 sm:px-8 lg:px-12 mt-8",
         )}
       >
@@ -1048,7 +1035,7 @@ export function RunwayShowcase({
           /* Desktop Full-Bleed Infinite Wheel-Driven Orbital Ring -> Half-Wheel Arc -> Open Panel */
           <div
             ref={orbitalStageRef}
-            className="relative h-[calc(100vh-4.5rem)] min-h-[580px] w-full overflow-hidden bg-bg/60"
+            className="relative min-h-0 w-full flex-1 overflow-x-clip overflow-y-visible bg-bg/60"
           >
             {stage === "ring" && (
               <div
@@ -1169,14 +1156,14 @@ export function RunwayShowcase({
             })()}
 
             {stage !== "ring" && (
-              <div className="absolute top-4 left-4 z-30 flex items-center gap-2">
+              <div className="absolute top-4 left-6 z-30 flex items-center gap-2 lg:left-10">
                 <button
                   type="button"
                   onClick={() => setStage("ring")}
                   className="inline-flex items-center gap-1.5 rounded-pill border border-border-strong bg-surface-elevated/95 px-3.5 py-1.5 text-xs font-medium uppercase tracking-wider text-fg shadow-sm backdrop-blur-sm transition-colors hover:border-fg"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Orbital Ring</span>
+                  <span>Back</span>
                 </button>
               </div>
             )}
@@ -1459,8 +1446,8 @@ export function RunwayShowcase({
               )}
             </AnimatePresence>
 
-            {/* Bottom-Right Navigation Controls (Hero / Next Section) */}
-            {stage !== "open" && (
+            {/* Bottom-Right Navigation Controls (Main Orbital Ring Only) */}
+            {stage === "ring" && (
               <div className="absolute right-5 bottom-5 z-30 flex items-center gap-2">
                 <button
                   type="button"
