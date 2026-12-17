@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { Menu, ShoppingBag } from "lucide-react";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { motion } from "motion/react";
 import { siteConfig } from "@/shared/config/site.config";
-import { AppLink, Container, IconButton } from "@/shared/ui";
+import { cn } from "@/shared/lib/utils";
+import { AppLink } from "@/shared/ui";
 import { MobileMenu } from "./MobileMenu";
 
 export interface HeaderProps {
@@ -12,72 +15,174 @@ export interface HeaderProps {
 }
 
 /**
- * Sticky storefront header with responsive mobile drawer and desktop nav.
+ * Floating dark glassmorphic pill navbar.
+ * Visible across all sections and routes, hiding only when the orbital lookbook focus is active.
  */
 export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [wishlisted, setWishlisted] = useState(false);
+  const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isHome) {
+      return;
+    }
+
+    const syncOrbitalState = () => {
+      setIsOrbitalFocused(
+        document.documentElement.classList.contains("orbital-focus"),
+      );
+    };
+
+    syncOrbitalState();
+
+    const observer = new MutationObserver(syncOrbitalState);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => observer.disconnect();
+  }, [isHome]);
+
+  const hideNavbar = isHome && isOrbitalFocused;
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-bg/90 backdrop-blur-md">
-        <Container className="flex h-16 items-center justify-between gap-4">
-          <div className="flex items-center gap-2 md:hidden">
-            <IconButton
+      {/* Floating Dark Glassmorphic Pill Navbar */}
+      <div
+        className={cn(
+          "z-40 w-full px-2 pt-3 transition-all duration-500 ease-out sm:px-0",
+          isHome ? "fixed top-0 right-0 left-0" : "sticky top-2 pb-2",
+          hideNavbar && "pointer-events-none -translate-y-4 opacity-0",
+        )}
+      >
+        <header className="mx-auto flex h-13 max-w-[96%] items-center justify-between gap-3 rounded-full border border-white/15 bg-[#0a0a0a]/85 px-3.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.22)] backdrop-blur-md transition-colors sm:h-14 sm:px-5">
+          {/* Left: Mobile Menu Trigger + Brand Logo + Archive Badge */}
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 lg:hidden"
             >
-              <Menu className="h-5 w-5" />
-            </IconButton>
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <AppLink
+              href="/"
+              className="truncate text-sm font-bold tracking-[0.06em] text-white sm:text-base"
+            >
+              {siteConfig.name}
+            </AppLink>
+
+            <span className="hidden rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-white/90 sm:inline-flex">
+              THE EVERYDAY STORE
+            </span>
           </div>
 
-          <AppLink
-            href="/"
-            className="truncate font-serif text-xl font-medium tracking-tight text-fg sm:text-2xl"
-          >
-            {siteConfig.name}
-          </AppLink>
-
+          {/* Center: Navigation Links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 md:flex"
+            className="hidden items-center gap-6 lg:flex xl:gap-8"
           >
             {siteConfig.navLinks.map((item) => (
               <AppLink
-                key={item.href + item.label}
+                key={item.label}
                 href={item.href}
-                className="text-xs font-medium uppercase tracking-widest text-fg-muted hover:text-fg"
+                className="group relative py-1 text-xs font-medium tracking-wide text-white/90 transition-opacity hover:text-white"
               >
-                {item.label}
+                <span>{item.label}</span>
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 bottom-0 left-0 h-px origin-left scale-x-0 bg-white transition-transform duration-300 ease-out group-hover:scale-x-100"
+                />
               </AppLink>
             ))}
           </nav>
 
-          <div className="flex items-center gap-1">
-            {onOpenCart ? (
-              <IconButton
-                aria-label={`Open shopping bag (${cartCount} items)`}
-                onClick={onOpenCart}
-                className="relative"
-              >
-                <ShoppingBag className="h-5 w-5" />
-                {cartCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent px-1 text-[10px] font-medium text-accent-fg">
-                    {cartCount}
-                  </span>
+          {/* Right: Expandable Search Pill + Wishlist Heart + Solid Dark Bag Pill */}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Expandable Frosted Search Pill */}
+            <div
+              className={cn(
+                "hidden items-center rounded-full border border-white/20 bg-white/12 px-3 py-1.5 backdrop-blur-sm transition-all duration-300 md:flex",
+                searchOpen || searchQuery ? "w-48 lg:w-56" : "w-36 lg:w-44",
+              )}
+            >
+              <Search
+                className="h-3.5 w-3.5 shrink-0 text-white/80"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => setSearchOpen(false)}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search general store..."
+                aria-label="Search general store"
+                className="ml-2 w-full bg-transparent text-xs text-white placeholder:text-white/65 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="ml-1 text-white/75 hover:text-white"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Wishlist Heart Button */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              aria-label={wishlisted ? "Remove from wishlist" : "Open wishlist"}
+              aria-pressed={wishlisted}
+              onClick={() => setWishlisted((prev) => !prev)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <Heart
+                className={cn(
+                  "h-4 w-4 transition-colors",
+                  wishlisted && "fill-white text-white",
                 )}
-              </IconButton>
+              />
+            </motion.button>
+
+            {/* Solid Dark Bag Pill */}
+            {onOpenCart ? (
+              <button
+                type="button"
+                aria-label={`Open shopping bag (${cartCount} items)`}
+                data-bag-target="true"
+                onClick={onOpenCart}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Bag ({cartCount})</span>
+              </button>
             ) : (
               <AppLink
                 href="/checkout"
-                aria-label="Go to checkout"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-pill text-fg transition-colors hover:bg-surface"
+                aria-label={`Go to checkout (${cartCount} items)`}
+                data-bag-target="true"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-transform duration-200 hover:scale-[1.02]"
               >
-                <ShoppingBag className="h-5 w-5" />
+                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Bag ({cartCount})</span>
               </AppLink>
             )}
           </div>
-        </Container>
-      </header>
+        </header>
+      </div>
 
       <MobileMenu
         open={mobileMenuOpen}
@@ -86,4 +191,3 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
     </>
   );
 }
-

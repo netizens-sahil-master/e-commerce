@@ -52,6 +52,7 @@ export function ProductInteractiveShowcase({
           media={product.media}
           activeMediaId={activeMediaId}
           onSelectMedia={setActiveMediaId}
+          motionPreset={product.motionPreset}
         />
       </div>
 

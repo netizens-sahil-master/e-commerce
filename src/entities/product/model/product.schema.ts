@@ -63,6 +63,7 @@ export const productSchema = z.object({
   optionGroups: z.array(productOptionGroupSchema),
   variants: z.array(productVariantSchema).min(1),
   attributes: z.array(productAttributeSchema),
+  motionPreset: z.enum(["turn", "pack-drop", "precision", "tilt"]).optional(),
   featured: z.boolean().optional(),
   isNew: z.boolean().optional(),
 });

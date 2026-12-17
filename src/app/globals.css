@@ -37,6 +37,15 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html.orbital-focus {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html.orbital-focus::-webkit-scrollbar {
+    display: none;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-fg);
@@ -47,5 +56,20 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 }

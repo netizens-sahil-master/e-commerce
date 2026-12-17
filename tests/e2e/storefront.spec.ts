@@ -104,3 +104,69 @@ test("renders poster fallback instead of video under prefers-reduced-motion", as
   await expect(editorialSection.locator("img")).toBeVisible();
 });
 
+test("orbital lookbook interactions and product gallery/accordion transitions", async ({
+  page,
+}, testInfo) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+
+  await page.goto("/");
+
+  const lookbook = page.locator("#lookbook");
+  await lookbook.scrollIntoViewIfNeeded();
+
+  if (testInfo.project.name === "desktop-chrome") {
+    await lookbook.getByRole("button", { name: /Look 01/i }).click();
+    await expect(lookbook.getByRole("button", { name: "Open" })).toBeVisible();
+
+    await lookbook.getByRole("button", { name: "Open" }).click();
+    await expect(lookbook.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(
+      lookbook.getByRole("link", { name: /View Full Details/i }),
+    ).toBeVisible();
+
+    await lookbook.getByRole("button", { name: "Close" }).click();
+    await expect(lookbook.getByRole("button", { name: "Open" })).toBeVisible();
+  } else {
+    await lookbook.getByRole("button", { name: /Look 02/i }).click();
+    await lookbook.getByRole("button", { name: "Open" }).click();
+    await expect(lookbook.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(
+      lookbook.getByRole("link", { name: /View Full Details/i }),
+    ).toBeVisible();
+    await lookbook.getByRole("button", { name: "Close" }).click();
+  }
+
+  // Verify PDP gallery turn, unavailable variant protection, and accordions
+  await page.goto("/products/linen-overshirt");
+  await page.getByRole("button", { name: "Turn", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Front", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Colour: Warm Sand" }).click();
+  await expect(page.getByRole("button", { name: "XL" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Batch Provenance & Dispatch" }).click();
+  await expect(
+    page.getByText(/Small-batch curated release/i),
+  ).toBeVisible();
+
+  // Verify 0-option product renders cleanly
+  await page.goto("/products/ceramic-pourover-kettle");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Stoneware Pour-Over Kettle" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Bag" })).toBeEnabled();
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+

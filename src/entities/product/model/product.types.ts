@@ -5,6 +5,8 @@ export type { Money, ProductMedia };
 
 export type OptionDisplayType = "pills" | "swatch" | "select";
 
+export type ProductMotionPreset = "turn" | "pack-drop" | "precision" | "tilt";
+
 export interface ProductOptionValue {
   id: string;
   label: string;
@@ -51,6 +53,7 @@ export interface Product {
   optionGroups: ProductOptionGroup[];
   variants: ProductVariant[];
   attributes: ProductAttribute[];
+  motionPreset?: ProductMotionPreset;
   featured?: boolean;
   isNew?: boolean;
 }
