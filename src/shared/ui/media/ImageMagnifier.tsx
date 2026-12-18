@@ -19,8 +19,8 @@ export interface ImageMagnifierProps {
   className?: string;
 }
 
-const LOUPE_SIZE = 132;
-const LOUPE_ZOOM = 2.1;
+const LOUPE_SIZE = 136;
+const LOUPE_ZOOM = 1.65;
 
 /**
  * Desktop pointer-follow circular macro loupe with accessible click/tap lightbox fallback.
@@ -35,7 +35,7 @@ export function ImageMagnifier({
   const prefersReducedMotion = useReducedMotion();
   const hasFinePointer = useMediaQuery("(pointer: fine)");
   const [isHovered, setIsHovered] = useState(false);
-  const [percent, setPercent] = useState({ x: 50, y: 50 });
+  const [pointer, setPointer] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const rawX = useMotionValue(0);
@@ -55,9 +55,11 @@ export function ImageMagnifier({
 
     rawX.set(px - LOUPE_SIZE / 2);
     rawY.set(py - LOUPE_SIZE / 2);
-    setPercent({
-      x: (px / rect.width) * 100,
-      y: (py / rect.height) * 100,
+    setPointer({
+      x: px,
+      y: py,
+      w: rect.width,
+      h: rect.height,
     });
   };
 
@@ -76,30 +78,47 @@ export function ImageMagnifier({
             alt={alt}
             fill
             priority={priority}
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="transition-transform duration-500 ease-out group-hover:scale-[1.015]"
+            quality={95}
+            sizes="(max-width: 1024px) 100vw, 720px"
+            draggable={false}
+            className="select-none transition-transform duration-500 ease-out"
           />
         </MediaFrame>
 
-        {loupeEnabled && isHovered && (
+        {loupeEnabled && isHovered && pointer.w > 0 && pointer.h > 0 && (
           <motion.div
             aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.75 }}
+            initial={{ opacity: 0, scale: 0.82 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.75 }}
+            exit={{ opacity: 0, scale: 0.82 }}
             transition={{ duration: animationConfig.duration.fast }}
             style={{
               x: loupeX,
               y: loupeY,
               width: LOUPE_SIZE,
               height: LOUPE_SIZE,
-              backgroundImage: `url("${src}")`,
-              backgroundRepeat: "no-repeat",
-              backgroundSize: `${LOUPE_ZOOM * 100}%`,
-              backgroundPosition: `${percent.x}% ${percent.y}%`,
             }}
-            className="pointer-events-none absolute top-0 left-0 z-20 rounded-pill border border-border-strong bg-surface shadow-2xl ring-2 ring-surface-elevated/80"
-          />
+            className="pointer-events-none absolute top-0 left-0 z-20 overflow-hidden rounded-pill border border-border-strong bg-bg shadow-2xl ring-2 ring-surface-elevated/85"
+          >
+            <div
+              style={{
+                position: "absolute",
+                left: -(pointer.x * LOUPE_ZOOM - LOUPE_SIZE / 2),
+                top: -(pointer.y * LOUPE_ZOOM - LOUPE_SIZE / 2),
+                width: pointer.w * LOUPE_ZOOM,
+                height: pointer.h * LOUPE_ZOOM,
+              }}
+            >
+              <AppImage
+                src={src}
+                alt=""
+                fill
+                quality={95}
+                sizes="900px"
+                className="object-cover"
+              />
+            </div>
+          </motion.div>
         )}
 
         <IconButton
@@ -115,16 +134,20 @@ export function ImageMagnifier({
         open={lightboxOpen}
         onClose={() => setLightboxOpen(false)}
         title={alt}
-        className="max-w-2xl"
+        className="w-fit max-w-[min(92vw,42rem)] overflow-hidden"
       >
-        <MediaFrame ratio="4/5" className="rounded-md">
+        <div className="relative flex items-center justify-center overflow-hidden rounded-md bg-surface">
           <AppImage
             src={src}
             alt={alt}
-            fill
-            sizes="(max-width: 768px) 95vw, 640px"
+            width={864}
+            height={1152}
+            quality={95}
+            sizes="(max-width: 768px) 92vw, 640px"
+            draggable={false}
+            className="h-auto max-h-[75vh] w-auto max-w-full select-none object-contain"
           />
-        </MediaFrame>
+        </div>
       </Dialog>
     </>
   );

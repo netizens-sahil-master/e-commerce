@@ -1,3 +1,11 @@
+export type CategoryGarmentType =
+  | "shirt"
+  | "kurta"
+  | "tshirt"
+  | "suit"
+  | "hoodie"
+  | "jacket";
+
 export interface CategoryRailItem {
   id: string;
   name: string;
@@ -6,6 +14,9 @@ export interface CategoryRailItem {
   priceMinor: number;
   currency: "INR";
   cutoutSrc: string;
+  backCutoutSrc?: string;
+  glbSrc?: string;
+  garmentType?: CategoryGarmentType;
   alt: string;
   productSlug: string;
   variantId?: string;
@@ -36,135 +47,112 @@ export const categoryRailCollections: CategoryRailCollection[] = [
     holderLabel: "Hanger Rail",
     items: [
       {
-        id: "cloth-overshirt-black",
-        name: "Relaxed Linen Overshirt — Midnight Black",
-        subtitle: "220 GSM garment-washed European flax linen",
+        id: "cloth-multi-color-shirt",
+        name: "Artisanal Multi-Color Shirt",
+        subtitle: "180 GSM yarn-dyed cotton with tonal color-block paneling",
         badge: "NEW",
-        priceMinor: 349900,
+        priceMinor: 389900,
         currency: "INR",
-        cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-        alt: "Relaxed Linen Overshirt in Midnight Black",
-        productSlug: "linen-overshirt",
-        variantId: "overshirt-m-black",
+        cutoutSrc: "/media/products/multi-color-shirt.webp",
+        garmentType: "shirt",
+        alt: "Artisanal Multi-Color Shirt",
+        productSlug: "multi-color-shirt",
+        variantId: "multi-shirt-m",
       },
       {
-        id: "cloth-overshirt-sand",
-        name: "Relaxed Linen Overshirt — Warm Sand",
-        subtitle: "Breathable single-needle linen with corozo buttons",
-        badge: "ONLY 3 LEFT",
-        priceMinor: 349900,
+        id: "cloth-designer-tshirt",
+        name: "Atelier Graphic Designer Tee",
+        subtitle: "260 GSM heavyweight organic cotton jersey in warm ecru",
+        badge: "NEW",
+        priceMinor: 219900,
         currency: "INR",
-        cutoutSrc: "/media/studio/products/linen-overshirt/cutout-sand.webp",
-        alt: "Relaxed Linen Overshirt in Warm Sand",
-        productSlug: "linen-overshirt",
-        variantId: "overshirt-m-sand",
+        cutoutSrc: "/media/products/designer-tshirt.webp",
+        garmentType: "tshirt",
+        alt: "Atelier Graphic Designer Tee",
+        productSlug: "designer-tshirt",
+        variantId: "designer-tee-m",
       },
       {
-        id: "cloth-overshirt-studio",
-        name: "Atelier Flax Shirt — Classic Cut",
-        subtitle: "Twin chest utility pockets · Relaxed drape",
-        badge: "-18%",
-        priceMinor: 349900,
+        id: "cloth-suit-green",
+        name: "Tailored Emerald Wool Suit",
+        subtitle: "Super 120s merino wool · Half-canvas notch-lapel tailoring",
+        badge: "TAILORED",
+        priceMinor: 1299900,
         currency: "INR",
-        cutoutSrc: "/media/studio/products/linen-overshirt/cutout-main.webp",
-        alt: "Atelier Flax Shirt Classic Cut",
-        productSlug: "linen-overshirt",
-        variantId: "overshirt-l-black",
+        cutoutSrc: "/media/products/suit-green.webp",
+        garmentType: "suit",
+        alt: "Tailored Emerald Wool Suit",
+        productSlug: "suit-green",
+        variantId: "suit-green-m",
       },
       {
-        id: "cloth-overshirt-back",
-        name: "Tailored Yoke Linen Layer",
-        subtitle: "Box-pleat back yoke for natural movement",
-        priceMinor: 349900,
+        id: "cloth-kurta-designer",
+        name: "Embroidered Designer Kurta",
+        subtitle: "Hand-loomed mulberry silk-cotton with tonal threadwork",
+        badge: "ARTISAN",
+        priceMinor: 549900,
         currency: "INR",
-        cutoutSrc: "/media/studio/products/linen-overshirt/cutout-alt.webp",
-        alt: "Tailored Yoke Linen Layer back view",
-        productSlug: "linen-overshirt",
-        variantId: "overshirt-xl-black",
+        cutoutSrc: "/media/products/kurta-designer.webp",
+        garmentType: "kurta",
+        alt: "Embroidered Designer Kurta",
+        productSlug: "kurta-designer",
+        variantId: "kurta-designer-m",
+      },
+      {
+        id: "cloth-suit-white",
+        name: "Ivory Double-Breasted Suit",
+        subtitle: "Linen-wool hopsack weave with structured peak lapels",
+        badge: "LIMITED",
+        priceMinor: 1349900,
+        currency: "INR",
+        cutoutSrc: "/media/products/suit-white.webp",
+        garmentType: "suit",
+        alt: "Ivory Double-Breasted Suit",
+        productSlug: "suit-white",
+        variantId: "suit-white-m",
+      },
+      {
+        id: "cloth-woolen-jacket",
+        name: "Heavyweight Melton Woolen Jacket",
+        subtitle: "480 GSM virgin melton wool with storm-flap collar",
+        badge: "-16%",
+        priceMinor: 799900,
+        currency: "INR",
+        cutoutSrc: "/media/products/woolen-jacket.webp",
+        garmentType: "jacket",
+        alt: "Heavyweight Melton Woolen Jacket",
+        productSlug: "woolen-jacket",
+        variantId: "woolen-jacket-m",
+      },
+      {
+        id: "cloth-hoodie",
+        name: "Structured Loopback Studio Hoodie",
+        subtitle: "440 GSM sage organic French terry · Double-lined hood",
+        badge: "CORE",
+        priceMinor: 429900,
+        currency: "INR",
+        cutoutSrc: "/media/products/hoodie.webp",
+        garmentType: "hoodie",
+        alt: "Structured Loopback Studio Hoodie",
+        productSlug: "hoodie",
+        variantId: "hoodie-m",
       },
       {
         id: "cloth-3d-product1",
-        name: "Structured Studio Jacket",
-        subtitle: "Sculpted 3D tailored outerwear · Limited Edition",
+        name: "Structured Studio Jacket — Matte Black",
+        subtitle: "Sculpted 3D tailored outerwear · Core GLB Edition",
         badge: "3D MODEL",
         priceMinor: 499900,
         currency: "INR",
         cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-        alt: "Structured Studio Jacket",
+        glbSrc: "/media/products/product1.glb",
+        alt: "Structured Studio Jacket in Matte Black",
         productSlug: "linen-overshirt",
         variantId: "overshirt-m-black",
       },
     ],
   },
 ];
-
-const batchTemplates: Omit<CategoryRailItem, "id">[] = [
-  {
-    name: "Atelier Flax Overshirt — Charcoal",
-    subtitle: "220 GSM garment-washed European flax linen",
-    badge: "ARCHIVE",
-    priceMinor: 349900,
-    currency: "INR",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-    alt: "Atelier Flax Overshirt Charcoal",
-    productSlug: "linen-overshirt",
-    variantId: "overshirt-l-black",
-  },
-  {
-    name: "Coastal Linen Layer — Warm Sand",
-    subtitle: "Breathable single-needle linen with corozo buttons",
-    badge: "NEW",
-    priceMinor: 349900,
-    currency: "INR",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-sand.webp",
-    alt: "Coastal Linen Layer Warm Sand",
-    productSlug: "linen-overshirt",
-    variantId: "overshirt-m-sand",
-  },
-  {
-    name: "Field Utility Overshirt — Olive",
-    subtitle: "Twin chest utility pockets · Relaxed drape",
-    priceMinor: 349900,
-    currency: "INR",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-main.webp",
-    alt: "Field Utility Overshirt Olive",
-    productSlug: "linen-overshirt",
-    variantId: "overshirt-l-black",
-  },
-  {
-    name: "Pleated Yoke Workshirt — Obsidian",
-    subtitle: "Box-pleat back yoke for natural movement",
-    badge: "-15%",
-    priceMinor: 349900,
-    currency: "INR",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-alt.webp",
-    alt: "Pleated Yoke Workshirt Obsidian",
-    productSlug: "linen-overshirt",
-    variantId: "overshirt-xl-black",
-  },
-  {
-    name: "Studio Tailored Jacket — Matte Black",
-    subtitle: "Sculpted 3D tailored outerwear · Core Edition",
-    badge: "3D MODEL",
-    priceMinor: 499900,
-    currency: "INR",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-    alt: "Studio Tailored Jacket Matte Black",
-    productSlug: "linen-overshirt",
-    variantId: "overshirt-m-black",
-  },
-];
-
-// Expand clothing collection to 25 pieces so 10 / 20 / 30 batch pagination works live out of the box
-const baseClothing = categoryRailCollections[0];
-for (let i = 0; i < 20; i++) {
-  const tpl = batchTemplates[i % batchTemplates.length];
-  baseClothing.items.push({
-    ...tpl,
-    id: `cloth-batch-${i + 6}`,
-    name: `${tpl.name} #${String(i + 6).padStart(2, "0")}`,
-  });
-}
 
 export function getCategoryRailBySlug(
   slug: string,

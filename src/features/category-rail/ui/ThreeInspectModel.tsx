@@ -2,17 +2,25 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  applyContinuousGarmentUvs,
+  attachFrontBackGarmentShader,
+  createFallbackFabricTexture,
+  getGarmentFabricTexture,
+  type GarmentFabricTextureResult,
+} from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
-  sampleColorFromUrl,
 } from "../lib/three-garment.utils";
 
 export interface ThreeInspectModelProps {
   colorSrc: string;
   variantKey: string;
   sizeScale?: number;
+  glbSrc?: string;
 }
 
 /**
@@ -25,6 +33,7 @@ export function ThreeInspectModel({
   colorSrc,
   variantKey,
   sizeScale = 1,
+  glbSrc,
 }: ThreeInspectModelProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -32,16 +41,15 @@ export function ThreeInspectModel({
     colorSrc,
     sizeScale,
     targetSizeScale: sizeScale,
-    evapPhase: "idle" as "idle" | "out" | "in",
-    opacity: 1,
     spinBoost: 0,
+    pendingSwap: false,
     isDragging: false,
     lastPointerX: 0,
     lastPointerY: 0,
     rotY: -0.25,
     velRotY: 0,
     rotX: 0.04,
-    pendingColor: null as THREE.Color | null,
+    pendingTexture: null as GarmentFabricTextureResult | null,
   });
 
   const prevVariantRef = useRef(variantKey);
@@ -51,15 +59,29 @@ export function ThreeInspectModel({
     stateRef.current.colorSrc = colorSrc;
     stateRef.current.targetSizeScale = sizeScale;
 
-    sampleColorFromUrl(colorSrc, (c) => {
-      stateRef.current.pendingColor = c;
-    });
+    let cancelled = false;
+    getGarmentFabricTexture(colorSrc)
+      .then((result) => {
+        if (!cancelled) {
+          stateRef.current.pendingTexture = result;
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn(
+          "[ThreeInspectModel] Failed to preload variant texture:",
+          error,
+        );
+      });
 
     if (prevVariantRef.current !== variantKey) {
       prevVariantRef.current = variantKey;
-      stateRef.current.evapPhase = "out";
-      stateRef.current.spinBoost = Math.PI;
+      stateRef.current.pendingSwap = true;
+      stateRef.current.spinBoost = Math.PI * 2;
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [colorSrc, variantKey, sizeScale]);
 
   useEffect(() => {
@@ -82,18 +104,27 @@ export function ThreeInspectModel({
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
+    renderer.toneMappingExposure = 0.9;
     container.appendChild(renderer.domElement);
 
+    // Subtle studio reflections for metallic buttons/brocade without washing out dark fabrics
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = 0.22;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
     // Balanced Studio Lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.72);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.48);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfffaf0, 1.0);
+    const key = new THREE.DirectionalLight(0xfffaf0, 0.74);
     key.position.set(2.5, 4, 4.5);
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+    const rim = new THREE.DirectionalLight(0xe2e8f0, 0.3);
     rim.position.set(-3, 2, -2.5);
     scene.add(rim);
 
@@ -101,24 +132,66 @@ export function ThreeInspectModel({
     scene.add(modelGroup);
 
     const bumpTex = createLinenBumpTexture();
-    const fabricMat = new THREE.MeshStandardMaterial({
+    const fallbackTex = createFallbackFabricTexture();
+    const fabricMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: fallbackTex,
+      roughness: 0.86,
+      metalness: 0.02,
+      sheen: 0.7,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0x525252),
+      bumpMap: bumpTex,
+      bumpScale: 0.012,
+      side: THREE.DoubleSide,
+      transparent: false,
+      depthWrite: true,
+      opacity: 1,
+    });
+    const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
+
+    const coreMat = new THREE.MeshPhysicalMaterial({
       color: 0x1c1c1c,
       roughness: 0.9,
       metalness: 0.02,
       bumpMap: bumpTex,
       bumpScale: 0.012,
       side: THREE.DoubleSide,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     });
 
-    sampleColorFromUrl(stateRef.current.colorSrc, (c) => {
-      fabricMat.color.copy(c);
+    let isDisposed = false;
+
+    const applyFabricTexture = (texResult: GarmentFabricTextureResult) => {
+      fabricMat.color.setHex(0xffffff);
+      fabricMat.map = texResult.frontMap;
+      shaderHandle.setBackMap(texResult.backMap);
+      fabricMat.sheenColor.copy(texResult.sheenColor);
       fabricMat.needsUpdate = true;
-    });
+
+      coreMat.color.copy(texResult.dominantColor);
+      coreMat.sheenColor.copy(texResult.sheenColor);
+      coreMat.needsUpdate = true;
+    };
+
+    getGarmentFabricTexture(stateRef.current.colorSrc)
+      .then((result) => {
+        if (!isDisposed) {
+          applyFabricTexture(result);
+        }
+      })
+      .catch((error: unknown) => {
+        console.warn(
+          "[ThreeInspectModel] Failed to load initial garment texture:",
+          error,
+        );
+      });
 
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+    gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+      if (isDisposed) return;
       const model = gltf.scene;
       const lights: THREE.Object3D[] = [];
 
@@ -143,12 +216,14 @@ export function ThreeInspectModel({
       sBox.getCenter(sCenter);
       model.position.sub(sCenter);
 
+      const localCenterZ = applyContinuousGarmentUvs(model);
+      shaderHandle.setCenterZ(localCenterZ);
       modelGroup.add(model);
 
       // Solid inner lining core to guarantee zero holes
       const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
       coreGeo.scale(1, 1, 0.34);
-      const coreMesh = new THREE.Mesh(coreGeo, fabricMat);
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
       coreMesh.position.set(0, -0.02, 0);
       modelGroup.add(coreMesh);
     });
@@ -218,43 +293,24 @@ export function ThreeInspectModel({
         st.rotX += (0.04 - st.rotX) * 0.05;
       }
 
-      // 180° Evaporate-Turn on variant change
+      // Smooth, unhurried 360° turn on variant (size or colour) change — always solid opaque
       if (st.spinBoost > 0.001) {
-        const step = st.spinBoost * Math.min(1, dt * 6.5);
+        const step = st.spinBoost * Math.min(1, dt * 3.1);
         st.rotY += step;
         st.spinBoost -= step;
       }
 
-      if (st.evapPhase === "out") {
-        st.opacity = Math.max(0, st.opacity - dt * 3.8);
-        if (st.opacity <= 0.02) {
-          // Swap fabric color & size at midpoint of the 180° turn
-          if (st.pendingColor) {
-            fabricMat.color.copy(st.pendingColor);
-            fabricMat.needsUpdate = true;
-          }
-          st.sizeScale = st.targetSizeScale;
-          st.evapPhase = "in";
-        }
-      } else if (st.evapPhase === "in") {
-        st.opacity = Math.min(1, st.opacity + dt * 3.4);
-        if (st.opacity >= 0.99) {
-          st.opacity = 1;
-          st.evapPhase = "idle";
-        }
-      } else {
-        st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.12;
+      if (st.pendingSwap && st.spinBoost <= Math.PI * 1.45 && st.pendingTexture) {
+        applyFabricTexture(st.pendingTexture);
+        st.pendingSwap = false;
       }
 
-      fabricMat.opacity = st.opacity;
-
-      const evapLiftY = (1 - st.opacity) * 0.1;
-      const evapScale = st.sizeScale * (0.9 + st.opacity * 0.1);
+      st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.08;
 
       modelGroup.rotation.y = st.rotY;
       modelGroup.rotation.x = st.rotX;
-      modelGroup.position.y = evapLiftY;
-      modelGroup.scale.setScalar(evapScale);
+      modelGroup.position.y = 0;
+      modelGroup.scale.setScalar(st.sizeScale);
 
       renderer.render(scene, camera);
     };
@@ -262,6 +318,7 @@ export function ThreeInspectModel({
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       canvas.removeEventListener("pointerdown", handlePointerDown);
@@ -269,12 +326,16 @@ export function ThreeInspectModel({
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointercancel", handlePointerUp);
       bumpTex.dispose();
+      fallbackTex.dispose();
+      fabricMat.dispose();
+      coreMat.dispose();
+      envRenderTarget.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
       }
     };
-  }, []);
+  }, [glbSrc]);
 
   return (
     <div

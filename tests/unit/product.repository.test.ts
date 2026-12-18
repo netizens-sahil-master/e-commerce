@@ -22,7 +22,7 @@ describe("product.repository", () => {
   });
 
   it("filters by category and returns related products", () => {
-    expect(getProductsByCategory("all").length).toBe(6);
+    expect(getProductsByCategory("all").length).toBe(13);
     expect(getProductsByCategory("pantry").length).toBe(2);
     expect(getFeaturedProducts().length).toBeGreaterThanOrEqual(3);
 
