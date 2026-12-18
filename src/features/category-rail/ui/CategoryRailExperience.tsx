@@ -40,6 +40,7 @@ import {
   ImageMagnifier,
   MediaFrame,
 } from "@/shared/ui";
+import { FlyingWaveBag, type FlyingWaveBagData } from "./FlyingWaveBag";
 import { ThreeBagDrop, type BagAnimPhase } from "./ThreeBagDrop";
 import { ThreeHangerRail } from "./ThreeHangerRail";
 import { ThreeInspectModel } from "./ThreeInspectModel";
@@ -204,6 +205,7 @@ function QuickInspectShowcase({
   onClose,
 }: QuickInspectShowcaseProps) {
   const timersRef = useRef<number[]>([]);
+  const bagStageRef = useRef<HTMLDivElement>(null);
 
   const initialSelection = useMemo(() => {
     if (!product) return {};
@@ -218,6 +220,7 @@ function QuickInspectShowcase({
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialSelection);
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
+  const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
 
   // Build gallery thumbnails from product image media + rail cutout
@@ -313,7 +316,36 @@ function QuickInspectShowcase({
     timersRef.current.push(
       window.setTimeout(() => setBagPhase("dropping"), 360),
       window.setTimeout(() => setBagPhase("added"), 1180),
-      window.setTimeout(() => setBagPhase("idle"), 2550),
+      window.setTimeout(() => {
+        const prefersReducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        const sourceEl = bagStageRef.current;
+        const targetEl = document.querySelector<HTMLElement>(
+          '[data-bag-target="true"]',
+        );
+
+        if (!prefersReducedMotion && sourceEl && targetEl) {
+          const srcRect = sourceEl.getBoundingClientRect();
+          const dstRect = targetEl.getBoundingClientRect();
+          setFlyingBag({
+            id: `${product.id}-${Date.now()}`,
+            from: {
+              x: srcRect.left + srcRect.width / 2,
+              y: srcRect.top + srcRect.height / 2,
+            },
+            to: {
+              x: dstRect.left + dstRect.width / 2,
+              y: dstRect.top + dstRect.height / 2,
+            },
+          });
+          setBagPhase("idle");
+          return;
+        }
+
+        setBagPhase("idle");
+        window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+      }, 1920),
     );
   };
 
@@ -608,8 +640,11 @@ function QuickInspectShowcase({
               </div>
             </div>
 
-            {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & fades out) */}
-            <div className="mt-6 flex min-h-[250px] w-full items-center justify-center xl:absolute xl:top-1/2 xl:-right-48 xl:mt-0 xl:w-auto xl:-translate-y-1/2">
+            {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & flows to Header Bag) */}
+            <div
+              ref={bagStageRef}
+              className="mt-6 flex min-h-[250px] w-full items-center justify-center xl:absolute xl:top-1/2 xl:-right-48 xl:mt-0 xl:w-auto xl:-translate-y-1/2"
+            >
               <Omni3DBagAnimation
                 phase={bagPhase}
                 productSrc={activeColorSrc}
@@ -618,6 +653,16 @@ function QuickInspectShowcase({
           </div>
         </div>
       </Container>
+
+      {flyingBag && (
+        <FlyingWaveBag
+          flight={flyingBag}
+          onComplete={(id) => {
+            setFlyingBag((current) => (current?.id === id ? null : current));
+            window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+          }}
+        />
+      )}
     </motion.section>
   );
 }

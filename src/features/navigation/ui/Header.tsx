@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -26,6 +26,29 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [wishlisted, setWishlisted] = useState(false);
   const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
+  const [bagJustLanded, setBagJustLanded] = useState(false);
+  const bagPulseTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleBagLanded = () => {
+      if (bagPulseTimerRef.current !== null) {
+        window.clearTimeout(bagPulseTimerRef.current);
+      }
+      setBagJustLanded(true);
+      bagPulseTimerRef.current = window.setTimeout(() => {
+        setBagJustLanded(false);
+        bagPulseTimerRef.current = null;
+      }, 750);
+    };
+
+    window.addEventListener("omni:bag-landed", handleBagLanded);
+    return () => {
+      window.removeEventListener("omni:bag-landed", handleBagLanded);
+      if (bagPulseTimerRef.current !== null) {
+        window.clearTimeout(bagPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isHome) {
@@ -154,28 +177,43 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             </motion.button>
 
             {/* Solid Dark Bag Pill */}
-            {onOpenCart ? (
-              <button
-                type="button"
-                aria-label={`Open shopping bag (${cartCount} items)`}
-                data-bag-target="true"
-                onClick={onOpenCart}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Bag ({cartCount})</span>
-              </button>
-            ) : (
-              <AppLink
-                href="/checkout"
-                aria-label={`Go to checkout (${cartCount} items)`}
-                data-bag-target="true"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-transform duration-200 hover:scale-[1.02]"
-              >
-                <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Bag ({cartCount})</span>
-              </AppLink>
-            )}
+            <motion.div
+              animate={
+                bagJustLanded
+                  ? { scale: [1, 1.18, 0.95, 1.04, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {onOpenCart ? (
+                <button
+                  type="button"
+                  aria-label={`Open shopping bag (${cartCount} items)`}
+                  data-bag-target="true"
+                  onClick={onOpenCart}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]",
+                    bagJustLanded && "ring-2 ring-white/85 bg-[#1c1c1a]",
+                  )}
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Bag ({cartCount})</span>
+                </button>
+              ) : (
+                <AppLink
+                  href="/checkout"
+                  aria-label={`Go to checkout (${cartCount} items)`}
+                  data-bag-target="true"
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:scale-[1.02]",
+                    bagJustLanded && "ring-2 ring-white/85 bg-[#1c1c1a]",
+                  )}
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Bag ({cartCount})</span>
+                </AppLink>
+              )}
+            </motion.div>
           </div>
         </header>
       </div>
