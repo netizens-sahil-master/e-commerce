@@ -66,6 +66,10 @@ export const productSchema = z.object({
   motionPreset: z.enum(["turn", "pack-drop", "precision", "tilt"]).optional(),
   featured: z.boolean().optional(),
   isNew: z.boolean().optional(),
+  rating: z.number().min(0).max(5).optional(),
+  reviewCount: z.number().int().nonnegative().optional(),
+  craftNote: z.string().min(1).optional(),
+  fitNote: z.string().min(1).optional(),
 });
 
 export const categorySchema = z.object({

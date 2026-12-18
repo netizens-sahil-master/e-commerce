@@ -9,8 +9,10 @@ import {
   Minus,
   Plus,
   RotateCw,
+  Ruler,
   Search,
   ShoppingBag,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import type {
 import {
   findMatchingVariant,
   getDefaultSelection,
+  isOptionValueAvailable,
   resolveVariantPrice,
 } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
@@ -226,6 +229,7 @@ function QuickInspectShowcase({
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
   const [wishlisted, setWishlisted] = useState(false);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   // Build gallery thumbnails from product image media + rail cutout
   const galleryImages = useMemo(() => {
@@ -376,7 +380,7 @@ function QuickInspectShowcase({
     useCartStore.getState().removeItem(product.id, activeVariant.id);
   };
 
-  const specRows = product?.attributes.slice(0, 6) ?? [];
+  const specRows = product?.attributes ?? [];
   const currentMagnifierImage =
     activeImageIdx > 0
       ? (galleryImages[activeImageIdx] ?? variantRealImage)
@@ -502,7 +506,7 @@ function QuickInspectShowcase({
 
           {/* Right: Dark #0a0a0a Editorial Quick-Inspect Card */}
           <div className="relative flex flex-col items-center lg:col-span-6 lg:items-start">
-            <div className="w-full max-w-[540px] rounded-lg border border-white/12 bg-[#0a0a0a] p-6 text-white shadow-[0_32px_72px_rgba(0,0,0,0.34)] sm:p-7">
+            <div className="w-full max-w-[590px] rounded-lg border border-white/12 bg-[#0a0a0a] p-6 text-white shadow-[0_32px_72px_rgba(0,0,0,0.34)] sm:p-8">
               {/* Top Eyebrow + Stock Badge + Close */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex flex-col gap-2">
@@ -510,7 +514,7 @@ function QuickInspectShowcase({
                     Quick Inspect · Piece {String(index + 1).padStart(2, "0")} ·{" "}
                     {collectionTitle}
                   </p>
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em]",
@@ -532,6 +536,11 @@ function QuickInspectShowcase({
                         ? "Out of Stock"
                         : "In Stock"}
                     </span>
+                    {item.badge && (
+                      <span className="inline-flex items-center rounded-pill border border-white/15 bg-white/[0.06] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white/80">
+                        {item.badge}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -545,10 +554,10 @@ function QuickInspectShowcase({
                 </button>
               </div>
 
-              {/* Title + Price + SKU Row */}
+              {/* Title + Reviews + Price + SKU Row */}
               <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-sans text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                  <h2 className="font-sans text-2xl font-semibold tracking-tight text-white sm:text-[26px]">
                     {item.name}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5">
@@ -574,17 +583,43 @@ function QuickInspectShowcase({
                   </div>
                 </div>
 
-                {activeVariant && (
-                  <p className="shrink-0 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
-                    SKU: {activeVariant.sku}
-                  </p>
-                )}
+                <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+                  {product?.rating != null && (
+                    <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-white/95 tabular-nums">
+                      <Star
+                        className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                        aria-hidden="true"
+                      />
+                      <span>{product.rating.toFixed(1)}</span>
+                      {product.reviewCount != null && (
+                        <span className="text-white/50">
+                          ({product.reviewCount} reviews)
+                        </span>
+                      )}
+                    </span>
+                  )}
+                  {activeVariant && (
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
+                      SKU: {activeVariant.sku}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Craft / Material Highlight Pills */}
-              {product?.tags && product.tags.length > 0 && (
+              {(product?.craftNote ||
+                (product?.tags && product.tags.length > 0)) && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {product.tags.slice(0, 3).map((tag) => (
+                  {product?.craftNote && (
+                    <span className="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/[0.06] px-2.5 py-0.5 font-sans text-[11px] text-white/85">
+                      <Check
+                        className="h-3 w-3 text-white/60"
+                        aria-hidden="true"
+                      />
+                      {product.craftNote}
+                    </span>
+                  )}
+                  {product?.tags.slice(0, 3).map((tag) => (
                     <span
                       key={tag}
                       className="inline-flex items-center gap-1 rounded-pill border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-sans text-[11px] text-white/70 capitalize"
@@ -606,13 +641,18 @@ function QuickInspectShowcase({
                   item.subtitle}
               </p>
 
-              {/* 2-Column Specification Grid */}
+              {/* Flexible Specification Grid (1-col for <=2 specs, 2-col for 3+ specs) */}
               {specRows.length > 0 && (
-                <div className="mt-4 grid grid-cols-1 gap-x-6 border-y border-white/10 sm:grid-cols-2">
+                <div
+                  className={cn(
+                    "mt-4 grid grid-cols-1 gap-x-6 border-t border-white/10",
+                    specRows.length >= 3 && "sm:grid-cols-2",
+                  )}
+                >
                   {specRows.map((attr) => (
                     <div
-                      key={`${attr.group}-${attr.label}`}
-                      className="flex items-baseline justify-between gap-3 border-b border-white/[0.07] py-2.5 text-xs last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
+                      key={`${attr.group ?? "spec"}-${attr.label}`}
+                      className="flex items-baseline justify-between gap-3 border-b border-white/[0.08] py-2.5 text-xs"
                     >
                       <span className="shrink-0 font-sans text-[11px] text-white/45">
                         · {attr.label}
@@ -625,7 +665,7 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Category-Agnostic Variant Selector */}
+              {/* Category-Agnostic Variant Selector (pills, swatch, select) */}
               {product && product.optionGroups.length > 0 && (
                 <div className="mt-4 space-y-3.5">
                   {product.optionGroups.map((group) => {
@@ -635,6 +675,7 @@ function QuickInspectShowcase({
                     const isSwatchGroup =
                       group.displayType === "swatch" ||
                       group.values.some((v) => Boolean(v.swatch));
+                    const isSelectGroup = group.displayType === "select";
 
                     return (
                       <div key={group.id}>
@@ -647,18 +688,98 @@ function QuickInspectShowcase({
                               </span>
                             ) : null}
                           </span>
+                          {group.id === "size" && (
+                            <button
+                              type="button"
+                              onClick={() => setSizeGuideOpen((prev) => !prev)}
+                              className="inline-flex items-center gap-1 font-sans text-[11px] text-white/55 underline underline-offset-4 transition-colors hover:text-white"
+                            >
+                              <Ruler className="h-3 w-3" aria-hidden="true" />
+                              <span>Size Guide</span>
+                            </button>
+                          )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {group.values.map((val) => {
-                            const isSel = selectedOptions[group.id] === val.id;
+                        {isSelectGroup ? (
+                          <select
+                            aria-label={group.name}
+                            value={selectedOptions[group.id] ?? ""}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setSelectedOptions((prev) => ({
+                                ...prev,
+                                [group.id]: nextVal,
+                              }));
+                            }}
+                            className="h-9 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 font-mono text-xs text-white outline-none transition-colors focus:border-white"
+                          >
+                            {group.values.map((val) => {
+                              const isAvail = isOptionValueAvailable(
+                                product,
+                                selectedOptions,
+                                group.id,
+                                val.id,
+                              );
+                              return (
+                                <option
+                                  key={val.id}
+                                  value={val.id}
+                                  disabled={!isAvail}
+                                  className="bg-[#0a0a0a] text-white"
+                                >
+                                  {val.label}
+                                  {!isAvail ? " (Unavailable)" : ""}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {group.values.map((val) => {
+                              const isSel =
+                                selectedOptions[group.id] === val.id;
+                              const isAvail = isOptionValueAvailable(
+                                product,
+                                selectedOptions,
+                                group.id,
+                                val.id,
+                              );
 
-                            if (isSwatchGroup && val.swatch) {
+                              if (isSwatchGroup && val.swatch) {
+                                return (
+                                  <button
+                                    key={val.id}
+                                    type="button"
+                                    disabled={!isAvail}
+                                    aria-label={`${group.name}: ${val.label}${
+                                      !isAvail ? " (Unavailable)" : ""
+                                    }`}
+                                    aria-pressed={isSel}
+                                    onClick={() => {
+                                      setSelectedOptions((prev) => ({
+                                        ...prev,
+                                        [group.id]: val.id,
+                                      }));
+                                    }}
+                                    className={cn(
+                                      "relative h-7 w-7 rounded-full border border-white/25 transition-transform",
+                                      isSel &&
+                                        "scale-105 ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0a]",
+                                      !isAvail
+                                        ? "cursor-not-allowed opacity-30"
+                                        : !isSel &&
+                                          "opacity-75 hover:opacity-100",
+                                    )}
+                                    style={{ background: val.swatch }}
+                                  />
+                                );
+                              }
+
                               return (
                                 <button
                                   key={val.id}
                                   type="button"
-                                  aria-label={`${group.name}: ${val.label}`}
+                                  disabled={!isAvail}
                                   aria-pressed={isSel}
                                   onClick={() => {
                                     setSelectedOptions((prev) => ({
@@ -667,39 +788,30 @@ function QuickInspectShowcase({
                                     }));
                                   }}
                                   className={cn(
-                                    "relative h-7 w-7 rounded-full border border-white/25 transition-transform",
+                                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-mono text-[11px] font-medium transition-all",
                                     isSel
-                                      ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0a]"
-                                      : "opacity-75 hover:opacity-100",
+                                      ? "border-white bg-white text-neutral-950 shadow-sm"
+                                      : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
+                                    !isAvail &&
+                                      "cursor-not-allowed opacity-35 line-through hover:border-white/15",
                                   )}
-                                  style={{ backgroundColor: val.swatch }}
-                                />
+                                >
+                                  <span>{val.label}</span>
+                                </button>
                               );
-                            }
-
-                            return (
-                              <button
-                                key={val.id}
-                                type="button"
-                                aria-pressed={isSel}
-                                onClick={() => {
-                                  setSelectedOptions((prev) => ({
-                                    ...prev,
-                                    [group.id]: val.id,
-                                  }));
-                                }}
-                                className={cn(
-                                  "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-mono text-[11px] font-medium transition-all",
-                                  isSel
-                                    ? "border-white bg-white text-neutral-950 shadow-sm"
-                                    : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
-                                )}
-                              >
-                                <span>{val.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                            })}
+                          </div>
+                        )}
+                        {group.id === "size" && product.fitNote && (
+                          <p className="mt-2 font-sans text-[11px] text-white/50">
+                            {product.fitNote}
+                          </p>
+                        )}
+                        {group.id === "size" && sizeGuideOpen && (
+                          <p className="mt-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10px] text-white/75">
+                            Chest (in): S 38 · M 40 · L 42 · XL 44 · XXL 46
+                          </p>
+                        )}
                       </div>
                     );
                   })}

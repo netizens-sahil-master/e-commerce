@@ -4,8 +4,14 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  applyContinuousGarmentUvs,
+  attachFrontBackGarmentShader,
+  createFallbackFabricTexture,
+  getGarmentFabricTexture,
+} from "../lib/three-garment-texture";
+import {
+  createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
-  sampleColorFromUrl,
 } from "../lib/three-garment.utils";
 
 export type BagAnimPhase = "idle" | "open" | "dropping" | "added";
@@ -260,19 +266,42 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
     dropGarmentGroup.visible = false;
     scene.add(dropGarmentGroup);
 
-    const garmentMat = new THREE.MeshStandardMaterial({
-      color: 0x262626,
-      roughness: 0.88,
+    const bumpTex = createLinenBumpTexture();
+    const fallbackTex = createFallbackFabricTexture();
+    const garmentMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: fallbackTex,
+      roughness: 0.86,
       metalness: 0.02,
+      sheen: 0.7,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0x525252),
+      bumpMap: bumpTex,
+      bumpScale: 0.012,
       side: THREE.DoubleSide,
+      transparent: false,
+      depthWrite: true,
     });
-    sampleColorFromUrl(productSrc, (c) => {
-      garmentMat.color.copy(c);
-      garmentMat.needsUpdate = true;
-    });
+    const shaderHandle = attachFrontBackGarmentShader(garmentMat, fallbackTex);
+
+    let isDisposed = false;
+
+    getGarmentFabricTexture(productSrc)
+      .then(({ frontMap, backMap, sheenColor }) => {
+        if (isDisposed) return;
+        garmentMat.color.setHex(0xffffff);
+        garmentMat.map = frontMap;
+        shaderHandle.setBackMap(backMap);
+        garmentMat.sheenColor.copy(sheenColor);
+        garmentMat.needsUpdate = true;
+      })
+      .catch(() => {
+        // Keep fallback matte fabric if image fails
+      });
 
     const gltfLoader = new GLTFLoader();
     gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+      if (isDisposed) return;
       const model = gltf.scene;
       const lights: THREE.Object3D[] = [];
       model.traverse((obj) => {
@@ -296,6 +325,8 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
       sBox.getCenter(sCenter);
       model.position.sub(sCenter);
 
+      const localCenterZ = applyContinuousGarmentUvs(model);
+      shaderHandle.setCenterZ(localCenterZ);
       dropGarmentGroup.add(model);
     });
 
@@ -361,7 +392,11 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
+      bumpTex.dispose();
+      fallbackTex.dispose();
+      garmentMat.dispose();
       texDefault.dispose();
       texAdded.dispose();
       renderer.dispose();

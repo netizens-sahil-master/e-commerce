@@ -16,6 +16,10 @@ const rawProducts: Product[] = [
     motionPreset: "turn",
     featured: true,
     isNew: true,
+    rating: 4.8,
+    reviewCount: 64,
+    craftNote: "European Flax Certified · Stone-Washed Finish",
+    fitNote: "Model is 6'0\" wearing size M · Relaxed boxy drape",
     media: [
       {
         id: "overshirt-black",
@@ -397,6 +401,10 @@ const rawProducts: Product[] = [
     motionPreset: "turn",
     featured: true,
     isNew: true,
+    rating: 4.8,
+    reviewCount: 64,
+    craftNote: "European Flax Certified · Stone-Washed Finish",
+    fitNote: "Model is 6'0\" wearing size M · Relaxed boxy drape",
     media: [
       {
         id: "mill-main",
@@ -463,6 +471,10 @@ const rawProducts: Product[] = [
     compareAtPrice: { amountMinor: 459900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.9,
+    reviewCount: 38,
+    craftNote: "Yarn-Dyed Cotton · Hand-Finished Placket",
+    fitNote: "Model is 6'1\" wearing size M · Relaxed tailored cut",
     media: [
       {
         id: "multi-color-shirt-main",
@@ -484,26 +496,38 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [
+          {
+            id: "earth-block",
+            label: "Earth Block",
+            swatch: "linear-gradient(135deg, #9a4c32 0%, #d8cfc0 50%, #1d2c3f 100%)",
+          },
+        ],
+      },
     ],
     variants: [
       {
         id: "multi-shirt-m",
         sku: "APR-MCS-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "earth-block" },
         mediaId: "multi-color-shirt-main",
         available: true,
       },
       {
         id: "multi-shirt-l",
         sku: "APR-MCS-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "earth-block" },
         mediaId: "multi-color-shirt-main",
         available: true,
       },
       {
         id: "multi-shirt-xl",
         sku: "APR-MCS-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "earth-block" },
         mediaId: "multi-color-shirt-main",
         available: true,
       },
@@ -511,6 +535,9 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "100% Yarn-Dyed Cotton" },
       { group: "Material", label: "Weight", value: "180 GSM" },
+      { group: "Craft", label: "Buttons", value: "Mother-of-pearl" },
+      { group: "Fit", label: "Silhouette", value: "Relaxed boxy cut" },
+      { group: "Origin", label: "Origin", value: "Jaipur, India" },
       { group: "Care", label: "Wash", value: "Cold gentle cycle" },
     ],
   },
@@ -527,6 +554,10 @@ const rawProducts: Product[] = [
     basePrice: { amountMinor: 219900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.8,
+    reviewCount: 54,
+    craftNote: "260 GSM Combed Organic Cotton · Studio Print",
+    fitNote: "Model is 6'0\" wearing size M · Dropped-shoulder boxy fit",
     media: [
       {
         id: "designer-tshirt-main",
@@ -548,26 +579,32 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [{ id: "ecru", label: "Warm Ecru", swatch: "#e7dfd1" }],
+      },
     ],
     variants: [
       {
         id: "designer-tee-m",
         sku: "APR-DGT-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "ecru" },
         mediaId: "designer-tshirt-main",
         available: true,
       },
       {
         id: "designer-tee-l",
         sku: "APR-DGT-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "ecru" },
         mediaId: "designer-tshirt-main",
         available: true,
       },
       {
         id: "designer-tee-xl",
         sku: "APR-DGT-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "ecru" },
         mediaId: "designer-tshirt-main",
         available: true,
       },
@@ -575,7 +612,10 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "100% Organic Cotton" },
       { group: "Material", label: "Weight", value: "260 GSM Heavy Jersey" },
-      { group: "Care", label: "Wash", value: "Machine wash cold inside out" },
+      { group: "Craft", label: "Collar", value: "Structured 1x1 rib" },
+      { group: "Fit", label: "Silhouette", value: "Dropped shoulder" },
+      { group: "Origin", label: "Origin", value: "Tiruppur, India" },
+      { group: "Care", label: "Wash", value: "Cold wash inside out" },
     ],
   },
   {
@@ -592,6 +632,10 @@ const rawProducts: Product[] = [
     compareAtPrice: { amountMinor: 1499900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.9,
+    reviewCount: 29,
+    craftNote: "Super 120s Australian Merino · Half-Canvas",
+    fitNote: "Model is 6'2\" wearing size L · Tailored notch-lapel fit",
     media: [
       {
         id: "suit-green-main",
@@ -613,26 +657,32 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [{ id: "emerald", label: "Forest Emerald", swatch: "#163829" }],
+      },
     ],
     variants: [
       {
         id: "suit-green-m",
         sku: "APR-EWS-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "emerald" },
         mediaId: "suit-green-main",
         available: true,
       },
       {
         id: "suit-green-l",
         sku: "APR-EWS-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "emerald" },
         mediaId: "suit-green-main",
         available: true,
       },
       {
         id: "suit-green-xl",
         sku: "APR-EWS-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "emerald" },
         mediaId: "suit-green-main",
         available: true,
       },
@@ -640,6 +690,9 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "Super 120s Merino Wool" },
       { group: "Construction", label: "Canvas", value: "Half-canvas tailored" },
+      { group: "Lining", label: "Lining", value: "Bemberg Cupro" },
+      { group: "Craft", label: "Buttons", value: "Genuine horn" },
+      { group: "Origin", label: "Origin", value: "Mumbai Atelier" },
       { group: "Care", label: "Clean", value: "Specialist dry clean" },
     ],
   },
@@ -656,6 +709,10 @@ const rawProducts: Product[] = [
     basePrice: { amountMinor: 549900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.9,
+    reviewCount: 42,
+    craftNote: "Artisan Hand-Loomed · Banaras Craft",
+    fitNote: "Model is 6'1\" wearing size L · Relaxed straight fit",
     media: [
       {
         id: "kurta-designer-main",
@@ -677,34 +734,49 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [
+          {
+            id: "crimson-ombre",
+            label: "Crimson Ombré",
+            swatch: "linear-gradient(180deg, #ede5d8 0%, #b82927 100%)",
+          },
+        ],
+      },
     ],
     variants: [
       {
         id: "kurta-designer-m",
         sku: "APR-EDK-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "crimson-ombre" },
         mediaId: "kurta-designer-main",
         available: true,
       },
       {
         id: "kurta-designer-l",
         sku: "APR-EDK-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "crimson-ombre" },
         mediaId: "kurta-designer-main",
         available: true,
       },
       {
         id: "kurta-designer-xl",
         sku: "APR-EDK-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "crimson-ombre" },
         mediaId: "kurta-designer-main",
         available: true,
       },
     ],
     attributes: [
-      { group: "Material", label: "Fabric", value: "Mulberry Silk-Cotton" },
-      { group: "Craft", label: "Detail", value: "Tonal hand embroidery" },
-      { group: "Care", label: "Clean", value: "Dry clean recommended" },
+      { group: "Material", label: "Fabric", value: "60% Mulberry Silk, 40% Cotton" },
+      { group: "Craft", label: "Craft", value: "Tonal hand-embroidery" },
+      { group: "Weave", label: "Weave", value: "Hand-loomed (115 GSM)" },
+      { group: "Fit", label: "Length", value: "44\" Knee-length" },
+      { group: "Origin", label: "Origin", value: "Banaras, India" },
+      { group: "Care", label: "Care", value: "Dry clean recommended" },
     ],
   },
   {
@@ -720,6 +792,10 @@ const rawProducts: Product[] = [
     basePrice: { amountMinor: 1349900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.9,
+    reviewCount: 24,
+    craftNote: "Linen-Wool Hopsack · Peak-Lapel Tailoring",
+    fitNote: "Model is 6'1\" wearing size L · Structured double-breasted fit",
     media: [
       {
         id: "suit-white-main",
@@ -741,26 +817,32 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [{ id: "ivory", label: "Warm Ivory", swatch: "#eae3d2" }],
+      },
     ],
     variants: [
       {
         id: "suit-white-m",
         sku: "APR-IDS-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "ivory" },
         mediaId: "suit-white-main",
         available: true,
       },
       {
         id: "suit-white-l",
         sku: "APR-IDS-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "ivory" },
         mediaId: "suit-white-main",
         available: true,
       },
       {
         id: "suit-white-xl",
         sku: "APR-IDS-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "ivory" },
         mediaId: "suit-white-main",
         available: true,
       },
@@ -768,6 +850,9 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "Linen-Wool Hopsack" },
       { group: "Construction", label: "Lapel", value: "Peak lapel tailored" },
+      { group: "Weave", label: "Finish", value: "Jacquard tonal brocade" },
+      { group: "Craft", label: "Buttons", value: "Natural horn" },
+      { group: "Origin", label: "Origin", value: "Mumbai Atelier" },
       { group: "Care", label: "Clean", value: "Specialist dry clean" },
     ],
   },
@@ -785,6 +870,10 @@ const rawProducts: Product[] = [
     compareAtPrice: { amountMinor: 949900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.8,
+    reviewCount: 31,
+    craftNote: "480 GSM Virgin Melton Wool · Storm-Flap Collar",
+    fitNote: "Model is 6'1\" wearing size L · Relaxed outerwear layer",
     media: [
       {
         id: "woolen-jacket-main",
@@ -806,26 +895,32 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [{ id: "charcoal", label: "Melton Charcoal", swatch: "#2c2d30" }],
+      },
     ],
     variants: [
       {
         id: "woolen-jacket-m",
         sku: "APR-MWJ-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "charcoal" },
         mediaId: "woolen-jacket-main",
         available: true,
       },
       {
         id: "woolen-jacket-l",
         sku: "APR-MWJ-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "charcoal" },
         mediaId: "woolen-jacket-main",
         available: true,
       },
       {
         id: "woolen-jacket-xl",
         sku: "APR-MWJ-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "charcoal" },
         mediaId: "woolen-jacket-main",
         available: true,
       },
@@ -833,6 +928,9 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "100% Virgin Melton Wool" },
       { group: "Material", label: "Weight", value: "480 GSM" },
+      { group: "Lining", label: "Lining", value: "Brushed cotton twill" },
+      { group: "Fit", label: "Silhouette", value: "Structured boxy cut" },
+      { group: "Origin", label: "Origin", value: "Ludhiana, India" },
       { group: "Care", label: "Clean", value: "Dry clean only" },
     ],
   },
@@ -849,6 +947,10 @@ const rawProducts: Product[] = [
     basePrice: { amountMinor: 429900, currency: "INR" },
     motionPreset: "turn",
     isNew: true,
+    rating: 4.9,
+    reviewCount: 47,
+    craftNote: "440 GSM Organic French Terry · Double-Lined Hood",
+    fitNote: "Model is 6'0\" wearing size L · Relaxed studio fit",
     media: [
       {
         id: "hoodie-main",
@@ -870,26 +972,32 @@ const rawProducts: Product[] = [
           { id: "xl", label: "XL" },
         ],
       },
+      {
+        id: "color",
+        name: "Color",
+        displayType: "swatch",
+        values: [{ id: "sage", label: "Studio Sage", swatch: "#6e7c6d" }],
+      },
     ],
     variants: [
       {
         id: "hoodie-m",
         sku: "APR-LSH-M",
-        optionValueIds: { size: "m" },
+        optionValueIds: { size: "m", color: "sage" },
         mediaId: "hoodie-main",
         available: true,
       },
       {
         id: "hoodie-l",
         sku: "APR-LSH-L",
-        optionValueIds: { size: "l" },
+        optionValueIds: { size: "l", color: "sage" },
         mediaId: "hoodie-main",
         available: true,
       },
       {
         id: "hoodie-xl",
         sku: "APR-LSH-XL",
-        optionValueIds: { size: "xl" },
+        optionValueIds: { size: "xl", color: "sage" },
         mediaId: "hoodie-main",
         available: true,
       },
@@ -897,6 +1005,9 @@ const rawProducts: Product[] = [
     attributes: [
       { group: "Material", label: "Fabric", value: "Organic French Terry" },
       { group: "Material", label: "Weight", value: "440 GSM" },
+      { group: "Craft", label: "Hood", value: "Double-layered self" },
+      { group: "Fit", label: "Cuffs", value: "Heavy 2x2 rib-knit" },
+      { group: "Origin", label: "Origin", value: "Tiruppur, India" },
       { group: "Care", label: "Wash", value: "Cold gentle machine wash" },
     ],
   },

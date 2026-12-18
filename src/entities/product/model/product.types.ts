@@ -56,5 +56,9 @@ export interface Product {
   motionPreset?: ProductMotionPreset;
   featured?: boolean;
   isNew?: boolean;
+  rating?: number;
+  reviewCount?: number;
+  craftNote?: string;
+  fitNote?: string;
 }
 
