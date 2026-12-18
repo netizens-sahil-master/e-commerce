@@ -171,7 +171,11 @@ export function HeroSection({ config }: HeroSectionProps) {
       className="relative h-[calc(100svh-2rem)] min-h-[580px] w-full overflow-hidden bg-[#0a0a0a]"
     >
       {/* Infinite 10% - 80% - 10% Carousel Track */}
-      <div className="relative h-full w-full">
+      <div
+        className="relative h-full w-full select-none"
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
+      >
         {virtualOffsets.map((offset) => {
           const virtualIndex = stepCount + offset;
           const slideIdx =
@@ -229,7 +233,8 @@ export function HeroSection({ config }: HeroSectionProps) {
                   fill
                   priority={isCenter || isLeftPeek || isRightPeek}
                   sizes={isCenter ? "80vw" : "15vw"}
-                  className="object-cover"
+                  draggable={false}
+                  className="pointer-events-none select-none object-cover [-webkit-touch-callout:none] [-webkit-user-drag:none]"
                 />
               </motion.div>
 
@@ -294,7 +299,8 @@ export function HeroSection({ config }: HeroSectionProps) {
               alt={activeSlide.alt}
               fill
               sizes="48px"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
+              draggable={false}
+              className="pointer-events-none select-none object-cover transition-transform duration-500 group-hover:scale-105 [-webkit-touch-callout:none] [-webkit-user-drag:none]"
             />
           </div>
           <div className="min-w-0">
