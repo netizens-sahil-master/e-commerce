@@ -28,7 +28,7 @@ export const categoryRailCollections: CategoryRailCollection[] = [
   {
     slug: "clothing",
     title: "Clothing",
-    eyebrow: "NEW COLLECTION · CLOTHING",
+    eyebrow: "NEW COLLECTIONS · CLOTHING",
     tagline: "Tailored Garments & Daily Wear",
     description:
       "Heavyweight European flax linen, structured overshirts, and extra-fine merino layers suspended on our studio rack.",
