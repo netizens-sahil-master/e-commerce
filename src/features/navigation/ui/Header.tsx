@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
+import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
 import { siteConfig } from "@/shared/config/site.config";
+import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { cn } from "@/shared/lib/utils";
 import { AppLink } from "@/shared/ui";
 import { MobileMenu } from "./MobileMenu";
@@ -24,10 +26,15 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [wishlisted, setWishlisted] = useState(false);
   const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
   const [bagJustLanded, setBagJustLanded] = useState(false);
+  const [wishlistJustLanded, setWishlistJustLanded] = useState(false);
   const bagPulseTimerRef = useRef<number | null>(null);
+  const wishlistPulseTimerRef = useRef<number | null>(null);
+
+  const hasHydrated = useHasHydrated();
+  const wishlistCount = useWishlistStore((state) => state.productIds.length);
+  const safeWishlistCount = hasHydrated ? wishlistCount : 0;
 
   useEffect(() => {
     const handleBagLanded = () => {
@@ -41,11 +48,27 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       }, 750);
     };
 
+    const handleWishlistLanded = () => {
+      if (wishlistPulseTimerRef.current !== null) {
+        window.clearTimeout(wishlistPulseTimerRef.current);
+      }
+      setWishlistJustLanded(true);
+      wishlistPulseTimerRef.current = window.setTimeout(() => {
+        setWishlistJustLanded(false);
+        wishlistPulseTimerRef.current = null;
+      }, 800);
+    };
+
     window.addEventListener("omni:bag-landed", handleBagLanded);
+    window.addEventListener("omni:wishlist-landed", handleWishlistLanded);
     return () => {
       window.removeEventListener("omni:bag-landed", handleBagLanded);
+      window.removeEventListener("omni:wishlist-landed", handleWishlistLanded);
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
+      }
+      if (wishlistPulseTimerRef.current !== null) {
+        window.clearTimeout(wishlistPulseTimerRef.current);
       }
     };
   }, []);
@@ -162,18 +185,31 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             {/* Wishlist Heart Button */}
             <motion.button
               type="button"
+              data-wishlist-target="true"
               whileTap={{ scale: 0.9 }}
-              aria-label={wishlisted ? "Remove from wishlist" : "Open wishlist"}
-              aria-pressed={wishlisted}
-              onClick={() => setWishlisted((prev) => !prev)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+              animate={
+                wishlistJustLanded
+                  ? { scale: [1, 1.24, 0.94, 1.06, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              aria-label={`Saved favourites (${safeWishlistCount} items)`}
+              className={cn(
+                "relative inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white",
+                wishlistJustLanded && "bg-rose-500/20 ring-2 ring-rose-400/85",
+              )}
             >
               <Heart
                 className={cn(
                   "h-4 w-4 transition-colors",
-                  wishlisted && "fill-white text-white",
+                  safeWishlistCount > 0 && "fill-rose-400 text-rose-400",
                 )}
               />
+              {safeWishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-semibold leading-none text-white tabular-nums">
+                  {safeWishlistCount}
+                </span>
+              )}
             </motion.button>
 
             {/* Solid Dark Bag Pill */}

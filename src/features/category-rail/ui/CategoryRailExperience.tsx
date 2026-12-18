@@ -29,6 +29,8 @@ import {
 } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
 import { useCartStore } from "@/features/cart/model/cart.store";
+import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
+import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import {
   animationConfig,
   HairlineRule,
@@ -46,6 +48,10 @@ import {
   ImageMagnifier,
   MediaFrame,
 } from "@/shared/ui";
+import {
+  FlyingHeartConstellation,
+  type FlyingHeartData,
+} from "./FlyingHeartConstellation";
 import { FlyingWaveBag, type FlyingWaveBagData } from "./FlyingWaveBag";
 import { ThreeBagDrop, type BagAnimPhase } from "./ThreeBagDrop";
 import { ThreeHangerRail } from "./ThreeHangerRail";
@@ -212,6 +218,7 @@ function QuickInspectShowcase({
 }: QuickInspectShowcaseProps) {
   const timersRef = useRef<number[]>([]);
   const bagStageRef = useRef<HTMLDivElement>(null);
+  const heartBtnRef = useRef<HTMLButtonElement>(null);
 
   const initialSelection = useMemo(() => {
     if (!product) return {};
@@ -227,9 +234,14 @@ function QuickInspectShowcase({
     useState<Record<string, string>>(initialSelection);
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
+  const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
   const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
-  const [wishlisted, setWishlisted] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+
+  const hasHydrated = useHasHydrated();
+  const wishlistIds = useWishlistStore((state) => state.productIds);
+  const wishlistItemId = product?.id ?? item.id;
+  const wishlisted = hasHydrated && wishlistIds.includes(wishlistItemId);
 
   // Build gallery thumbnails from product image media + rail cutout
   const galleryImages = useMemo(() => {
@@ -864,16 +876,51 @@ function QuickInspectShowcase({
                 </div>
 
                 <button
+                  ref={heartBtnRef}
                   type="button"
                   aria-label={
-                    wishlisted ? "Remove from wishlist" : "Save to wishlist"
+                    wishlisted ? "Remove from favourites" : "Save to favourites"
                   }
                   aria-pressed={wishlisted}
-                  onClick={() => setWishlisted((prev) => !prev)}
+                  onClick={() => {
+                    const added = useWishlistStore
+                      .getState()
+                      .toggleItem(wishlistItemId);
+                    if (!added) return;
+
+                    const prefersReducedMotion = window.matchMedia(
+                      "(prefers-reduced-motion: reduce)",
+                    ).matches;
+                    const sourceEl = heartBtnRef.current;
+                    const targetEl = document.querySelector<HTMLElement>(
+                      '[data-wishlist-target="true"]',
+                    );
+
+                    if (!prefersReducedMotion && sourceEl && targetEl) {
+                      const srcRect = sourceEl.getBoundingClientRect();
+                      const dstRect = targetEl.getBoundingClientRect();
+                      setFlyingHeart({
+                        id: `${wishlistItemId}-${Date.now()}`,
+                        from: {
+                          x: srcRect.left + srcRect.width / 2,
+                          y: srcRect.top + srcRect.height / 2,
+                        },
+                        to: {
+                          x: dstRect.left + dstRect.width / 2,
+                          y: dstRect.top + dstRect.height / 2,
+                        },
+                      });
+                      return;
+                    }
+
+                    window.dispatchEvent(
+                      new CustomEvent("omni:wishlist-landed"),
+                    );
+                  }}
                   className={cn(
                     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border transition-colors",
                     wishlisted
-                      ? "border-white bg-white text-neutral-950"
+                      ? "border-rose-400/60 bg-rose-500/15 text-rose-400"
                       : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
                   )}
                 >
@@ -921,6 +968,16 @@ function QuickInspectShowcase({
           onComplete={(id) => {
             setFlyingBag((current) => (current?.id === id ? null : current));
             window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+          }}
+        />
+      )}
+
+      {flyingHeart && (
+        <FlyingHeartConstellation
+          flight={flyingHeart}
+          onComplete={(id) => {
+            setFlyingHeart((current) => (current?.id === id ? null : current));
+            window.dispatchEvent(new CustomEvent("omni:wishlist-landed"));
           }}
         />
       )}
