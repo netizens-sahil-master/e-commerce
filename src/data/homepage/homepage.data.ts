@@ -22,9 +22,9 @@ export const homepageData: HomeSectionConfig[] = [
   {
     type: "runway-showcase",
     id: "lookbook",
-    eyebrow: "Seasonal Lookbook",
-    title: "Studies in form and texture",
-    subtitle: "Explore pieces in the orbital ring or switch cleanly to grid view.",
+    eyebrow: "MAIN CATEGORIES · CURATED DEPARTMENTS",
+    title: "EXPLORE BY CATEGORY.",
+    subtitle: "Browse our core departments — spin to explore or click to open.",
   },
   {
     type: "material-craft",

@@ -79,10 +79,6 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             >
               {siteConfig.name}
             </AppLink>
-
-            <span className="hidden rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-white/90 sm:inline-flex">
-              THE EVERYDAY STORE
-            </span>
           </div>
 
           {/* Center: Navigation Links */}
