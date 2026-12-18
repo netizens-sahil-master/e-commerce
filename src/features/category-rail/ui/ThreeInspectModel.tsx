@@ -66,8 +66,11 @@ export function ThreeInspectModel({
           stateRef.current.pendingTexture = result;
         }
       })
-      .catch(() => {
-        // Keep current texture if loading fails
+      .catch((error: unknown) => {
+        console.warn(
+          "[ThreeInspectModel] Failed to preload variant texture:",
+          error,
+        );
       });
 
     if (prevVariantRef.current !== variantKey) {
@@ -179,8 +182,11 @@ export function ThreeInspectModel({
           applyFabricTexture(result);
         }
       })
-      .catch(() => {
-        // Keep fallback matte fabric if image fails
+      .catch((error: unknown) => {
+        console.warn(
+          "[ThreeInspectModel] Failed to load initial garment texture:",
+          error,
+        );
       });
 
     const gltfLoader = new GLTFLoader();

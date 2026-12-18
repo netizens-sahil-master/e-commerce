@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
 import { motion } from "motion/react";
+import { buildAerialWaveKeyframes } from "../lib/aerial-wave.utils";
 
 export interface FlyingHeartData {
   id: string;
@@ -60,58 +61,6 @@ function buildHeartConstellationOffsets() {
 }
 
 /**
- * Computes a smooth aerial sine-wave flight from the constellation center to the navbar Heart.
- */
-function buildHeartWaveKeyframes(
-  center: { x: number; y: number },
-  to: { x: number; y: number },
-) {
-  const dx = to.x - center.x;
-  const dy = to.y - center.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const nx = -dy / dist;
-  const ny = dx / dist;
-
-  const waveAmp = Math.min(58, Math.max(22, dist * 0.08));
-  const liftAmp = Math.min(56, Math.max(18, dist * 0.09));
-
-  const x: number[] = [];
-  const y: number[] = [];
-  const scale: number[] = [];
-  const rotate: number[] = [];
-  const opacity: number[] = [];
-
-  for (let i = 0; i <= WAVE_STEPS; i++) {
-    const t = i / WAVE_STEPS;
-    const eased =
-      t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-    const baseX = center.x + dx * eased;
-    const baseY = center.y + dy * eased;
-
-    const envelope = Math.sin(Math.PI * t);
-    const wave = Math.sin(t * Math.PI * 2.2);
-
-    x.push(
-      baseX +
-        nx * waveAmp * envelope * wave -
-        SINGLE_HEART_SIZE / 2,
-    );
-    y.push(
-      baseY +
-        ny * waveAmp * envelope * wave -
-        envelope * liftAmp -
-        SINGLE_HEART_SIZE / 2,
-    );
-    scale.push(1.08 - 0.72 * Math.pow(eased, 1.3));
-    rotate.push(wave * 16 * envelope);
-    opacity.push(t < 0.85 ? 1 : Math.max(0, 1 - (t - 0.85) / 0.15));
-  }
-
-  return { x, y, scale, rotate, opacity };
-}
-
-/**
  * 3-Stage Favourites Animation:
  * 1. Multiple mini hearts burst from the clicked Heart into a large heart constellation illusion.
  * 2. Mini hearts converge into one crisp floating heart.
@@ -131,7 +80,26 @@ export function FlyingHeartConstellation({
 
   const particles = useMemo(() => buildHeartConstellationOffsets(), []);
   const wave = useMemo(
-    () => buildHeartWaveKeyframes(constellationCenter, flight.to),
+    () =>
+      buildAerialWaveKeyframes({
+        from: constellationCenter,
+        to: flight.to,
+        elementWidth: SINGLE_HEART_SIZE,
+        elementHeight: SINGLE_HEART_SIZE,
+        steps: WAVE_STEPS,
+        waveCycles: 2.2,
+        maxWaveAmp: 58,
+        minWaveAmp: 22,
+        waveRatio: 0.08,
+        maxLiftAmp: 56,
+        minLiftAmp: 18,
+        liftRatio: 0.09,
+        startScale: 1.08,
+        endScale: 0.36,
+        scalePower: 1.3,
+        maxRotate: 16,
+        fadeStart: 0.85,
+      }),
     [constellationCenter, flight.to],
   );
 

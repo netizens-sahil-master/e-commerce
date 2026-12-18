@@ -295,8 +295,8 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
         garmentMat.sheenColor.copy(sheenColor);
         garmentMat.needsUpdate = true;
       })
-      .catch(() => {
-        // Keep fallback matte fabric if image fails
+      .catch((error: unknown) => {
+        console.warn("[ThreeBagDrop] Failed to load garment texture:", error);
       });
 
     const gltfLoader = new GLTFLoader();

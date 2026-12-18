@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
+import { buildAerialWaveKeyframes } from "../lib/aerial-wave.utils";
 
 export interface FlyingWaveBagData {
   id: string;
@@ -17,65 +18,19 @@ export interface FlyingWaveBagProps {
 
 const BAG_WIDTH = 96;
 const BAG_HEIGHT = 116;
-const SAMPLE_STEPS = 18;
-
-/**
- * Computes a smooth, multi-point aerial sine-wave trajectory from `from` to `to`
- * so the bag glides through the air like a wave and lands inside the header Bag pill.
- */
-function buildWaveKeyframes(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const nx = -dy / dist;
-  const ny = dx / dist;
-
-  const waveAmp = Math.min(72, Math.max(26, dist * 0.085));
-  const liftAmp = Math.min(76, Math.max(24, dist * 0.11));
-
-  const x: number[] = [];
-  const y: number[] = [];
-  const rotate: number[] = [];
-  const scale: number[] = [];
-  const opacity: number[] = [];
-
-  for (let i = 0; i <= SAMPLE_STEPS; i++) {
-    const t = i / SAMPLE_STEPS;
-    const eased =
-      t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-    const baseX = from.x + dx * eased;
-    const baseY = from.y + dy * eased;
-
-    const envelope = Math.sin(Math.PI * t);
-    const wave = Math.sin(t * Math.PI * 2.5);
-
-    const px = baseX + nx * waveAmp * envelope * wave - BAG_WIDTH / 2;
-    const py =
-      baseY +
-      ny * waveAmp * envelope * wave -
-      envelope * liftAmp -
-      BAG_HEIGHT / 2;
-
-    x.push(px);
-    y.push(py);
-    rotate.push(wave * 13 * envelope);
-    scale.push(1.04 - 0.84 * Math.pow(eased, 1.35));
-    opacity.push(t < 0.84 ? 1 : Math.max(0, 1 - (t - 0.84) / 0.16));
-  }
-
-  return { x, y, rotate, scale, opacity };
-}
 
 /**
  * Portal-rendered OMNI shopping bag that flows along an aerial wave into the Header Bag pill.
  */
 export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
   const keyframes = useMemo(
-    () => buildWaveKeyframes(flight.from, flight.to),
+    () =>
+      buildAerialWaveKeyframes({
+        from: flight.from,
+        to: flight.to,
+        elementWidth: BAG_WIDTH,
+        elementHeight: BAG_HEIGHT,
+      }),
     [flight.from, flight.to],
   );
 

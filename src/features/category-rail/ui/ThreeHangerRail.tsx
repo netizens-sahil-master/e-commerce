@@ -554,8 +554,11 @@ export function ThreeHangerRail({
           liningMat.sheenColor.copy(sheenColor);
           liningMat.needsUpdate = true;
         })
-        .catch(() => {
-          // Keep fallback matte color if texture fails
+        .catch((error: unknown) => {
+          console.warn(
+            "[ThreeHangerRail] Failed to load garment texture:",
+            error,
+          );
         });
 
       const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
@@ -623,8 +626,8 @@ export function ThreeHangerRail({
           rig.garmentGroup.add(liningMesh);
         });
       })
-      .catch(() => {
-        // Fallback silently
+      .catch((error: unknown) => {
+        console.warn("[ThreeHangerRail] Failed to load GLB template:", error);
       })
       .finally(() => {
         if (!isDisposed) {
