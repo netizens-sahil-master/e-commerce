@@ -374,6 +374,7 @@ function QuickInspectShowcase({
                   colorSrc={activeColorSrc}
                   variantKey={variantKey}
                   sizeScale={sizeScale}
+                  glbSrc={item.glbSrc}
                 />
               ) : (
                 <motion.div

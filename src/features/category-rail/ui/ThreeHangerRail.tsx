@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
+import { getTexturedGlbGarment } from "../lib/three-garment-sculptor";
 import {
   createLinenBumpTexture,
   getCachedGlbTemplate,
@@ -25,6 +27,7 @@ interface GarmentRig {
   swivelGroup: THREE.Group;
   garmentGroup: THREE.Group;
   hitMesh: THREE.Mesh;
+  isSculpted: boolean;
   wasSelected: boolean;
   fabricMat: THREE.MeshStandardMaterial;
   frontPhotoMat: THREE.MeshStandardMaterial;
@@ -203,20 +206,29 @@ export function ThreeHangerRail({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 0.9;
     container.appendChild(renderer.domElement);
 
+    // Subtle studio reflections for metallic buttons/brocade without washing out dark fabrics
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = 0.18;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
     // Balanced Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.65);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.48);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.85);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.72);
     keyLight.position.set(2.5, 4.5, 5.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.32);
     rimLight.position.set(-4, 2.5, -3.5);
     scene.add(rimLight);
 
@@ -468,8 +480,9 @@ export function ThreeHangerRail({
         opacity: 0,
         depthWrite: false,
         alphaTest: 0.18,
-        roughness: 0.82,
-        metalness: 0.02,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
         side: THREE.FrontSide,
       });
 
@@ -478,8 +491,9 @@ export function ThreeHangerRail({
         opacity: 0,
         depthWrite: false,
         alphaTest: 0.18,
-        roughness: 0.86,
-        metalness: 0.02,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
         side: THREE.FrontSide,
       });
 
@@ -494,6 +508,8 @@ export function ThreeHangerRail({
       backPhotoMesh.renderOrder = 2;
       backPhotoMesh.visible = false;
 
+      const isSculpted = !item.glbSrc;
+
       garmentGroup.add(frontPhotoMesh, backPhotoMesh);
 
       textureLoader.load(item.cutoutSrc, (texture) => {
@@ -504,7 +520,7 @@ export function ThreeHangerRail({
         backPhotoMat.map = texture;
         backPhotoMat.needsUpdate = true;
 
-        if (texture.image instanceof HTMLImageElement) {
+        if (!isSculpted && texture.image instanceof HTMLImageElement) {
           const sampled = sampleGarmentColor(texture.image);
           fabricMat.color.copy(sampled);
           fabricMat.needsUpdate = true;
@@ -527,6 +543,7 @@ export function ThreeHangerRail({
         swivelGroup,
         garmentGroup,
         hitMesh,
+        isSculpted,
         wasSelected: false,
         fabricMat,
         frontPhotoMat,
@@ -549,38 +566,75 @@ export function ThreeHangerRail({
 
     let isDisposed = false;
     let templateReady = false;
+    const readyPromises: Promise<void>[] = [];
 
-    getCachedGlbTemplate()
-      .then((normalizedTemplate) => {
-        if (isDisposed) return;
+    // Full volumetric 3D GLB garments with projected multi-color/gradient PBR textures
+    rigs.forEach((rig, idx) => {
+      if (!rig.isSculpted) return;
+      const item = items[idx];
+      if (!item) return;
 
-        rigs.forEach((rig) => {
-          const coloredClone = normalizedTemplate.clone(true);
-          coloredClone.traverse((obj) => {
+      const p = getTexturedGlbGarment(item.cutoutSrc)
+        .then((textured) => {
+          if (isDisposed) return;
+          const clonedMat = textured.material.clone();
+          const meshGroup = textured.createMeshGroup(clonedMat);
+          meshGroup.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
-              obj.material = rig.fabricMat;
-              obj.castShadow = true;
-              obj.receiveShadow = true;
               rig.volumeMeshes.push(obj);
             }
           });
-          rig.garmentGroup.add(coloredClone);
+          rig.garmentGroup.add(meshGroup);
 
-          const liningMesh = new THREE.Mesh(innerCoreGeo, rig.fabricMat);
+          const liningMesh = new THREE.Mesh(innerCoreGeo, clonedMat);
           liningMesh.position.set(0, -1.04, 0);
           rig.volumeMeshes.push(liningMesh);
           rig.garmentGroup.add(liningMesh);
+        })
+        .catch(() => {
+          // Fallback silently if an image fails to load
         });
+      readyPromises.push(p);
+    });
 
+    // Explicit GLB garment items (e.g. Matte Black product1.glb)
+    const hasGlbItems = rigs.some((rig) => !rig.isSculpted);
+    if (hasGlbItems) {
+      const glbPromise = getCachedGlbTemplate()
+        .then((normalizedTemplate) => {
+          if (isDisposed) return;
+
+          rigs.forEach((rig) => {
+            if (rig.isSculpted) return;
+            const coloredClone = normalizedTemplate.clone(true);
+            coloredClone.traverse((obj) => {
+              if (obj instanceof THREE.Mesh) {
+                obj.material = rig.fabricMat;
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+                rig.volumeMeshes.push(obj);
+              }
+            });
+            rig.garmentGroup.add(coloredClone);
+
+            const liningMesh = new THREE.Mesh(innerCoreGeo, rig.fabricMat);
+            liningMesh.position.set(0, -1.04, 0);
+            rig.volumeMeshes.push(liningMesh);
+            rig.garmentGroup.add(liningMesh);
+          });
+        })
+        .catch(() => {
+          // Fallback silently
+        });
+      readyPromises.push(glbPromise);
+    }
+
+    Promise.all(readyPromises).finally(() => {
+      if (!isDisposed) {
         templateReady = true;
         setIsReady(true);
-      })
-      .catch(() => {
-        if (!isDisposed) {
-          templateReady = true;
-          setIsReady(true);
-        }
-      });
+      }
+    });
 
     // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();
@@ -826,6 +880,7 @@ export function ThreeHangerRail({
       renderer.domElement.removeEventListener("wheel", handleWheel);
       bumpTex.dispose();
       storageTex.dispose();
+      envRenderTarget.dispose();
       for (const tex of tagTexCache.values()) {
         tex.dispose();
       }

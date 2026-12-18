@@ -449,6 +449,457 @@ const rawProducts: Product[] = [
       { group: "Finish", label: "Oil", value: "Food-safe beeswax" },
     ],
   },
+  {
+    id: "prod-multi-color-shirt",
+    slug: "multi-color-shirt",
+    name: "Artisanal Multi-Color Shirt",
+    shortDescription:
+      "Yarn-dyed woven cotton shirting with tonal panel color-blocking.",
+    description:
+      "Tailored from breathable 180 GSM yarn-dyed cotton with warm earth-tone paneling, mother-of-pearl buttons, and a relaxed boxy silhouette.",
+    categoryId: "apparel",
+    tags: ["shirt", "apparel", "color-block"],
+    basePrice: { amountMinor: 389900, currency: "INR" },
+    compareAtPrice: { amountMinor: 459900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "multi-color-shirt-main",
+        type: "image",
+        src: "/media/products/multi-color-shirt.webp",
+        alt: "Artisanal Multi-Color Shirt front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "multi-shirt-m",
+        sku: "APR-MCS-M",
+        optionValueIds: { size: "m" },
+        mediaId: "multi-color-shirt-main",
+        available: true,
+      },
+      {
+        id: "multi-shirt-l",
+        sku: "APR-MCS-L",
+        optionValueIds: { size: "l" },
+        mediaId: "multi-color-shirt-main",
+        available: true,
+      },
+      {
+        id: "multi-shirt-xl",
+        sku: "APR-MCS-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "multi-color-shirt-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "100% Yarn-Dyed Cotton" },
+      { group: "Material", label: "Weight", value: "180 GSM" },
+      { group: "Care", label: "Wash", value: "Cold gentle cycle" },
+    ],
+  },
+  {
+    id: "prod-designer-tshirt",
+    slug: "designer-tshirt",
+    name: "Atelier Graphic Designer Tee",
+    shortDescription:
+      "Heavyweight 260 GSM combed organic cotton jersey in warm ecru.",
+    description:
+      "Cut with dropped shoulders and a structured ribbed collar from 260 GSM organic cotton jersey, finished with subtle studio typography.",
+    categoryId: "apparel",
+    tags: ["tshirt", "apparel", "jersey"],
+    basePrice: { amountMinor: 219900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "designer-tshirt-main",
+        type: "image",
+        src: "/media/products/designer-tshirt.webp",
+        alt: "Atelier Graphic Designer Tee front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "designer-tee-m",
+        sku: "APR-DGT-M",
+        optionValueIds: { size: "m" },
+        mediaId: "designer-tshirt-main",
+        available: true,
+      },
+      {
+        id: "designer-tee-l",
+        sku: "APR-DGT-L",
+        optionValueIds: { size: "l" },
+        mediaId: "designer-tshirt-main",
+        available: true,
+      },
+      {
+        id: "designer-tee-xl",
+        sku: "APR-DGT-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "designer-tshirt-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "100% Organic Cotton" },
+      { group: "Material", label: "Weight", value: "260 GSM Heavy Jersey" },
+      { group: "Care", label: "Wash", value: "Machine wash cold inside out" },
+    ],
+  },
+  {
+    id: "prod-suit-green",
+    slug: "suit-green",
+    name: "Tailored Emerald Wool Suit",
+    shortDescription:
+      "Half-canvas forest emerald worsted wool blazer with horn buttons.",
+    description:
+      "Structured notch-lapel tailoring crafted from breathable Super 120s Australian merino wool in deep emerald green with Bemberg cupro lining.",
+    categoryId: "apparel",
+    tags: ["suit", "tailoring", "apparel"],
+    basePrice: { amountMinor: 1299900, currency: "INR" },
+    compareAtPrice: { amountMinor: 1499900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "suit-green-main",
+        type: "image",
+        src: "/media/products/suit-green.webp",
+        alt: "Tailored Emerald Wool Suit front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "suit-green-m",
+        sku: "APR-EWS-M",
+        optionValueIds: { size: "m" },
+        mediaId: "suit-green-main",
+        available: true,
+      },
+      {
+        id: "suit-green-l",
+        sku: "APR-EWS-L",
+        optionValueIds: { size: "l" },
+        mediaId: "suit-green-main",
+        available: true,
+      },
+      {
+        id: "suit-green-xl",
+        sku: "APR-EWS-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "suit-green-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "Super 120s Merino Wool" },
+      { group: "Construction", label: "Canvas", value: "Half-canvas tailored" },
+      { group: "Care", label: "Clean", value: "Specialist dry clean" },
+    ],
+  },
+  {
+    id: "prod-kurta-designer",
+    slug: "kurta-designer",
+    name: "Embroidered Designer Kurta",
+    shortDescription:
+      "Hand-loomed crimson silk-cotton kurta with tonal collar embroidery.",
+    description:
+      "Woven on pit looms in fine mulberry silk-cotton blend, featuring a clean mandarin collar, concealed placket, and artisan threadwork.",
+    categoryId: "apparel",
+    tags: ["kurta", "apparel", "artisan"],
+    basePrice: { amountMinor: 549900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "kurta-designer-main",
+        type: "image",
+        src: "/media/products/kurta-designer.webp",
+        alt: "Embroidered Designer Kurta front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "kurta-designer-m",
+        sku: "APR-EDK-M",
+        optionValueIds: { size: "m" },
+        mediaId: "kurta-designer-main",
+        available: true,
+      },
+      {
+        id: "kurta-designer-l",
+        sku: "APR-EDK-L",
+        optionValueIds: { size: "l" },
+        mediaId: "kurta-designer-main",
+        available: true,
+      },
+      {
+        id: "kurta-designer-xl",
+        sku: "APR-EDK-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "kurta-designer-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "Mulberry Silk-Cotton" },
+      { group: "Craft", label: "Detail", value: "Tonal hand embroidery" },
+      { group: "Care", label: "Clean", value: "Dry clean recommended" },
+    ],
+  },
+  {
+    id: "prod-suit-white",
+    slug: "suit-white",
+    name: "Ivory Double-Breasted Suit",
+    shortDescription:
+      "Architectural peak-lapel ivory linen-wool jacket with crisp drape.",
+    description:
+      "Tailored in a breathable ivory linen-wool hopsack weave with structured shoulders, peak lapels, and horn button closure.",
+    categoryId: "apparel",
+    tags: ["suit", "ivory", "tailoring"],
+    basePrice: { amountMinor: 1349900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "suit-white-main",
+        type: "image",
+        src: "/media/products/suit-white.webp",
+        alt: "Ivory Double-Breasted Suit front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "suit-white-m",
+        sku: "APR-IDS-M",
+        optionValueIds: { size: "m" },
+        mediaId: "suit-white-main",
+        available: true,
+      },
+      {
+        id: "suit-white-l",
+        sku: "APR-IDS-L",
+        optionValueIds: { size: "l" },
+        mediaId: "suit-white-main",
+        available: true,
+      },
+      {
+        id: "suit-white-xl",
+        sku: "APR-IDS-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "suit-white-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "Linen-Wool Hopsack" },
+      { group: "Construction", label: "Lapel", value: "Peak lapel tailored" },
+      { group: "Care", label: "Clean", value: "Specialist dry clean" },
+    ],
+  },
+  {
+    id: "prod-woolen-jacket",
+    slug: "woolen-jacket",
+    name: "Heavyweight Melton Woolen Jacket",
+    shortDescription:
+      "Brushed 480 GSM virgin wool outerwear with storm-flap collar.",
+    description:
+      "Dense wind-resistant melton wool jacket featuring welt handwarmer pockets, brushed twill lining, and clean architectural seaming.",
+    categoryId: "apparel",
+    tags: ["jacket", "wool", "outerwear"],
+    basePrice: { amountMinor: 799900, currency: "INR" },
+    compareAtPrice: { amountMinor: 949900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "woolen-jacket-main",
+        type: "image",
+        src: "/media/products/woolen-jacket.webp",
+        alt: "Heavyweight Melton Woolen Jacket front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "woolen-jacket-m",
+        sku: "APR-MWJ-M",
+        optionValueIds: { size: "m" },
+        mediaId: "woolen-jacket-main",
+        available: true,
+      },
+      {
+        id: "woolen-jacket-l",
+        sku: "APR-MWJ-L",
+        optionValueIds: { size: "l" },
+        mediaId: "woolen-jacket-main",
+        available: true,
+      },
+      {
+        id: "woolen-jacket-xl",
+        sku: "APR-MWJ-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "woolen-jacket-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "100% Virgin Melton Wool" },
+      { group: "Material", label: "Weight", value: "480 GSM" },
+      { group: "Care", label: "Clean", value: "Dry clean only" },
+    ],
+  },
+  {
+    id: "prod-hoodie",
+    slug: "hoodie",
+    name: "Structured Loopback Studio Hoodie",
+    shortDescription:
+      "440 GSM sage loopback French terry with double-lined hood.",
+    description:
+      "Relaxed studio silhouette knitted from 440 GSM organic French terry cotton with a double-layered hood and wide rib-knit cuffs.",
+    categoryId: "apparel",
+    tags: ["hoodie", "fleece", "apparel"],
+    basePrice: { amountMinor: 429900, currency: "INR" },
+    motionPreset: "turn",
+    isNew: true,
+    media: [
+      {
+        id: "hoodie-main",
+        type: "image",
+        src: "/media/products/hoodie.webp",
+        alt: "Structured Loopback Studio Hoodie front cutout",
+        width: 864,
+        height: 1152,
+      },
+    ],
+    optionGroups: [
+      {
+        id: "size",
+        name: "Size",
+        displayType: "pills",
+        values: [
+          { id: "m", label: "M" },
+          { id: "l", label: "L" },
+          { id: "xl", label: "XL" },
+        ],
+      },
+    ],
+    variants: [
+      {
+        id: "hoodie-m",
+        sku: "APR-LSH-M",
+        optionValueIds: { size: "m" },
+        mediaId: "hoodie-main",
+        available: true,
+      },
+      {
+        id: "hoodie-l",
+        sku: "APR-LSH-L",
+        optionValueIds: { size: "l" },
+        mediaId: "hoodie-main",
+        available: true,
+      },
+      {
+        id: "hoodie-xl",
+        sku: "APR-LSH-XL",
+        optionValueIds: { size: "xl" },
+        mediaId: "hoodie-main",
+        available: true,
+      },
+    ],
+    attributes: [
+      { group: "Material", label: "Fabric", value: "Organic French Terry" },
+      { group: "Material", label: "Weight", value: "440 GSM" },
+      { group: "Care", label: "Wash", value: "Cold gentle machine wash" },
+    ],
+  },
 ];
 
 export const productsData: Product[] = rawProducts.map((product) =>

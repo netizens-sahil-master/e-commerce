@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { getTexturedGlbGarment } from "../lib/three-garment-sculptor";
 import {
   createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
@@ -13,6 +15,7 @@ export interface ThreeInspectModelProps {
   colorSrc: string;
   variantKey: string;
   sizeScale?: number;
+  glbSrc?: string;
 }
 
 /**
@@ -25,6 +28,7 @@ export function ThreeInspectModel({
   colorSrc,
   variantKey,
   sizeScale = 1,
+  glbSrc,
 }: ThreeInspectModelProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -82,18 +86,27 @@ export function ThreeInspectModel({
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
+    renderer.toneMappingExposure = 0.9;
     container.appendChild(renderer.domElement);
 
+    // Subtle studio reflections for metallic buttons/brocade without washing out dark fabrics
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRenderTarget.texture;
+    scene.environmentIntensity = 0.22;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
     // Balanced Studio Lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.72);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3d1, 0.48);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfffaf0, 1.0);
+    const key = new THREE.DirectionalLight(0xfffaf0, 0.74);
     key.position.set(2.5, 4, 4.5);
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+    const rim = new THREE.DirectionalLight(0xe2e8f0, 0.3);
     rim.position.set(-3, 2, -2.5);
     scene.add(rim);
 
@@ -101,10 +114,13 @@ export function ThreeInspectModel({
     scene.add(modelGroup);
 
     const bumpTex = createLinenBumpTexture();
-    const fabricMat = new THREE.MeshStandardMaterial({
+    const fabricMat = new THREE.MeshPhysicalMaterial({
       color: 0x1c1c1c,
-      roughness: 0.9,
+      roughness: 0.86,
       metalness: 0.02,
+      sheen: 0.7,
+      sheenRoughness: 0.5,
+      sheenColor: new THREE.Color(0x525252),
       bumpMap: bumpTex,
       bumpScale: 0.012,
       side: THREE.DoubleSide,
@@ -112,46 +128,83 @@ export function ThreeInspectModel({
       opacity: 1,
     });
 
-    sampleColorFromUrl(stateRef.current.colorSrc, (c) => {
-      fabricMat.color.copy(c);
-      fabricMat.needsUpdate = true;
-    });
+    let activeSculptedMat: THREE.MeshStandardMaterial | null = null;
+    let isDisposed = false;
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
-      const model = gltf.scene;
-      const lights: THREE.Object3D[] = [];
-
-      model.traverse((obj) => {
-        if (obj instanceof THREE.Light) {
-          obj.intensity = 0;
-          lights.push(obj);
-        } else if (obj instanceof THREE.Mesh) {
-          obj.material = fabricMat;
-        }
+    if (glbSrc) {
+      sampleColorFromUrl(stateRef.current.colorSrc, (c) => {
+        fabricMat.color.copy(c);
+        fabricMat.needsUpdate = true;
       });
-      for (const l of lights) l.removeFromParent();
 
-      const box = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const normScale = size.y > 0 ? 1.88 / size.y : 1;
-      model.scale.setScalar(normScale);
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+        if (isDisposed) return;
+        const model = gltf.scene;
+        const lights: THREE.Object3D[] = [];
 
-      const sBox = new THREE.Box3().setFromObject(model);
-      const sCenter = new THREE.Vector3();
-      sBox.getCenter(sCenter);
-      model.position.sub(sCenter);
+        model.traverse((obj) => {
+          if (obj instanceof THREE.Light) {
+            obj.intensity = 0;
+            lights.push(obj);
+          } else if (obj instanceof THREE.Mesh) {
+            obj.material = fabricMat;
+          }
+        });
+        for (const l of lights) l.removeFromParent();
 
-      modelGroup.add(model);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const normScale = size.y > 0 ? 1.88 / size.y : 1;
+        model.scale.setScalar(normScale);
 
-      // Solid inner lining core to guarantee zero holes
-      const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
-      coreGeo.scale(1, 1, 0.34);
-      const coreMesh = new THREE.Mesh(coreGeo, fabricMat);
-      coreMesh.position.set(0, -0.02, 0);
-      modelGroup.add(coreMesh);
-    });
+        const sBox = new THREE.Box3().setFromObject(model);
+        const sCenter = new THREE.Vector3();
+        sBox.getCenter(sCenter);
+        model.position.sub(sCenter);
+
+        modelGroup.add(model);
+
+        // Solid inner lining core to guarantee zero holes
+        const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
+        coreGeo.scale(1, 1, 0.34);
+        const coreMesh = new THREE.Mesh(coreGeo, fabricMat);
+        coreMesh.position.set(0, -0.02, 0);
+        modelGroup.add(coreMesh);
+      });
+    } else {
+      getTexturedGlbGarment(stateRef.current.colorSrc)
+        .then((textured) => {
+          if (isDisposed) return;
+          const mat = textured.material.clone();
+          activeSculptedMat = mat;
+          const model = textured.createMeshGroup(mat);
+
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const normScale = size.y > 0 ? 1.88 / size.y : 1;
+          model.scale.multiplyScalar(normScale);
+
+          const sBox = new THREE.Box3().setFromObject(model);
+          const sCenter = new THREE.Vector3();
+          sBox.getCenter(sCenter);
+          model.position.sub(sCenter);
+
+          modelGroup.add(model);
+
+          // Solid inner lining core to guarantee zero holes
+          const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
+          coreGeo.scale(1, 1, 0.34);
+          const coreMesh = new THREE.Mesh(coreGeo, mat);
+          coreMesh.position.set(0, -0.02, 0);
+          modelGroup.add(coreMesh);
+        })
+        .catch(() => {
+          // Fallback silently
+        });
+    }
 
     // Pointer 360° Drag-to-Orbit handlers
     const canvas = renderer.domElement;
@@ -247,6 +300,15 @@ export function ThreeInspectModel({
       }
 
       fabricMat.opacity = st.opacity;
+      if (activeSculptedMat) {
+        const shouldBeTransparent = st.opacity < 0.99;
+        if (activeSculptedMat.transparent !== shouldBeTransparent) {
+          activeSculptedMat.transparent = shouldBeTransparent;
+          activeSculptedMat.depthWrite = !shouldBeTransparent;
+          activeSculptedMat.needsUpdate = true;
+        }
+        activeSculptedMat.opacity = st.opacity;
+      }
 
       const evapLiftY = (1 - st.opacity) * 0.1;
       const evapScale = st.sizeScale * (0.9 + st.opacity * 0.1);
@@ -262,6 +324,7 @@ export function ThreeInspectModel({
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       canvas.removeEventListener("pointerdown", handlePointerDown);
@@ -269,12 +332,14 @@ export function ThreeInspectModel({
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointercancel", handlePointerUp);
       bumpTex.dispose();
+      activeSculptedMat?.dispose();
+      envRenderTarget.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
       }
     };
-  }, []);
+  }, [glbSrc]);
 
   return (
     <div
