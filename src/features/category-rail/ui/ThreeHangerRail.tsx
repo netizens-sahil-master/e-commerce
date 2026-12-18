@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
@@ -9,6 +10,8 @@ export interface ThreeHangerRailProps {
   items: CategoryRailItem[];
   selectedIndex: number | null;
   hoveredIndex: number | null;
+  enterFrom?: "right" | "left";
+  packingDirection?: "next" | "prev" | null;
   onHoverChange: (index: number | null) => void;
   onSelect: (index: number, origin?: { x: number; y: number }) => void;
 }
@@ -27,6 +30,7 @@ interface GarmentRig {
   photoMeshes: THREE.Mesh[];
   currentRotY: number;
   currentX: number;
+  currentY: number;
   velX: number;
   swingAngle: number;
   velSwing: number;
@@ -43,13 +47,20 @@ const TEMPLATE_GLB_SRC = "/media/products/product1.glb";
  * Subtle circular arc along Z so the horizontal rail curves gracefully around the viewer.
  */
 function getRailZ(x: number): number {
-  return 0.055 * x * x;
+  return 0.042 * x * x;
 }
 
 /**
- * Generates a subtle woven linen micro-bump texture so 3D garments have
- * realistic fabric grain and soft light falloff.
+ * Computes clean rail spacing for 1 to 50 garments without visual overload.
  */
+function getDynamicSpacing(count: number, viewportWidth: number): number {
+  const isMobile = viewportWidth < 640;
+  if (count <= 6) return isMobile ? 0.62 : 0.76;
+  if (count <= 12) return isMobile ? 0.48 : 0.54;
+  if (count <= 24) return isMobile ? 0.36 : 0.4;
+  return 0.32;
+}
+
 function createLinenBumpTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -76,9 +87,6 @@ function createLinenBumpTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Generates a crisp retail hang-tag CanvasTexture for badges like NEW, ONLY 3 LEFT, -18%.
- */
 function createTagTexture(label: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -107,92 +115,40 @@ function createTagTexture(label: string): THREE.CanvasTexture {
   return texture;
 }
 
-/**
- * Builds a 3D contoured walnut hanger + chrome swivel hook.
- */
-function createHangerGroup(badge?: string): {
-  hookGroup: THREE.Group;
-  shoulderGroup: THREE.Group;
-} {
-  const hookGroup = new THREE.Group();
-  const shoulderGroup = new THREE.Group();
+function createStorageBagTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 384;
+  const ctx = canvas.getContext("2d");
 
-  const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xd4d4d8,
-    metalness: 0.92,
-    roughness: 0.16,
-  });
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 384);
+    grad.addColorStop(0, "#1e1e1c");
+    grad.addColorStop(1, "#090908");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 384);
 
-  const hookCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.055, 0.055, -0.045),
-    new THREE.Vector3(0.0, 0.1, 0.0),
-    new THREE.Vector3(-0.055, 0.055, 0.035),
-    new THREE.Vector3(-0.025, -0.03, 0.015),
-    new THREE.Vector3(0.0, -0.085, 0.0),
-    new THREE.Vector3(0.0, -0.145, 0.0),
-  ]);
-  const hookGeo = new THREE.TubeGeometry(hookCurve, 24, 0.013, 10, false);
-  const hookMesh = new THREE.Mesh(hookGeo, chromeMat);
-  hookGroup.add(hookMesh);
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, 488, 360);
 
-  const collarGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.04, 16);
-  const collarMesh = new THREE.Mesh(collarGeo, chromeMat);
-  collarMesh.position.set(0, -0.16, 0);
-  hookGroup.add(collarMesh);
+    ctx.fillStyle = "#f5f5f4";
+    ctx.font = "600 42px ui-sans-serif, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("O M N I", 256, 165);
 
-  const woodMat = new THREE.MeshStandardMaterial({
-    color: 0x4e3422,
-    metalness: 0.08,
-    roughness: 0.42,
-  });
-
-  const shoulderCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.36, -0.31, 0.02),
-    new THREE.Vector3(-0.18, -0.22, 0.0),
-    new THREE.Vector3(0.0, -0.19, 0.0),
-    new THREE.Vector3(0.18, -0.22, 0.0),
-    new THREE.Vector3(0.36, -0.31, 0.02),
-  ]);
-  const shoulderGeo = new THREE.TubeGeometry(shoulderCurve, 28, 0.022, 12, false);
-  const shoulderMesh = new THREE.Mesh(shoulderGeo, woodMat);
-  shoulderMesh.castShadow = true;
-  shoulderGroup.add(shoulderMesh);
-
-  if (badge) {
-    const cordGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.12, 6);
-    const cordMat = new THREE.MeshBasicMaterial({ color: 0xa1a1aa });
-    const cord = new THREE.Mesh(cordGeo, cordMat);
-    cord.position.set(0.03, -0.24, 0.05);
-    cord.rotation.z = -0.12;
-    shoulderGroup.add(cord);
-
-    const tagGeo = new THREE.BoxGeometry(0.24, 0.09, 0.007);
-    const tagTex = createTagTexture(badge);
-    const tagMat = new THREE.MeshStandardMaterial({
-      map: tagTex,
-      roughness: 0.5,
-      metalness: 0.05,
-    });
-    const tagSideMat = new THREE.MeshStandardMaterial({ color: 0x18181b });
-    const tagMesh = new THREE.Mesh(tagGeo, [
-      tagSideMat,
-      tagSideMat,
-      tagSideMat,
-      tagSideMat,
-      tagMat,
-      tagMat,
-    ]);
-    tagMesh.position.set(0.04, -0.32, 0.06);
-    tagMesh.rotation.z = -0.08;
-    shoulderGroup.add(tagMesh);
+    ctx.fillStyle = "rgba(245,245,244,0.6)";
+    ctx.font = "500 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("G A R M E N T   S T O R A G E", 256, 215);
   }
 
-  return { hookGroup, shoulderGroup };
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
-/**
- * Samples the exact dominant fabric color from the center torso region of the garment image.
- */
 function sampleGarmentColor(img: HTMLImageElement): THREE.Color {
   try {
     const canvas = document.createElement("canvas");
@@ -232,10 +188,6 @@ function sampleGarmentColor(img: HTMLImageElement): THREE.Color {
   }
 }
 
-/**
- * Normalizes a loaded GLB scene to target height (1.62) and aligns collar beneath hanger.
- * Strips any embedded THREE.Light objects so scene studio lighting stays consistent.
- */
 function normalizeGlbScene(sceneRoot: THREE.Group): THREE.Group {
   const lightsToRemove: THREE.Object3D[] = [];
   sceneRoot.traverse((obj) => {
@@ -274,136 +226,31 @@ function normalizeGlbScene(sceneRoot: THREE.Group): THREE.Group {
 }
 
 /**
- * Sets up a garment rig with front/back photo planes (for click-to-front crisp product view)
- * and prepares its fabric material so the shared 25,253-vertex GLB mesh can be cloned onto it.
- */
-function createGarmentShell(
-  item: CategoryRailItem,
-  loader: THREE.TextureLoader,
-  bumpTex: THREE.CanvasTexture,
-): {
-  garmentGroup: THREE.Group;
-  hitMesh: THREE.Mesh;
-  fabricMat: THREE.MeshStandardMaterial;
-  frontPhotoMat: THREE.MeshStandardMaterial;
-  backPhotoMat: THREE.MeshStandardMaterial;
-  photoMeshes: THREE.Mesh[];
-} {
-  const garmentGroup = new THREE.Group();
-  const photoMeshes: THREE.Mesh[] = [];
-
-  const fabricMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1c1c,
-    roughness: 0.9,
-    metalness: 0.02,
-    bumpMap: bumpTex,
-    bumpScale: 0.012,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 1,
-    depthWrite: true,
-  });
-
-  // Curved Front & Back Product Photo Planes (visible only on click)
-  const photoPlaneGeo = new THREE.PlaneGeometry(1.42, 1.78, 20, 24);
-  const pPos = photoPlaneGeo.attributes.position;
-  for (let i = 0; i < pPos.count; i++) {
-    const x = pPos.getX(i);
-    const y = pPos.getY(i);
-    const curveZ = Math.cos(Math.min(1.25, Math.abs(x) * 1.35)) * 0.085;
-    const drapeZ = Math.sin(x * 12) * 0.006 * (1 - (y + 0.89) / 1.78);
-    pPos.setZ(i, curveZ + drapeZ);
-  }
-  photoPlaneGeo.computeVertexNormals();
-
-  const frontPhotoMat = new THREE.MeshStandardMaterial({
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    alphaTest: 0.18,
-    roughness: 0.82,
-    metalness: 0.02,
-    side: THREE.FrontSide,
-  });
-
-  const backPhotoMat = new THREE.MeshStandardMaterial({
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    alphaTest: 0.18,
-    roughness: 0.86,
-    metalness: 0.02,
-    side: THREE.FrontSide,
-  });
-
-  const frontPhotoMesh = new THREE.Mesh(photoPlaneGeo, frontPhotoMat);
-  frontPhotoMesh.position.set(0, -1.07, 0.14);
-  frontPhotoMesh.renderOrder = 2;
-  frontPhotoMesh.visible = false;
-  garmentGroup.add(frontPhotoMesh);
-
-  const backPhotoMesh = new THREE.Mesh(photoPlaneGeo, backPhotoMat);
-  backPhotoMesh.position.set(0, -1.07, -0.14);
-  backPhotoMesh.rotation.y = Math.PI;
-  backPhotoMesh.renderOrder = 2;
-  backPhotoMesh.visible = false;
-  garmentGroup.add(backPhotoMesh);
-  photoMeshes.push(frontPhotoMesh, backPhotoMesh);
-
-  if (!item.glbSrc) {
-    loader.load(item.cutoutSrc, (texture) => {
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 4;
-      frontPhotoMat.map = texture;
-      frontPhotoMat.needsUpdate = true;
-
-      backPhotoMat.map = texture;
-      backPhotoMat.needsUpdate = true;
-
-      if (texture.image instanceof HTMLImageElement) {
-        const sampled = sampleGarmentColor(texture.image);
-        fabricMat.color.copy(sampled);
-        fabricMat.needsUpdate = true;
-      }
-    });
-  }
-
-  const hitGeo = new THREE.BoxGeometry(0.95, 1.95, 0.55);
-  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-  const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-  hitMesh.position.set(0, -1.02, 0);
-  garmentGroup.add(hitMesh);
-
-  return {
-    garmentGroup,
-    hitMesh,
-    fabricMat,
-    frontPhotoMat,
-    backPhotoMat,
-    photoMeshes,
-  };
-}
-
-/**
  * Interactive Three.js 3D Clothing Hanger Rail:
- * - Uses product1.glb's real 25,253-vertex sculpted 3D mesh for ALL garments in side-profile,
- *   re-skinned to each shirt's exact sampled fabric color + linen bump texture.
- * - Clicking any photo-backed shirt cleanly displays its crisp front product photo.
+ * - Scales cleanly for 1 to 50 products with smooth horizontal panning when needed.
+ * - Supports 3D Storage Bag batch packing animation on Next/Prev Batch transitions.
  */
 export function ThreeHangerRail({
   items,
   selectedIndex,
   hoveredIndex,
+  enterFrom = "right",
+  packingDirection = null,
   onHoverChange,
   onSelect,
 }: ThreeHangerRailProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const [canPan, setCanPan] = useState(false);
 
   const stateRef = useRef({
     selectedIndex,
     hoveredIndex,
+    packingDirection,
     pointerX: 0,
     pointerY: 0,
+    targetPanX: 0,
+    currentPanX: 0,
+    maxPanX: 0,
   });
 
   const callbacksRef = useRef({ onHoverChange, onSelect });
@@ -411,11 +258,20 @@ export function ThreeHangerRail({
   useEffect(() => {
     stateRef.current.selectedIndex = selectedIndex;
     stateRef.current.hoveredIndex = hoveredIndex;
-  }, [selectedIndex, hoveredIndex]);
+    stateRef.current.packingDirection = packingDirection;
+  }, [selectedIndex, hoveredIndex, packingDirection]);
 
   useEffect(() => {
     callbacksRef.current = { onHoverChange, onSelect };
   }, [onHoverChange, onSelect]);
+
+  const panRail = (delta: number) => {
+    const st = stateRef.current;
+    st.targetPanX = Math.max(
+      -st.maxPanX,
+      Math.min(st.maxPanX, st.targetPanX + delta),
+    );
+  };
 
   useEffect(() => {
     const container = mountRef.current;
@@ -426,8 +282,16 @@ export function ThreeHangerRail({
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
-    camera.position.set(0, -0.78, width < 640 ? 6.4 : width < 1024 ? 5.3 : 4.55);
+    const cameraZ =
+      width < 640
+        ? 6.4
+        : width < 1024
+          ? 5.3
+          : items.length > 10
+            ? 5.1
+            : 4.55;
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
+    camera.position.set(0, -0.78, cameraZ);
     camera.lookAt(0, -0.96, 0);
 
     const renderer = new THREE.WebGLRenderer({
@@ -457,13 +321,13 @@ export function ThreeHangerRail({
     rimLight.position.set(-4, 2.5, -3.5);
     scene.add(rimLight);
 
-    // Full-Width Gently Curved (Circular) 3D Brushed-Steel Closet Rail
+    // Wide Gently Curved (Circular) 3D Brushed-Steel Closet Rail
     const railPoints: THREE.Vector3[] = [];
-    for (let x = -11; x <= 11; x += 0.5) {
+    for (let x = -22; x <= 22; x += 0.6) {
       railPoints.push(new THREE.Vector3(x, 0.03, getRailZ(x)));
     }
     const railCurve = new THREE.CatmullRomCurve3(railPoints);
-    const railGeo = new THREE.TubeGeometry(railCurve, 88, 0.03, 20, false);
+    const railGeo = new THREE.TubeGeometry(railCurve, 120, 0.03, 18, false);
     const railMat = new THREE.MeshStandardMaterial({
       color: 0xd4d4d8,
       metalness: 0.9,
@@ -472,41 +336,291 @@ export function ThreeHangerRail({
     const railMesh = new THREE.Mesh(railGeo, railMat);
     scene.add(railMesh);
 
+    // Shared Geometries for 60fps performance across 1..50 garments
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d4d8,
+      metalness: 0.92,
+      roughness: 0.16,
+    });
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x4e3422,
+      metalness: 0.08,
+      roughness: 0.42,
+    });
+    const hookCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.055, 0.055, -0.045),
+      new THREE.Vector3(0.0, 0.1, 0.0),
+      new THREE.Vector3(-0.055, 0.055, 0.035),
+      new THREE.Vector3(-0.025, -0.03, 0.015),
+      new THREE.Vector3(0.0, -0.085, 0.0),
+      new THREE.Vector3(0.0, -0.145, 0.0),
+    ]);
+    const sharedHookGeo = new THREE.TubeGeometry(hookCurve, 20, 0.013, 8, false);
+    const sharedCollarGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.04, 12);
+    const shoulderCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.36, -0.31, 0.02),
+      new THREE.Vector3(-0.18, -0.22, 0.0),
+      new THREE.Vector3(0.0, -0.19, 0.0),
+      new THREE.Vector3(0.18, -0.22, 0.0),
+      new THREE.Vector3(0.36, -0.31, 0.02),
+    ]);
+    const sharedShoulderGeo = new THREE.TubeGeometry(
+      shoulderCurve,
+      20,
+      0.022,
+      10,
+      false,
+    );
+    const sharedCordGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.12, 6);
+    const sharedCordMat = new THREE.MeshBasicMaterial({ color: 0xa1a1aa });
+    const sharedTagGeo = new THREE.BoxGeometry(0.24, 0.09, 0.007);
+    const sharedTagSideMat = new THREE.MeshStandardMaterial({ color: 0x18181b });
+
+    const photoPlaneGeo = new THREE.PlaneGeometry(1.42, 1.78, 16, 20);
+    const pPos = photoPlaneGeo.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+      const x = pPos.getX(i);
+      const y = pPos.getY(i);
+      const curveZ = Math.cos(Math.min(1.25, Math.abs(x) * 1.35)) * 0.085;
+      const drapeZ = Math.sin(x * 12) * 0.006 * (1 - (y + 0.89) / 1.78);
+      pPos.setZ(i, curveZ + drapeZ);
+    }
+    photoPlaneGeo.computeVertexNormals();
+
+    const sharedHitGeo = new THREE.BoxGeometry(0.92, 1.95, 0.52);
+    const sharedHitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const innerCoreGeo = new THREE.CylinderGeometry(0.18, 0.21, 1.28, 16, 6);
+    innerCoreGeo.scale(1, 1, 0.34);
+
+    // 3D Boutique Clothing Storage Bag (rises during batch transitions)
+    const storageGroup = new THREE.Group();
+    storageGroup.position.set(0, -2.8, 1.05);
+    storageGroup.rotation.y = -0.18;
+    storageGroup.visible = false;
+    scene.add(storageGroup);
+
+    const storageTex = createStorageBagTexture();
+    const storageWallMat = new THREE.MeshStandardMaterial({
+      color: 0x121211,
+      roughness: 0.85,
+      metalness: 0.06,
+    });
+    const storageFrontMat = new THREE.MeshStandardMaterial({
+      map: storageTex,
+      roughness: 0.72,
+      metalness: 0.08,
+    });
+    const sbW = 1.85;
+    const sbH = 1.15;
+    const sbD = 0.72;
+    const sWallT = 0.03;
+
+    const sbFront = new THREE.Mesh(
+      new THREE.BoxGeometry(sbW, sbH, sWallT),
+      [
+        storageWallMat,
+        storageWallMat,
+        storageWallMat,
+        storageWallMat,
+        storageFrontMat,
+        storageWallMat,
+      ],
+    );
+    sbFront.position.set(0, 0, sbD / 2);
+    storageGroup.add(sbFront);
+
+    const sbBack = new THREE.Mesh(
+      new THREE.BoxGeometry(sbW, sbH, sWallT),
+      storageWallMat,
+    );
+    sbBack.position.set(0, 0, -sbD / 2);
+    storageGroup.add(sbBack);
+
+    const sbLeft = new THREE.Mesh(
+      new THREE.BoxGeometry(sWallT, sbH, sbD),
+      storageWallMat,
+    );
+    sbLeft.position.set(-sbW / 2, 0, 0);
+    storageGroup.add(sbLeft);
+
+    const sbRight = new THREE.Mesh(
+      new THREE.BoxGeometry(sWallT, sbH, sbD),
+      storageWallMat,
+    );
+    sbRight.position.set(sbW / 2, 0, 0);
+    storageGroup.add(sbRight);
+
+    const sbBottom = new THREE.Mesh(
+      new THREE.BoxGeometry(sbW, sWallT, sbD),
+      storageWallMat,
+    );
+    sbBottom.position.set(0, -sbH / 2, 0);
+    storageGroup.add(sbBottom);
+
+    const sbInner = new THREE.Mesh(
+      new THREE.BoxGeometry(sbW - 0.05, sbH - 0.05, sbD - 0.05),
+      new THREE.MeshStandardMaterial({
+        color: 0x050505,
+        side: THREE.BackSide,
+      }),
+    );
+    storageGroup.add(sbInner);
+
+    // Storage bag handles
+    for (const zS of [-1, 1]) {
+      const hCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
+        new THREE.Vector3(-0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
+        new THREE.Vector3(0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
+        new THREE.Vector3(0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
+      ]);
+      storageGroup.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(hCurve, 20, 0.02, 8, false),
+          chromeMat,
+        ),
+      );
+    }
+
     const textureLoader = new THREE.TextureLoader();
     const gltfLoader = new GLTFLoader();
     const bumpTex = createLinenBumpTexture();
-    const spacing = width < 640 ? 0.64 : 0.76;
-    const totalWidth = (items.length - 1) * spacing;
+
+    const spacing = getDynamicSpacing(items.length, width);
+    const totalWidth = Math.max(0, (items.length - 1) * spacing);
+    const visibleSpan = width < 640 ? 2.4 : width < 1024 ? 3.4 : 4.6;
+    const maxPan = Math.max(0, (totalWidth - visibleSpan) / 2);
+
+    stateRef.current.maxPanX = maxPan;
+    stateRef.current.targetPanX = 0;
+    stateRef.current.currentPanX = 0;
+    setCanPan(maxPan > 0.15);
+
     const rigs: GarmentRig[] = [];
     const hitTargets: THREE.Object3D[] = [];
-
     const sideRotY = -1.18;
+    const dirSign = enterFrom === "left" ? -1 : 1;
+
+    // Cache tag textures by badge string
+    const tagTexCache = new Map<string, THREE.CanvasTexture>();
 
     items.forEach((item, index) => {
       const baseX = -totalWidth / 2 + index * spacing;
-      // Start off-screen to the right so garments slide in & swing naturally on load
-      const startX = baseX + 5.2 + index * 0.55;
+      const startX = baseX + dirSign * (5.2 + Math.min(index, 12) * 0.28);
 
       const root = new THREE.Group();
       root.position.set(startX, 0, getRailZ(startX));
 
-      const { hookGroup, shoulderGroup } = createHangerGroup(item.badge);
-      root.add(hookGroup);
+      // Fixed chrome hook
+      const hookMesh = new THREE.Mesh(sharedHookGeo, chromeMat);
+      const collarMesh = new THREE.Mesh(sharedCollarGeo, chromeMat);
+      collarMesh.position.set(0, -0.16, 0);
+      root.add(hookMesh, collarMesh);
 
       const swivelGroup = new THREE.Group();
-      swivelGroup.add(shoulderGroup);
+      const shoulderMesh = new THREE.Mesh(sharedShoulderGeo, woodMat);
+      shoulderMesh.castShadow = true;
+      swivelGroup.add(shoulderMesh);
 
-      const {
-        garmentGroup,
-        hitMesh,
-        fabricMat,
-        frontPhotoMat,
-        backPhotoMat,
-        photoMeshes,
-      } = createGarmentShell(item, textureLoader, bumpTex);
+      if (item.badge) {
+        const cord = new THREE.Mesh(sharedCordGeo, sharedCordMat);
+        cord.position.set(0.03, -0.24, 0.05);
+        cord.rotation.z = -0.12;
+        swivelGroup.add(cord);
+
+        let tagTex = tagTexCache.get(item.badge);
+        if (!tagTex) {
+          tagTex = createTagTexture(item.badge);
+          tagTexCache.set(item.badge, tagTex);
+        }
+        const tagMat = new THREE.MeshStandardMaterial({
+          map: tagTex,
+          roughness: 0.5,
+          metalness: 0.05,
+        });
+        const tagMesh = new THREE.Mesh(sharedTagGeo, [
+          sharedTagSideMat,
+          sharedTagSideMat,
+          sharedTagSideMat,
+          sharedTagSideMat,
+          tagMat,
+          tagMat,
+        ]);
+        tagMesh.position.set(0.04, -0.32, 0.06);
+        tagMesh.rotation.z = -0.08;
+        swivelGroup.add(tagMesh);
+      }
+
+      const garmentGroup = new THREE.Group();
+
+      const fabricMat = new THREE.MeshStandardMaterial({
+        color: 0x1c1c1c,
+        roughness: 0.9,
+        metalness: 0.02,
+        bumpMap: bumpTex,
+        bumpScale: 0.012,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 1,
+        depthWrite: true,
+      });
+
+      const frontPhotoMat = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        alphaTest: 0.18,
+        roughness: 0.82,
+        metalness: 0.02,
+        side: THREE.FrontSide,
+      });
+
+      const backPhotoMat = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        alphaTest: 0.18,
+        roughness: 0.86,
+        metalness: 0.02,
+        side: THREE.FrontSide,
+      });
+
+      const frontPhotoMesh = new THREE.Mesh(photoPlaneGeo, frontPhotoMat);
+      frontPhotoMesh.position.set(0, -1.07, 0.14);
+      frontPhotoMesh.renderOrder = 2;
+      frontPhotoMesh.visible = false;
+
+      const backPhotoMesh = new THREE.Mesh(photoPlaneGeo, backPhotoMat);
+      backPhotoMesh.position.set(0, -1.07, -0.14);
+      backPhotoMesh.rotation.y = Math.PI;
+      backPhotoMesh.renderOrder = 2;
+      backPhotoMesh.visible = false;
+
+      garmentGroup.add(frontPhotoMesh, backPhotoMesh);
+
+      if (!item.glbSrc) {
+        textureLoader.load(item.cutoutSrc, (texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = 4;
+          frontPhotoMat.map = texture;
+          frontPhotoMat.needsUpdate = true;
+          backPhotoMat.map = texture;
+          backPhotoMat.needsUpdate = true;
+
+          if (texture.image instanceof HTMLImageElement) {
+            const sampled = sampleGarmentColor(texture.image);
+            fabricMat.color.copy(sampled);
+            fabricMat.needsUpdate = true;
+          }
+        });
+      }
+
+      const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
+      hitMesh.position.set(0, -1.02, 0);
       hitMesh.userData.index = index;
-      swivelGroup.add(garmentGroup);
+      garmentGroup.add(hitMesh);
 
+      swivelGroup.add(garmentGroup);
       swivelGroup.rotation.y = sideRotY;
       root.add(swivelGroup);
       scene.add(root);
@@ -523,13 +637,14 @@ export function ThreeHangerRail({
         frontPhotoMat,
         backPhotoMat,
         volumeMeshes: [],
-        photoMeshes,
+        photoMeshes: [frontPhotoMesh, backPhotoMesh],
         currentRotY: sideRotY,
         currentX: startX,
+        currentY: 0,
         velX: 0,
-        swingAngle: -0.18,
+        swingAngle: -0.16 * dirSign,
         velSwing: 0,
-        entranceDelay: 0.12 + index * 0.14,
+        entranceDelay: 0.1 + Math.min(index, 14) * 0.09,
         currentZ: 0,
         currentScale: 1,
         baseX,
@@ -538,11 +653,6 @@ export function ThreeHangerRail({
     });
 
     let templateReady = false;
-
-    // Load product1.glb once and clone its real 25,253-vertex 3D mesh across all garments,
-    // plus a slim solid inner lining core inside the torso so zero mesh holes ever show through.
-    const innerCoreGeo = new THREE.CylinderGeometry(0.18, 0.21, 1.28, 20, 8);
-    innerCoreGeo.scale(1, 1, 0.34);
     const glbLiningMat = new THREE.MeshStandardMaterial({
       color: 0x0b0b0b,
       roughness: 0.92,
@@ -563,7 +673,6 @@ export function ThreeHangerRail({
           return;
         }
 
-        // Photo-backed items get a cloned 25,253-vertex 3D mesh + matching inner lining
         const coloredClone = normalizedTemplate.clone(true);
         coloredClone.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
@@ -584,7 +693,7 @@ export function ThreeHangerRail({
       templateReady = true;
     });
 
-    // Raycaster for 3D hover & click
+    // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
 
@@ -620,6 +729,7 @@ export function ThreeHangerRail({
     };
 
     const handleClick = (e: MouseEvent) => {
+      if (stateRef.current.packingDirection) return;
       updatePointer(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(hitTargets, false);
@@ -644,26 +754,44 @@ export function ThreeHangerRail({
       }
     };
 
+    const handleWheel = (e: WheelEvent) => {
+      if (stateRef.current.maxPanX <= 0.1) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        e.preventDefault();
+        panRail(e.deltaX * 0.005);
+      }
+    };
+
     renderer.domElement.addEventListener("pointermove", handlePointerMove);
     renderer.domElement.addEventListener("pointerleave", handlePointerLeave);
     renderer.domElement.addEventListener("click", handleClick);
+    renderer.domElement.addEventListener("wheel", handleWheel, {
+      passive: false,
+    });
 
     const handleResize = () => {
       if (!container) return;
       const nextW = container.clientWidth || window.innerWidth;
       const nextH = container.clientHeight || 540;
       camera.aspect = nextW / nextH;
-      camera.position.z = nextW < 640 ? 6.4 : nextW < 1024 ? 5.3 : 4.55;
+      camera.position.z =
+        nextW < 640
+          ? 6.4
+          : nextW < 1024
+            ? 5.3
+            : items.length > 10
+              ? 5.1
+              : 4.55;
       camera.updateProjectionMatrix();
       renderer.setSize(nextW, nextH);
     };
     window.addEventListener("resize", handleResize);
 
-    // 60fps deterministic spring physics animation loop (starts cleanly once GLB is ready)
     let rafId = 0;
     const clock = new THREE.Clock();
     let elapsed = 0;
     let entranceTime = 0;
+    let packingTime = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
@@ -672,10 +800,57 @@ export function ThreeHangerRail({
       if (templateReady) {
         entranceTime += dt;
       }
-      const { selectedIndex: sel, hoveredIndex: hov, pointerX } =
-        stateRef.current;
+
+      const {
+        selectedIndex: sel,
+        hoveredIndex: hov,
+        packingDirection: packDir,
+        pointerX,
+      } = stateRef.current;
+
+      // Smooth horizontal pan along the curved rail
+      stateRef.current.currentPanX +=
+        (stateRef.current.targetPanX - stateRef.current.currentPanX) * 0.1;
+
+      if (packDir !== null) {
+        packingTime += dt;
+        storageGroup.visible = true;
+        storageGroup.position.y += (-1.38 - storageGroup.position.y) * 0.12;
+        storageGroup.rotation.y = -0.18 + Math.sin(elapsed * 2.2) * 0.03;
+      } else {
+        packingTime = 0;
+        storageGroup.position.y += (-3.0 - storageGroup.position.y) * 0.12;
+        if (storageGroup.position.y < -2.7) {
+          storageGroup.visible = false;
+        }
+      }
 
       rigs.forEach((rig, idx) => {
+        if (packDir !== null) {
+          // Gather all garments gracefully into the open 3D Storage Bag
+          const stagger = Math.min(idx, 18) * 0.028;
+          if (packingTime >= stagger) {
+            rig.currentX += (0 - rig.currentX) * 0.12;
+            rig.currentY += (-1.45 - rig.currentY) * 0.1;
+            rig.currentZ += (1.05 - rig.currentZ) * 0.1;
+            rig.currentScale += (0.18 - rig.currentScale) * 0.1;
+            rig.currentRotY += (0 - rig.currentRotY) * 0.1;
+          }
+
+          rig.root.position.set(
+            rig.currentX,
+            rig.currentY,
+            rig.currentY < -0.35
+              ? rig.currentZ
+              : getRailZ(rig.currentX) + rig.currentZ,
+          );
+          rig.root.scale.setScalar(Math.max(0.01, rig.currentScale));
+          rig.root.visible = rig.currentScale > 0.22;
+          rig.swivelGroup.rotation.y = rig.currentRotY;
+          return;
+        }
+
+        rig.root.visible = true;
         const isHovered = hov === idx;
         const isSelected = sel === idx;
         const activeFocusIdx = hov !== null ? hov : sel;
@@ -690,22 +865,21 @@ export function ThreeHangerRail({
           activeFocusIdx === null
             ? 0
             : idx < activeFocusIdx
-              ? -0.58
+              ? -0.46
               : idx > activeFocusIdx
-                ? 0.58
+                ? 0.46
                 : 0;
-        const targetX = rig.baseX + partOffset;
-        const targetZOffset = isHovered || isSelected ? 0.5 : 0;
+
+        const targetX = rig.baseX - stateRef.current.currentPanX + partOffset;
+        const targetZOffset = isHovered || isSelected ? 0.48 : 0;
         const targetScale =
           isHovered || isSelected ? 1.12 : activeFocusIdx !== null ? 0.96 : 1;
 
-        // Smooth, unhurried underdamped spring along the curved rail
         if (templateReady && entranceTime >= rig.entranceDelay) {
           const forceX = (targetX - rig.currentX) * 28;
           rig.velX = (rig.velX + forceX * dt) * Math.exp(-5.4 * dt);
           rig.currentX += rig.velX * dt;
 
-          // Couple horizontal deceleration into graceful pendulum hanger swing
           const swingTorque = -forceX * 0.0085 - rig.swingAngle * 18;
           rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-2.8 * dt);
           rig.swingAngle += rig.velSwing * dt;
@@ -713,13 +887,14 @@ export function ThreeHangerRail({
 
         const lerpFactor = 0.12;
         rig.currentRotY += (targetRotY - rig.currentRotY) * lerpFactor;
+        rig.currentY += (0 - rig.currentY) * lerpFactor;
         rig.currentZ += (targetZOffset - rig.currentZ) * lerpFactor;
         rig.currentScale += (targetScale - rig.currentScale) * lerpFactor;
 
         rig.root.position.x = rig.currentX;
+        rig.root.position.y = rig.currentY;
         rig.root.position.z = getRailZ(rig.currentX) + rig.currentZ;
-        // Align hanger subtly tangent to the circular rail arc
-        rig.root.rotation.y = -Math.atan(0.11 * rig.currentX) * 0.45;
+        rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
         rig.root.scale.setScalar(rig.currentScale);
 
         if (!rig.isGlb) {
@@ -760,19 +935,47 @@ export function ThreeHangerRail({
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerleave", handlePointerLeave);
       renderer.domElement.removeEventListener("click", handleClick);
+      renderer.domElement.removeEventListener("wheel", handleWheel);
       bumpTex.dispose();
+      storageTex.dispose();
+      for (const tex of tagTexCache.values()) {
+        tex.dispose();
+      }
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [items]);
+  }, [items, enterFrom]);
 
   return (
-    <div
-      ref={mountRef}
-      className="relative h-[460px] w-full select-none sm:h-[520px] lg:h-[560px]"
-      aria-label="Interactive 3D clothing hanger rail"
-    />
+    <div className="relative w-full">
+      {canPan && (
+        <>
+          <button
+            type="button"
+            onClick={() => panRail(-1.4)}
+            aria-label="Pan clothing rail left"
+            className="absolute top-[190px] left-3 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-border-strong bg-surface-elevated/90 text-fg shadow-md backdrop-blur-sm transition-colors hover:border-fg"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => panRail(1.4)}
+            aria-label="Pan clothing rail right"
+            className="absolute top-[190px] right-3 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-border-strong bg-surface-elevated/90 text-fg shadow-md backdrop-blur-sm transition-colors hover:border-fg"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </>
+      )}
+
+      <div
+        ref={mountRef}
+        className="relative h-[460px] w-full select-none sm:h-[520px] lg:h-[560px]"
+        aria-label="Interactive 3D clothing hanger rail"
+      />
+    </div>
   );
 }

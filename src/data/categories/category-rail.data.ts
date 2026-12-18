@@ -100,6 +100,75 @@ export const categoryRailCollections: CategoryRailCollection[] = [
   },
 ];
 
+const batchTemplates: Omit<CategoryRailItem, "id">[] = [
+  {
+    name: "Atelier Flax Overshirt — Charcoal",
+    subtitle: "220 GSM garment-washed European flax linen",
+    badge: "ARCHIVE",
+    priceMinor: 349900,
+    currency: "INR",
+    cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
+    alt: "Atelier Flax Overshirt Charcoal",
+    productSlug: "linen-overshirt",
+    variantId: "overshirt-l-black",
+  },
+  {
+    name: "Coastal Linen Layer — Warm Sand",
+    subtitle: "Breathable single-needle linen with corozo buttons",
+    badge: "NEW",
+    priceMinor: 349900,
+    currency: "INR",
+    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-sand.webp",
+    alt: "Coastal Linen Layer Warm Sand",
+    productSlug: "linen-overshirt",
+    variantId: "overshirt-m-sand",
+  },
+  {
+    name: "Field Utility Overshirt — Olive",
+    subtitle: "Twin chest utility pockets · Relaxed drape",
+    priceMinor: 349900,
+    currency: "INR",
+    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-main.webp",
+    alt: "Field Utility Overshirt Olive",
+    productSlug: "linen-overshirt",
+    variantId: "overshirt-l-black",
+  },
+  {
+    name: "Pleated Yoke Workshirt — Obsidian",
+    subtitle: "Box-pleat back yoke for natural movement",
+    badge: "-15%",
+    priceMinor: 349900,
+    currency: "INR",
+    cutoutSrc: "/media/studio/products/linen-overshirt/cutout-alt.webp",
+    alt: "Pleated Yoke Workshirt Obsidian",
+    productSlug: "linen-overshirt",
+    variantId: "overshirt-xl-black",
+  },
+  {
+    name: "Studio Tailored Jacket — Matte Black",
+    subtitle: "Sculpted 3D tailored outerwear · Core Edition",
+    badge: "3D MODEL",
+    priceMinor: 499900,
+    currency: "INR",
+    cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
+    glbSrc: "/media/products/product1.glb",
+    alt: "Studio Tailored Jacket Matte Black",
+    productSlug: "linen-overshirt",
+    variantId: "overshirt-m-black",
+  },
+];
+
+// Expand clothing collection to 25 pieces so 10 / 20 / 30 batch pagination works live out of the box
+const baseClothing = categoryRailCollections[0];
+for (let i = 0; i < 20; i++) {
+  const tpl = batchTemplates[i % batchTemplates.length];
+  baseClothing.items.push({
+    ...tpl,
+    id: `cloth-batch-${i + 6}`,
+    name: `${tpl.name} #${String(i + 6).padStart(2, "0")}`,
+  });
+}
+
 export function getCategoryRailBySlug(
   slug: string,
 ): CategoryRailCollection | undefined {

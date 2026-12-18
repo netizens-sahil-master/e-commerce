@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, RotateCw, Search, ShoppingBag } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  RotateCw,
+  Search,
+  ShoppingBag,
+  Trash2,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type {
   CategoryRailCollection,
@@ -14,10 +23,23 @@ import {
 } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
 import { useCartStore } from "@/features/cart/model/cart.store";
-import { animationConfig } from "@/shared/animations";
+import {
+  animationConfig,
+  HairlineRule,
+  Reveal,
+  Stagger,
+  StaggerItem,
+  TextReveal,
+} from "@/shared/animations";
 import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink, Container, ImageMagnifier } from "@/shared/ui";
+import {
+  AppImage,
+  Container,
+  Grid,
+  ImageMagnifier,
+  MediaFrame,
+} from "@/shared/ui";
 import { ThreeBagDrop, type BagAnimPhase } from "./ThreeBagDrop";
 import { ThreeHangerRail } from "./ThreeHangerRail";
 import { ThreeInspectModel } from "./ThreeInspectModel";
@@ -58,6 +80,105 @@ function Omni3DBagAnimation({
   );
 }
 
+/**
+ * Vertical 3-number drum quantity spinner (minimum 1).
+ * Shows prev, current, and next numbers vertically at once; clicking "-" at 1 removes from cart.
+ */
+function VerticalQuantitySpinner({
+  quantity,
+  onDecrement,
+  onIncrement,
+  onCommitQuantity,
+  onRemove,
+}: {
+  quantity: number;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onCommitQuantity: (nextQty: number) => void;
+  onRemove: () => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const displayValue = draft !== null ? draft : String(quantity);
+
+  const commitDraft = () => {
+    if (draft === null) return;
+    const parsed = Number.parseInt(draft, 10);
+    setDraft(null);
+    if (Number.isNaN(parsed) || parsed < 1) {
+      return;
+    }
+    onCommitQuantity(parsed);
+  };
+
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="inline-flex h-11 flex-1 items-center justify-between rounded-pill border border-white/20 bg-white/[0.06] px-2">
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(null);
+            onDecrement();
+          }}
+          aria-label={
+            quantity <= 1 ? "Remove item from bag" : "Decrease quantity"
+          }
+          className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white hover:text-neutral-950"
+        >
+          <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+
+        <input
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          aria-label="Quantity in bag"
+          value={displayValue}
+          onFocus={(e) => {
+            setDraft(String(quantity));
+            e.currentTarget.select();
+          }}
+          onChange={(e) => {
+            const digitsOnly = e.target.value.replace(/\D/g, "");
+            setDraft(digitsOnly);
+          }}
+          onBlur={commitDraft}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setDraft(null);
+              e.currentTarget.blur();
+            }
+          }}
+          className="w-12 bg-transparent text-center font-mono text-sm font-semibold text-white tabular-nums outline-none selection:bg-white/25"
+        />
+
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(null);
+            onIncrement();
+          }}
+          aria-label="Increase quantity"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white hover:text-neutral-950"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Remove from bag"
+        className="inline-flex h-11 items-center gap-1.5 rounded-pill border border-white/20 bg-transparent px-4 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-white/80 transition-colors hover:border-white hover:text-white"
+      >
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Remove</span>
+      </button>
+    </div>
+  );
+}
+
 interface QuickInspectShowcaseProps {
   item: CategoryRailItem;
   index: number;
@@ -93,10 +214,10 @@ function QuickInspectShowcase({
     return getDefaultSelection(product);
   }, [product, item.variantId]);
 
+  const cartItems = useCartStore((state) => state.items);
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialSelection);
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
-  const [added, setAdded] = useState(false);
   const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
 
   // Build gallery thumbnails from product image media + rail cutout
@@ -167,6 +288,16 @@ function QuickInspectShowcase({
     ? resolveVariantPrice(product, activeVariant)
     : undefined;
 
+  const cartLine = useMemo(() => {
+    if (!product || !activeVariant) return undefined;
+    return cartItems.find(
+      (line) =>
+        line.productId === product.id && line.variantId === activeVariant.id,
+    );
+  }, [cartItems, product, activeVariant]);
+
+  const cartQuantity = cartLine?.quantity ?? 0;
+
   useEffect(() => {
     return () => {
       for (const id of timersRef.current) {
@@ -177,9 +308,9 @@ function QuickInspectShowcase({
 
   const handleAddToBag = () => {
     if (!product || !activeVariant || !activeVariant.available) return;
+    if (cartQuantity > 0) return;
 
     useCartStore.getState().addItem(product.id, activeVariant.id, 1);
-    setAdded(true);
 
     for (const id of timersRef.current) {
       window.clearTimeout(id);
@@ -192,6 +323,29 @@ function QuickInspectShowcase({
       window.setTimeout(() => setBagPhase("added"), 1180),
       window.setTimeout(() => setBagPhase("idle"), 2550),
     );
+  };
+
+  const handleIncrementQty = () => {
+    if (!product || !activeVariant) return;
+    useCartStore
+      .getState()
+      .updateQuantity(product.id, activeVariant.id, cartQuantity + 1);
+  };
+
+  const handleDecrementQty = () => {
+    if (!product || !activeVariant) return;
+    if (cartQuantity <= 1) {
+      useCartStore.getState().removeItem(product.id, activeVariant.id);
+    } else {
+      useCartStore
+        .getState()
+        .updateQuantity(product.id, activeVariant.id, cartQuantity - 1);
+    }
+  };
+
+  const handleRemoveFromBag = () => {
+    if (!product || !activeVariant) return;
+    useCartStore.getState().removeItem(product.id, activeVariant.id);
   };
 
   const specRows = product?.attributes.slice(0, 3) ?? [];
@@ -338,14 +492,30 @@ function QuickInspectShowcase({
               <h2 className="mt-3 font-sans text-2xl font-semibold tracking-tight text-white">
                 {item.name}
               </h2>
-              <p className="mt-1 font-mono text-base font-medium text-white/90 tabular-nums">
-                {formatMoney(
-                  resolvedPrice?.price.amountMinor ?? item.priceMinor,
-                  {
-                    currency: resolvedPrice?.price.currency ?? item.currency,
-                  },
+              <div className="mt-1 flex items-baseline gap-2.5">
+                <p className="font-mono text-base font-medium text-white tabular-nums">
+                  {formatMoney(
+                    resolvedPrice?.price.amountMinor ?? item.priceMinor,
+                    {
+                      currency: resolvedPrice?.price.currency ?? item.currency,
+                    },
+                  )}
+                </p>
+                {resolvedPrice?.compareAtPrice && (
+                  <p className="font-mono text-xs text-white/45 line-through tabular-nums">
+                    {formatMoney(resolvedPrice.compareAtPrice.amountMinor, {
+                      currency: resolvedPrice.compareAtPrice.currency,
+                    })}
+                  </p>
                 )}
-              </p>
+              </div>
+
+              {activeVariant && (
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-white/45">
+                  SKU: {activeVariant.sku} ·{" "}
+                  {activeVariant.available ? "In stock" : "Out of stock"}
+                </p>
+              )}
 
               <p className="mt-3 text-xs leading-relaxed text-white/70">
                 {product?.shortDescription ?? item.subtitle}
@@ -389,7 +559,6 @@ function QuickInspectShowcase({
                                 ...prev,
                                 [group.id]: val.id,
                               }));
-                              setAdded(false);
                             }}
                             className={cn(
                               "inline-flex h-6 items-center gap-1 rounded-pill border px-2 font-mono text-[10px] transition-all",
@@ -414,34 +583,36 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Primary White Add-to-Bag + View Full Details */}
-              <div className="mt-6 flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  disabled={activeVariant ? !activeVariant.available : false}
-                  onClick={handleAddToBag}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-6 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                  {added ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Added to Bag</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Add to Bag</span>
-                    </>
-                  )}
-                </button>
-
-                <AppLink
-                  href={`/products/${item.productSlug}`}
-                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-pill border border-white/20 bg-transparent px-5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-white/90 transition-colors hover:border-white/60 hover:text-white"
-                >
-                  <span>View Full Details</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </AppLink>
+              {/* First-time ADD TO BAG OR Vertical 3-Number Quantity Spinner (no details page link) */}
+              <div className="mt-6">
+                {cartQuantity === 0 ? (
+                  <button
+                    type="button"
+                    disabled={activeVariant ? !activeVariant.available : false}
+                    onClick={handleAddToBag}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-6 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+                  >
+                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {activeVariant && !activeVariant.available
+                        ? "Out of Stock"
+                        : "Add to Bag"}
+                    </span>
+                  </button>
+                ) : (
+                  <VerticalQuantitySpinner
+                    quantity={cartQuantity}
+                    onDecrement={handleDecrementQty}
+                    onIncrement={handleIncrementQty}
+                    onCommitQuantity={(nextQty) => {
+                      if (!product || !activeVariant) return;
+                      useCartStore
+                        .getState()
+                        .updateQuantity(product.id, activeVariant.id, nextQty);
+                    }}
+                    onRemove={handleRemoveFromBag}
+                  />
+                )}
               </div>
             </div>
 
@@ -481,12 +652,61 @@ export function CategoryRailExperience({
   const containerRef = useRef<HTMLDivElement>(null);
   const inspectSectionRef = useRef<HTMLDivElement>(null);
   const stageTargetRef = useRef<HTMLDivElement>(null);
+  const batchTimerRef = useRef<number | null>(null);
+
+  const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
+  const [batchIndex, setBatchIndex] = useState(0);
+  const [enterFrom, setEnterFrom] = useState<"right" | "left">("right");
+  const [packingDirection, setPackingDirection] = useState<
+    "next" | "prev" | null
+  >(null);
+
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [flyingGarment, setFlyingGarment] =
     useState<FlyingGarmentState | null>(null);
 
-  const items = collection.items;
+  const allItems = collection.items;
+  const totalBatches = Math.max(1, Math.ceil(allItems.length / batchSize));
+  const safeBatchIndex = Math.min(batchIndex, totalBatches - 1);
+
+  const items = useMemo(() => {
+    const start = safeBatchIndex * batchSize;
+    return allItems.slice(start, start + batchSize);
+  }, [allItems, safeBatchIndex, batchSize]);
+
+  useEffect(() => {
+    return () => {
+      if (batchTimerRef.current !== null) {
+        window.clearTimeout(batchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerBatchTransition = (
+    direction: "next" | "prev",
+    nextPage: number,
+    nextSize?: 5 | 10 | 15,
+  ) => {
+    if (packingDirection !== null) return;
+    setSelectedIndex(null);
+    setHoveredIndex(null);
+    setFlyingGarment(null);
+    setPackingDirection(direction);
+
+    if (batchTimerRef.current !== null) {
+      window.clearTimeout(batchTimerRef.current);
+    }
+
+    batchTimerRef.current = window.setTimeout(() => {
+      if (nextSize !== undefined) {
+        setBatchSize(nextSize);
+      }
+      setEnterFrom(direction === "next" ? "right" : "left");
+      setBatchIndex(nextPage);
+      setPackingDirection(null);
+    }, 950);
+  };
 
   const productBySlug = useMemo(() => {
     const map = new Map<string, Product>();
@@ -593,22 +813,97 @@ export function CategoryRailExperience({
     >
       {/* SECTION 1: Always-Visible 3D Hanger Rail */}
       <section aria-label="Clothing hanger rail">
-        <Container className="pt-8 pb-3 text-center sm:pt-10 sm:pb-4">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-fg-muted">
-            {collection.eyebrow}
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-fg sm:text-4xl">
-            {collection.title}
-          </h1>
-          <p className="mx-auto mt-1.5 max-w-xl text-sm text-fg-muted">
-            {collection.description}
-          </p>
+        <Container className="pt-8 pb-3 sm:pt-10 sm:pb-4">
+          <div className="flex flex-col items-center justify-between gap-4 lg:flex-row lg:items-end">
+            <div className="text-center lg:flex-1 lg:text-left">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-fg-muted">
+                {collection.eyebrow}
+              </p>
+              <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-fg sm:text-4xl">
+                {collection.title}
+              </h1>
+              <p className="mx-auto mt-1.5 max-w-xl text-sm text-fg-muted lg:mx-0">
+                {collection.description}
+              </p>
+            </div>
+
+            {/* Side Batch Size Selector (10 / 20 / 30) & Prev/Next Batch Navigation */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
+                <span className="px-2 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                  Show
+                </span>
+                {([5, 10, 15] as const).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    disabled={packingDirection !== null}
+                    onClick={() => {
+                      if (size !== batchSize) {
+                        triggerBatchTransition("next", 0, size);
+                      }
+                    }}
+                    className={cn(
+                      "rounded-pill px-2.5 py-1 font-mono text-[11px] font-medium transition-all",
+                      batchSize === size
+                        ? "bg-accent text-accent-fg shadow-sm"
+                        : "text-fg-muted hover:text-fg",
+                    )}
+                  >
+                    {size}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
+                <button
+                  type="button"
+                  disabled={safeBatchIndex === 0 || packingDirection !== null}
+                  onClick={() =>
+                    triggerBatchTransition(
+                      "prev",
+                      Math.max(0, safeBatchIndex - 1),
+                    )
+                  }
+                  aria-label="Previous batch"
+                  className="inline-flex items-center gap-1 rounded-pill px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-fg transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Prev</span>
+                </button>
+                <span className="px-1.5 font-mono text-[10px] text-fg-muted tabular-nums">
+                  {String(safeBatchIndex + 1).padStart(2, "0")}/
+                  {String(totalBatches).padStart(2, "0")}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    safeBatchIndex >= totalBatches - 1 ||
+                    packingDirection !== null
+                  }
+                  onClick={() =>
+                    triggerBatchTransition(
+                      "next",
+                      Math.min(totalBatches - 1, safeBatchIndex + 1),
+                    )
+                  }
+                  aria-label="Next batch"
+                  className="inline-flex items-center gap-1 rounded-pill px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-fg transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
         </Container>
 
         <ThreeHangerRail
           items={items}
           selectedIndex={selectedIndex}
           hoveredIndex={hoveredIndex}
+          enterFrom={enterFrom}
+          packingDirection={packingDirection}
           onHoverChange={setHoveredIndex}
           onSelect={handleSelectGarment}
         />
@@ -743,6 +1038,126 @@ export function CategoryRailExperience({
           </motion.section>
         )}
       </div>
+      {/* SECTION 3: Continue Exploring (Related Pieces) */}
+      <ContinueExploringSection
+        products={products.filter((p) => p.slug !== "linen-overshirt").slice(0, 4)}
+      />
     </div>
+  );
+}
+
+/**
+ * Editorial "Continue Exploring / Related pieces" showcase at the bottom of the Clothing page,
+ * without any /products/[slug] navigation links.
+ */
+function ContinueExploringSection({ products }: { products: Product[] }) {
+  if (products.length === 0) return null;
+
+  return (
+    <section
+      aria-label="Continue exploring"
+      className="mt-12 pt-10"
+    >
+      <Container>
+        <HairlineRule className="mb-10" />
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <div>
+            <Reveal>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+                Continue Exploring
+              </p>
+            </Reveal>
+            <TextReveal className="mt-2">
+              <h2 className="font-serif text-2xl font-medium tracking-tight text-fg sm:text-3xl">
+                Related pieces
+              </h2>
+            </TextReveal>
+          </div>
+        </div>
+
+        <Stagger>
+          <Grid cols={4}>
+            {products.map((product) => {
+              const images = product.media.filter((m) => m.type === "image");
+              const primaryImage = images[0];
+              const secondaryImage = images[1];
+              const swatchGroup = product.optionGroups.find(
+                (g) => g.displayType === "swatch",
+              );
+
+              return (
+                <StaggerItem key={product.id}>
+                  <article className="group flex h-full flex-col">
+                    <div className="relative overflow-hidden rounded-2xl bg-surface">
+                      <MediaFrame ratio="4/5" className="bg-surface">
+                        {primaryImage && (
+                          <AppImage
+                            src={primaryImage.src}
+                            alt={primaryImage.alt}
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                            className={cn(
+                              "object-cover transition-all duration-500 ease-out group-hover:scale-[1.03]",
+                              secondaryImage && "group-hover:opacity-0",
+                            )}
+                          />
+                        )}
+                        {secondaryImage && (
+                          <AppImage
+                            src={secondaryImage.src}
+                            alt={secondaryImage.alt}
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                            className="object-cover opacity-0 transition-all duration-500 ease-out group-hover:scale-[1.03] group-hover:opacity-100"
+                          />
+                        )}
+                      </MediaFrame>
+
+                      {product.isNew && (
+                        <span className="absolute top-3 left-3 rounded-pill bg-neutral-950 px-2.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
+                          New
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex flex-1 flex-col justify-between gap-1.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="truncate text-sm font-medium text-fg">
+                          {product.name}
+                        </h3>
+                        <span className="shrink-0 font-mono text-xs font-medium text-fg tabular-nums">
+                          {formatMoney(product.basePrice.amountMinor, {
+                            currency: product.basePrice.currency,
+                          })}
+                        </span>
+                      </div>
+
+                      <p className="line-clamp-1 text-xs text-fg-muted">
+                        {product.shortDescription}
+                      </p>
+
+                      {swatchGroup && swatchGroup.values.length > 0 && (
+                        <div className="mt-1 flex items-center gap-1.5">
+                          {swatchGroup.values.map((val) => (
+                            <span
+                              key={val.id}
+                              title={val.label}
+                              className="h-2.5 w-2.5 rounded-full border border-border-strong"
+                              style={{
+                                backgroundColor: val.swatch ?? "#262626",
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                </StaggerItem>
+              );
+            })}
+          </Grid>
+        </Stagger>
+      </Container>
+    </section>
   );
 }
