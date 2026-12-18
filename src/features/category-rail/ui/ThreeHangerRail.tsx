@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
+import {
+  createLinenBumpTexture,
+  getCachedGlbTemplate,
+  sampleGarmentColor,
+} from "../lib/three-garment.utils";
 
 export interface ThreeHangerRailProps {
   items: CategoryRailItem[];
@@ -21,7 +25,6 @@ interface GarmentRig {
   swivelGroup: THREE.Group;
   garmentGroup: THREE.Group;
   hitMesh: THREE.Mesh;
-  isGlb: boolean;
   wasSelected: boolean;
   fabricMat: THREE.MeshStandardMaterial;
   frontPhotoMat: THREE.MeshStandardMaterial;
@@ -41,33 +44,6 @@ interface GarmentRig {
   swayPhase: number;
 }
 
-const TEMPLATE_GLB_SRC = "/media/products/product1.glb";
-
-let cachedTemplatePromise: Promise<THREE.Group> | null = null;
-
-/**
- * Loads and normalizes product1.glb once per session so batch switches are instant (0ms).
- */
-function getNormalizedTemplate(): Promise<THREE.Group> {
-  if (!cachedTemplatePromise) {
-    const loader = new GLTFLoader();
-    cachedTemplatePromise = new Promise((resolve, reject) => {
-      loader.load(
-        TEMPLATE_GLB_SRC,
-        (gltf) => {
-          resolve(normalizeGlbScene(gltf.scene));
-        },
-        undefined,
-        (err) => {
-          cachedTemplatePromise = null;
-          reject(err);
-        },
-      );
-    });
-  }
-  return cachedTemplatePromise;
-}
-
 /**
  * Subtle circular arc along Z so the horizontal rail curves gracefully around the viewer.
  */
@@ -84,32 +60,6 @@ function getDynamicSpacing(count: number, viewportWidth: number): number {
   if (count <= 12) return isMobile ? 0.48 : 0.54;
   if (count <= 24) return isMobile ? 0.36 : 0.4;
   return 0.32;
-}
-
-function createLinenBumpTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, 128, 128);
-    for (let y = 0; y < 128; y += 2) {
-      for (let x = 0; x < 128; x += 2) {
-        const weave = ((x + y) % 4 === 0 ? 18 : -16) + Math.sin(x * 0.7) * 6;
-        const v = Math.max(0, Math.min(255, 128 + weave));
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 2, 2);
-      }
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 10);
-  return tex;
 }
 
 function createTagTexture(label: string): THREE.CanvasTexture {
@@ -172,82 +122,6 @@ function createStorageBagTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-function sampleGarmentColor(img: HTMLImageElement): THREE.Color {
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = 48;
-    canvas.height = 48;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return new THREE.Color(0x1c1c1c);
-
-    ctx.drawImage(img, 0, 0, 48, 48);
-    const data = ctx.getImageData(16, 14, 16, 20).data;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let count = 0;
-
-    for (let i = 0; i < data.length; i += 4) {
-      const alpha = data[i + 3];
-      if (alpha > 210) {
-        r += data[i];
-        g += data[i + 1];
-        b += data[i + 2];
-        count++;
-      }
-    }
-
-    if (count === 0) return new THREE.Color(0x1c1c1c);
-    const color = new THREE.Color();
-    color.setRGB(
-      r / count / 255,
-      g / count / 255,
-      b / count / 255,
-      THREE.SRGBColorSpace,
-    );
-    return color;
-  } catch {
-    return new THREE.Color(0x1c1c1c);
-  }
-}
-
-function normalizeGlbScene(sceneRoot: THREE.Group): THREE.Group {
-  const lightsToRemove: THREE.Object3D[] = [];
-  sceneRoot.traverse((obj) => {
-    if (obj instanceof THREE.Light) {
-      obj.intensity = 0;
-      lightsToRemove.push(obj);
-    } else if (obj instanceof THREE.Mesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      if (obj.material instanceof THREE.Material) {
-        obj.material.side = THREE.DoubleSide;
-      }
-    }
-  });
-  for (const light of lightsToRemove) {
-    light.removeFromParent();
-  }
-
-  const box = new THREE.Box3().setFromObject(sceneRoot);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-
-  const targetHeight = 1.62;
-  const scaleFactor = size.y > 0 ? targetHeight / size.y : 1;
-  sceneRoot.scale.setScalar(scaleFactor);
-
-  const scaledBox = new THREE.Box3().setFromObject(sceneRoot);
-  const scaledCenter = new THREE.Vector3();
-  scaledBox.getCenter(scaledCenter);
-
-  sceneRoot.position.x -= scaledCenter.x;
-  sceneRoot.position.z -= scaledCenter.z;
-  sceneRoot.position.y -= scaledBox.max.y + 0.23;
-
-  return sceneRoot;
 }
 
 /**
@@ -622,22 +496,20 @@ export function ThreeHangerRail({
 
       garmentGroup.add(frontPhotoMesh, backPhotoMesh);
 
-      if (!item.glbSrc) {
-        textureLoader.load(item.cutoutSrc, (texture) => {
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = 4;
-          frontPhotoMat.map = texture;
-          frontPhotoMat.needsUpdate = true;
-          backPhotoMat.map = texture;
-          backPhotoMat.needsUpdate = true;
+      textureLoader.load(item.cutoutSrc, (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 4;
+        frontPhotoMat.map = texture;
+        frontPhotoMat.needsUpdate = true;
+        backPhotoMat.map = texture;
+        backPhotoMat.needsUpdate = true;
 
-          if (texture.image instanceof HTMLImageElement) {
-            const sampled = sampleGarmentColor(texture.image);
-            fabricMat.color.copy(sampled);
-            fabricMat.needsUpdate = true;
-          }
-        });
-      }
+        if (texture.image instanceof HTMLImageElement) {
+          const sampled = sampleGarmentColor(texture.image);
+          fabricMat.color.copy(sampled);
+          fabricMat.needsUpdate = true;
+        }
+      });
 
       const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
       hitMesh.position.set(0, -1.02, 0);
@@ -655,7 +527,6 @@ export function ThreeHangerRail({
         swivelGroup,
         garmentGroup,
         hitMesh,
-        isGlb: Boolean(item.glbSrc),
         wasSelected: false,
         fabricMat,
         frontPhotoMat,
@@ -678,27 +549,12 @@ export function ThreeHangerRail({
 
     let isDisposed = false;
     let templateReady = false;
-    const glbLiningMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0b0b,
-      roughness: 0.92,
-      metalness: 0.02,
-    });
 
-    getNormalizedTemplate()
+    getCachedGlbTemplate()
       .then((normalizedTemplate) => {
         if (isDisposed) return;
 
         rigs.forEach((rig) => {
-          if (rig.isGlb) {
-            const originalClone = normalizedTemplate.clone(true);
-            rig.garmentGroup.add(originalClone);
-
-            const glbLining = new THREE.Mesh(innerCoreGeo, glbLiningMat);
-            glbLining.position.set(0, -1.04, 0);
-            rig.garmentGroup.add(glbLining);
-            return;
-          }
-
           const coloredClone = normalizedTemplate.clone(true);
           coloredClone.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
@@ -930,26 +786,24 @@ export function ThreeHangerRail({
         rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
         rig.root.scale.setScalar(rig.currentScale);
 
-        if (!rig.isGlb) {
-          const showFront = isHovered || isSelected;
-          if (showFront && !rig.wasSelected) {
-            rig.currentRotY = Math.max(rig.currentRotY, -0.42);
-          }
-          rig.wasSelected = showFront;
+        const showFront = isHovered || isSelected;
+        if (showFront && !rig.wasSelected) {
+          rig.currentRotY = Math.max(rig.currentRotY, -0.42);
+        }
+        rig.wasSelected = showFront;
 
-          rig.fabricMat.opacity = showFront ? 0 : 1;
-          rig.fabricMat.depthWrite = !showFront;
-          rig.frontPhotoMat.opacity = showFront ? 1 : 0;
-          rig.frontPhotoMat.depthWrite = showFront;
-          rig.backPhotoMat.opacity = showFront ? 1 : 0;
-          rig.backPhotoMat.depthWrite = showFront;
+        rig.fabricMat.opacity = showFront ? 0 : 1;
+        rig.fabricMat.depthWrite = !showFront;
+        rig.frontPhotoMat.opacity = showFront ? 1 : 0;
+        rig.frontPhotoMat.depthWrite = showFront;
+        rig.backPhotoMat.opacity = showFront ? 1 : 0;
+        rig.backPhotoMat.depthWrite = showFront;
 
-          for (const m of rig.volumeMeshes) {
-            m.visible = !showFront;
-          }
-          for (const m of rig.photoMeshes) {
-            m.visible = showFront;
-          }
+        for (const m of rig.volumeMeshes) {
+          m.visible = !showFront;
+        }
+        for (const m of rig.photoMeshes) {
+          m.visible = showFront;
         }
 
         const idleSway = Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.01;

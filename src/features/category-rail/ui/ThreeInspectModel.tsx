@@ -3,84 +3,16 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  createLinenBumpTexture,
+  DEFAULT_GARMENT_GLB_SRC,
+  sampleColorFromUrl,
+} from "../lib/three-garment.utils";
 
 export interface ThreeInspectModelProps {
   colorSrc: string;
-  isGlb?: boolean;
   variantKey: string;
   sizeScale?: number;
-}
-
-const TEMPLATE_GLB_SRC = "/media/products/product1.glb";
-
-function createLinenBumpTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, 128, 128);
-    for (let y = 0; y < 128; y += 2) {
-      for (let x = 0; x < 128; x += 2) {
-        const weave = ((x + y) % 4 === 0 ? 18 : -16) + Math.sin(x * 0.7) * 6;
-        const v = Math.max(0, Math.min(255, 128 + weave));
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 2, 2);
-      }
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 10);
-  return tex;
-}
-
-function sampleColorFromUrl(
-  url: string,
-  onColor: (color: THREE.Color) => void,
-) {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = 48;
-      canvas.height = 48;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, 48, 48);
-      const data = ctx.getImageData(16, 14, 16, 20).data;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let count = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] > 210) {
-          r += data[i];
-          g += data[i + 1];
-          b += data[i + 2];
-          count++;
-        }
-      }
-      if (count > 0) {
-        const c = new THREE.Color();
-        c.setRGB(
-          r / count / 255,
-          g / count / 255,
-          b / count / 255,
-          THREE.SRGBColorSpace,
-        );
-        onColor(c);
-      }
-    } catch {
-      // ignore cross-origin issues
-    }
-  };
-  img.src = url;
 }
 
 /**
@@ -91,7 +23,6 @@ function sampleColorFromUrl(
  */
 export function ThreeInspectModel({
   colorSrc,
-  isGlb = false,
   variantKey,
   sizeScale = 1,
 }: ThreeInspectModelProps) {
@@ -186,13 +117,8 @@ export function ThreeInspectModel({
       fabricMat.needsUpdate = true;
     });
 
-    const glbMaterials: THREE.Material[] = [];
-    const glbMeshes: { mesh: THREE.Mesh; originalMat: THREE.Material }[] = [];
-    let coreMeshRef: THREE.Mesh | null = null;
-    let coreOrigMat: THREE.Material | null = null;
-
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(TEMPLATE_GLB_SRC, (gltf) => {
+    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
       const model = gltf.scene;
       const lights: THREE.Object3D[] = [];
 
@@ -201,16 +127,7 @@ export function ThreeInspectModel({
           obj.intensity = 0;
           lights.push(obj);
         } else if (obj instanceof THREE.Mesh) {
-          if (isGlb) {
-            if (obj.material instanceof THREE.Material) {
-              obj.material.side = THREE.DoubleSide;
-              obj.material.transparent = true;
-              glbMaterials.push(obj.material);
-              glbMeshes.push({ mesh: obj, originalMat: obj.material });
-            }
-          } else {
-            obj.material = fabricMat;
-          }
+          obj.material = fabricMat;
         }
       });
       for (const l of lights) l.removeFromParent();
@@ -231,19 +148,8 @@ export function ThreeInspectModel({
       // Solid inner lining core to guarantee zero holes
       const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
       coreGeo.scale(1, 1, 0.34);
-      const coreMat = isGlb
-        ? new THREE.MeshStandardMaterial({
-            color: 0x0b0b0b,
-            roughness: 0.92,
-            transparent: true,
-            opacity: 1,
-          })
-        : fabricMat;
-      if (isGlb) glbMaterials.push(coreMat);
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      const coreMesh = new THREE.Mesh(coreGeo, fabricMat);
       coreMesh.position.set(0, -0.02, 0);
-      coreMeshRef = coreMesh;
-      coreOrigMat = coreMat;
       modelGroup.add(coreMesh);
     });
 
@@ -322,21 +228,10 @@ export function ThreeInspectModel({
       if (st.evapPhase === "out") {
         st.opacity = Math.max(0, st.opacity - dt * 3.8);
         if (st.opacity <= 0.02) {
-          // Swap fabric color & size at midpoint of the 180° turn (including for GLB items)
+          // Swap fabric color & size at midpoint of the 180° turn
           if (st.pendingColor) {
             fabricMat.color.copy(st.pendingColor);
             fabricMat.needsUpdate = true;
-            if (isGlb) {
-              const useOriginal = st.colorSrc.includes("cutout.webp");
-              for (const entry of glbMeshes) {
-                entry.mesh.material = useOriginal
-                  ? entry.originalMat
-                  : fabricMat;
-              }
-              if (coreMeshRef && coreOrigMat) {
-                coreMeshRef.material = useOriginal ? coreOrigMat : fabricMat;
-              }
-            }
           }
           st.sizeScale = st.targetSizeScale;
           st.evapPhase = "in";
@@ -351,11 +246,7 @@ export function ThreeInspectModel({
         st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.12;
       }
 
-      // Apply opacity & evaporate scale/lift
       fabricMat.opacity = st.opacity;
-      for (const m of glbMaterials) {
-        m.opacity = st.opacity;
-      }
 
       const evapLiftY = (1 - st.opacity) * 0.1;
       const evapScale = st.sizeScale * (0.9 + st.opacity * 0.1);
@@ -383,7 +274,7 @@ export function ThreeInspectModel({
         container.removeChild(canvas);
       }
     };
-  }, [isGlb]);
+  }, []);
 
   return (
     <div

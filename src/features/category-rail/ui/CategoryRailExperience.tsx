@@ -265,15 +265,7 @@ function QuickInspectShowcase({
     return galleryImages[activeImageIdx] ?? galleryImages[0];
   }, [product, activeVariant, galleryImages, activeImageIdx]);
 
-  const activeColorSrc = useMemo(() => {
-    if (selectedOptions.colour === "sand") {
-      return "/media/studio/products/linen-overshirt/cutout-sand.webp";
-    }
-    if (selectedOptions.colour === "black") {
-      return "/media/studio/products/linen-overshirt/cutout.webp";
-    }
-    return item.cutoutSrc;
-  }, [selectedOptions.colour, item.cutoutSrc]);
+  const activeColorSrc = variantRealImage?.src ?? item.cutoutSrc;
 
   const sizeScale =
     selectedOptions.size === "m"
@@ -380,7 +372,6 @@ function QuickInspectShowcase({
               {hideStageImage ? null : inspectMode === "3d" ? (
                 <ThreeInspectModel
                   colorSrc={activeColorSrc}
-                  isGlb={Boolean(item.glbSrc)}
                   variantKey={variantKey}
                   sizeScale={sizeScale}
                 />
@@ -1040,7 +1031,11 @@ export function CategoryRailExperience({
       </div>
       {/* SECTION 3: Continue Exploring (Related Pieces) */}
       <ContinueExploringSection
-        products={products.filter((p) => p.slug !== "linen-overshirt").slice(0, 4)}
+        products={products
+          .filter(
+            (p) => !collection.items.some((item) => item.productSlug === p.slug),
+          )
+          .slice(0, 4)}
       />
     </div>
   );

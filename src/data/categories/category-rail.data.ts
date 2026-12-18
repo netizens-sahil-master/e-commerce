@@ -6,7 +6,6 @@ export interface CategoryRailItem {
   priceMinor: number;
   currency: "INR";
   cutoutSrc: string;
-  glbSrc?: string;
   alt: string;
   productSlug: string;
   variantId?: string;
@@ -91,8 +90,7 @@ export const categoryRailCollections: CategoryRailCollection[] = [
         priceMinor: 499900,
         currency: "INR",
         cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-        glbSrc: "/media/products/product1.glb",
-        alt: "Structured Studio Jacket 3D Model",
+        alt: "Structured Studio Jacket",
         productSlug: "linen-overshirt",
         variantId: "overshirt-m-black",
       },
@@ -151,7 +149,6 @@ const batchTemplates: Omit<CategoryRailItem, "id">[] = [
     priceMinor: 499900,
     currency: "INR",
     cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-    glbSrc: "/media/products/product1.glb",
     alt: "Studio Tailored Jacket Matte Black",
     productSlug: "linen-overshirt",
     variantId: "overshirt-m-black",

@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  DEFAULT_GARMENT_GLB_SRC,
+  sampleColorFromUrl,
+} from "../lib/three-garment.utils";
 
 export type BagAnimPhase = "idle" | "open" | "dropping" | "added";
 
@@ -10,8 +14,6 @@ export interface ThreeBagDropProps {
   phase: BagAnimPhase;
   productSrc: string;
 }
-
-const TEMPLATE_GLB_SRC = "/media/products/product1.glb";
 
 /**
  * Generates crisp front branding CanvasTexture for the 3D OMNI General Store bag.
@@ -80,53 +82,6 @@ function createBagFrontTexture(showAdded: boolean): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-/**
- * Samples dominant fabric color from product image for the 3D garment dropping into the bag.
- */
-function sampleColorFromUrl(
-  url: string,
-  onColor: (color: THREE.Color) => void,
-) {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = 48;
-      canvas.height = 48;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, 48, 48);
-      const data = ctx.getImageData(16, 14, 16, 20).data;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let count = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] > 210) {
-          r += data[i];
-          g += data[i + 1];
-          b += data[i + 2];
-          count++;
-        }
-      }
-      if (count > 0) {
-        const c = new THREE.Color();
-        c.setRGB(
-          r / count / 255,
-          g / count / 255,
-          b / count / 255,
-          THREE.SRGBColorSpace,
-        );
-        onColor(c);
-      }
-    } catch {
-      // keep default color
-    }
-  };
-  img.src = url;
 }
 
 /**
@@ -317,7 +272,7 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
     });
 
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(TEMPLATE_GLB_SRC, (gltf) => {
+    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
       const model = gltf.scene;
       const lights: THREE.Object3D[] = [];
       model.traverse((obj) => {
