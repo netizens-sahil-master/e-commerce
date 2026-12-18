@@ -4,11 +4,16 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { getTexturedGlbGarment } from "../lib/three-garment-sculptor";
+import {
+  applyContinuousGarmentUvs,
+  attachFrontBackGarmentShader,
+  createFallbackFabricTexture,
+  getGarmentFabricTexture,
+  type GarmentFabricTextureResult,
+} from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
-  sampleColorFromUrl,
 } from "../lib/three-garment.utils";
 
 export interface ThreeInspectModelProps {
@@ -45,7 +50,7 @@ export function ThreeInspectModel({
     rotY: -0.25,
     velRotY: 0,
     rotX: 0.04,
-    pendingColor: null as THREE.Color | null,
+    pendingTexture: null as GarmentFabricTextureResult | null,
   });
 
   const prevVariantRef = useRef(variantKey);
@@ -55,15 +60,26 @@ export function ThreeInspectModel({
     stateRef.current.colorSrc = colorSrc;
     stateRef.current.targetSizeScale = sizeScale;
 
-    sampleColorFromUrl(colorSrc, (c) => {
-      stateRef.current.pendingColor = c;
-    });
+    let cancelled = false;
+    getGarmentFabricTexture(colorSrc)
+      .then((result) => {
+        if (!cancelled) {
+          stateRef.current.pendingTexture = result;
+        }
+      })
+      .catch(() => {
+        // Keep current texture if loading fails
+      });
 
     if (prevVariantRef.current !== variantKey) {
       prevVariantRef.current = variantKey;
       stateRef.current.evapPhase = "out";
       stateRef.current.spinBoost = Math.PI;
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [colorSrc, variantKey, sizeScale]);
 
   useEffect(() => {
@@ -114,8 +130,10 @@ export function ThreeInspectModel({
     scene.add(modelGroup);
 
     const bumpTex = createLinenBumpTexture();
+    const fallbackTex = createFallbackFabricTexture();
     const fabricMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1c1c1c,
+      color: 0xffffff,
+      map: fallbackTex,
       roughness: 0.86,
       metalness: 0.02,
       sheen: 0.7,
@@ -127,84 +145,81 @@ export function ThreeInspectModel({
       transparent: true,
       opacity: 1,
     });
+    const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
 
-    let activeSculptedMat: THREE.MeshStandardMaterial | null = null;
+    const coreMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1c1c1c,
+      roughness: 0.9,
+      metalness: 0.02,
+      bumpMap: bumpTex,
+      bumpScale: 0.012,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+    });
+
     let isDisposed = false;
 
-    if (glbSrc) {
-      sampleColorFromUrl(stateRef.current.colorSrc, (c) => {
-        fabricMat.color.copy(c);
-        fabricMat.needsUpdate = true;
+    const applyFabricTexture = (texResult: GarmentFabricTextureResult) => {
+      fabricMat.color.setHex(0xffffff);
+      fabricMat.map = texResult.frontMap;
+      shaderHandle.setBackMap(texResult.backMap);
+      fabricMat.sheenColor.copy(texResult.sheenColor);
+      fabricMat.needsUpdate = true;
+
+      coreMat.color.copy(texResult.dominantColor);
+      coreMat.sheenColor.copy(texResult.sheenColor);
+      coreMat.needsUpdate = true;
+    };
+
+    getGarmentFabricTexture(stateRef.current.colorSrc)
+      .then((result) => {
+        if (!isDisposed) {
+          applyFabricTexture(result);
+        }
+      })
+      .catch(() => {
+        // Keep fallback matte fabric if image fails
       });
 
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
-        if (isDisposed) return;
-        const model = gltf.scene;
-        const lights: THREE.Object3D[] = [];
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+      if (isDisposed) return;
+      const model = gltf.scene;
+      const lights: THREE.Object3D[] = [];
 
-        model.traverse((obj) => {
-          if (obj instanceof THREE.Light) {
-            obj.intensity = 0;
-            lights.push(obj);
-          } else if (obj instanceof THREE.Mesh) {
-            obj.material = fabricMat;
-          }
-        });
-        for (const l of lights) l.removeFromParent();
-
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const normScale = size.y > 0 ? 1.88 / size.y : 1;
-        model.scale.setScalar(normScale);
-
-        const sBox = new THREE.Box3().setFromObject(model);
-        const sCenter = new THREE.Vector3();
-        sBox.getCenter(sCenter);
-        model.position.sub(sCenter);
-
-        modelGroup.add(model);
-
-        // Solid inner lining core to guarantee zero holes
-        const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
-        coreGeo.scale(1, 1, 0.34);
-        const coreMesh = new THREE.Mesh(coreGeo, fabricMat);
-        coreMesh.position.set(0, -0.02, 0);
-        modelGroup.add(coreMesh);
+      model.traverse((obj) => {
+        if (obj instanceof THREE.Light) {
+          obj.intensity = 0;
+          lights.push(obj);
+        } else if (obj instanceof THREE.Mesh) {
+          obj.material = fabricMat;
+        }
       });
-    } else {
-      getTexturedGlbGarment(stateRef.current.colorSrc)
-        .then((textured) => {
-          if (isDisposed) return;
-          const mat = textured.material.clone();
-          activeSculptedMat = mat;
-          const model = textured.createMeshGroup(mat);
+      for (const l of lights) l.removeFromParent();
 
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          box.getSize(size);
-          const normScale = size.y > 0 ? 1.88 / size.y : 1;
-          model.scale.multiplyScalar(normScale);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const normScale = size.y > 0 ? 1.88 / size.y : 1;
+      model.scale.setScalar(normScale);
 
-          const sBox = new THREE.Box3().setFromObject(model);
-          const sCenter = new THREE.Vector3();
-          sBox.getCenter(sCenter);
-          model.position.sub(sCenter);
+      const sBox = new THREE.Box3().setFromObject(model);
+      const sCenter = new THREE.Vector3();
+      sBox.getCenter(sCenter);
+      model.position.sub(sCenter);
 
-          modelGroup.add(model);
+      const localCenterZ = applyContinuousGarmentUvs(model);
+      shaderHandle.setCenterZ(localCenterZ);
+      modelGroup.add(model);
 
-          // Solid inner lining core to guarantee zero holes
-          const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
-          coreGeo.scale(1, 1, 0.34);
-          const coreMesh = new THREE.Mesh(coreGeo, mat);
-          coreMesh.position.set(0, -0.02, 0);
-          modelGroup.add(coreMesh);
-        })
-        .catch(() => {
-          // Fallback silently
-        });
-    }
+      // Solid inner lining core to guarantee zero holes
+      const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
+      coreGeo.scale(1, 1, 0.34);
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.set(0, -0.02, 0);
+      modelGroup.add(coreMesh);
+    });
 
     // Pointer 360° Drag-to-Orbit handlers
     const canvas = renderer.domElement;
@@ -281,10 +296,9 @@ export function ThreeInspectModel({
       if (st.evapPhase === "out") {
         st.opacity = Math.max(0, st.opacity - dt * 3.8);
         if (st.opacity <= 0.02) {
-          // Swap fabric color & size at midpoint of the 180° turn
-          if (st.pendingColor) {
-            fabricMat.color.copy(st.pendingColor);
-            fabricMat.needsUpdate = true;
+          // Swap fabric texture & size at midpoint of the 180° turn
+          if (st.pendingTexture) {
+            applyFabricTexture(st.pendingTexture);
           }
           st.sizeScale = st.targetSizeScale;
           st.evapPhase = "in";
@@ -300,15 +314,7 @@ export function ThreeInspectModel({
       }
 
       fabricMat.opacity = st.opacity;
-      if (activeSculptedMat) {
-        const shouldBeTransparent = st.opacity < 0.99;
-        if (activeSculptedMat.transparent !== shouldBeTransparent) {
-          activeSculptedMat.transparent = shouldBeTransparent;
-          activeSculptedMat.depthWrite = !shouldBeTransparent;
-          activeSculptedMat.needsUpdate = true;
-        }
-        activeSculptedMat.opacity = st.opacity;
-      }
+      coreMat.opacity = st.opacity;
 
       const evapLiftY = (1 - st.opacity) * 0.1;
       const evapScale = st.sizeScale * (0.9 + st.opacity * 0.1);
@@ -332,7 +338,9 @@ export function ThreeInspectModel({
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointercancel", handlePointerUp);
       bumpTex.dispose();
-      activeSculptedMat?.dispose();
+      fallbackTex.dispose();
+      fabricMat.dispose();
+      coreMat.dispose();
       envRenderTarget.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {

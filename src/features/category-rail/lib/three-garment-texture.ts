@@ -1,0 +1,367 @@
+import * as THREE from "three";
+import { sampleGarmentColor } from "./three-garment.utils";
+
+export interface GarmentFabricTextureResult {
+  frontMap: THREE.CanvasTexture;
+  backMap: THREE.CanvasTexture;
+  dominantColor: THREE.Color;
+  sheenColor: THREE.Color;
+}
+
+const fabricTextureCache = new Map<
+  string,
+  Promise<GarmentFabricTextureResult>
+>();
+
+const TEXTURE_SIZE = 1024;
+const EDGE_INSET_PX = 8;
+
+/**
+ * Loads an image with CORS support for canvas pixel processing.
+ */
+function loadCorsImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = url;
+  });
+}
+
+/**
+ * Builds crisp 1024x1024 Front and synthesized Back fabric canvases from a product cutout.
+ * - Zero blur: preserves full fabric weave, brocade, and color-block sharpness.
+ * - Erodes inward from alpha silhouette so transparent edges never bleed onto 3D shoulders.
+ * - Synthesizes a clean Back canvas by replacing the center placket/graphic zone with
+ *   mirrored 2D fabric patches from the clean left/right torso panels.
+ */
+function buildCrispFrontBackCanvases(img: HTMLImageElement): {
+  frontCanvas: HTMLCanvasElement;
+  backCanvas: HTMLCanvasElement;
+} {
+  const size = TEXTURE_SIZE;
+
+  const sampleCanvas = document.createElement("canvas");
+  sampleCanvas.width = size;
+  sampleCanvas.height = size;
+  const sCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  if (!sCtx) {
+    throw new Error("2D canvas context unavailable for garment sampling.");
+  }
+
+  sCtx.imageSmoothingEnabled = true;
+  sCtx.imageSmoothingQuality = "high";
+  sCtx.drawImage(img, 0, 0, size, size);
+  const srcData = sCtx.getImageData(0, 0, size, size).data;
+
+  const rowBounds: Array<{ left: number; right: number } | null> = new Array(
+    size,
+  ).fill(null);
+  let minY = size;
+  let maxY = -1;
+
+  for (let y = 0; y < size; y++) {
+    let first = -1;
+    let last = -1;
+    for (let x = 0; x < size; x++) {
+      const alpha = srcData[(y * size + x) * 4 + 3];
+      if (alpha > 220) {
+        if (first === -1) first = x;
+        last = x;
+      }
+    }
+
+    if (first !== -1 && last - first >= EDGE_INSET_PX * 2 + 24) {
+      rowBounds[y] = {
+        left: first + EDGE_INSET_PX,
+        right: last - EDGE_INSET_PX,
+      };
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+
+  if (maxY <= minY) {
+    minY = 0;
+    maxY = size - 1;
+    for (let y = 0; y < size; y++) {
+      rowBounds[y] = { left: 0, right: size - 1 };
+    }
+  }
+
+  const cropTop = Math.min(maxY, minY + 10);
+  const cropBottom = Math.max(cropTop + 1, maxY - 10);
+
+  const frontCanvas = document.createElement("canvas");
+  frontCanvas.width = size;
+  frontCanvas.height = size;
+  const fCtx = frontCanvas.getContext("2d");
+  if (!fCtx) {
+    throw new Error("2D canvas context unavailable for front fabric canvas.");
+  }
+
+  const frontImg = fCtx.createImageData(size, size);
+  const fOut = frontImg.data;
+
+  for (let y = 0; y < size; y++) {
+    const srcY = Math.round(
+      cropTop + (y / (size - 1)) * (cropBottom - cropTop),
+    );
+
+    let bounds = rowBounds[srcY];
+    let resolvedY = srcY;
+    if (!bounds) {
+      for (let offset = 1; offset < size; offset++) {
+        if (srcY + offset < size && rowBounds[srcY + offset]) {
+          bounds = rowBounds[srcY + offset];
+          resolvedY = srcY + offset;
+          break;
+        }
+        if (srcY - offset >= 0 && rowBounds[srcY - offset]) {
+          bounds = rowBounds[srcY - offset];
+          resolvedY = srcY - offset;
+          break;
+        }
+      }
+    }
+
+    const left = bounds?.left ?? 0;
+    const right = bounds?.right ?? size - 1;
+    const span = Math.max(1, right - left);
+
+    for (let x = 0; x < size; x++) {
+      const srcX = Math.round(left + (x / (size - 1)) * span);
+      const sIdx = (resolvedY * size + srcX) * 4;
+      const dIdx = (y * size + x) * 4;
+
+      fOut[dIdx] = srcData[sIdx];
+      fOut[dIdx + 1] = srcData[sIdx + 1];
+      fOut[dIdx + 2] = srcData[sIdx + 2];
+      fOut[dIdx + 3] = 255;
+    }
+  }
+
+  fCtx.putImageData(frontImg, 0, 0);
+
+  // Synthesize crisp Back canvas: keep side panels & sleeves intact for seamless side
+  // wrapping, and replace center placket/buttons/chest-graphic [0.36..0.64] with
+  // mirrored 2D fabric patches from the clean left/right torso [0.22..0.36] & [0.64..0.78].
+  const backCanvas = document.createElement("canvas");
+  backCanvas.width = size;
+  backCanvas.height = size;
+  const bCtx = backCanvas.getContext("2d");
+  if (!bCtx) {
+    throw new Error("2D canvas context unavailable for back fabric canvas.");
+  }
+
+  const backImg = bCtx.createImageData(size, size);
+  const bOut = backImg.data;
+  bOut.set(fOut);
+
+  const leftEdge = Math.round(size * 0.36);
+  const rightEdge = Math.round(size * 0.64);
+  const patchSpan = leftEdge - Math.round(size * 0.22);
+
+  for (let y = 0; y < size; y++) {
+    const rowBase = y * size;
+    for (let x = leftEdge; x <= rightEdge; x++) {
+      const dIdx = (rowBase + x) * 4;
+      const distL = x - leftEdge;
+      const distR = rightEdge - x;
+
+      // Mirror cleanly from left & right torso fabric patches into the center
+      const sampleLx = Math.max(0, leftEdge - Math.min(patchSpan, distL));
+      const sampleRx = Math.min(
+        size - 1,
+        rightEdge + Math.min(patchSpan, distR),
+      );
+
+      const lIdx = (rowBase + sampleLx) * 4;
+      const rIdx = (rowBase + sampleRx) * 4;
+
+      // Smooth cosine cross-fade across the center spine
+      const t = (x - leftEdge) / Math.max(1, rightEdge - leftEdge);
+      const wR = 0.5 - 0.5 * Math.cos(Math.PI * t);
+      const wL = 1 - wR;
+
+      bOut[dIdx] = Math.round(fOut[lIdx] * wL + fOut[rIdx] * wR);
+      bOut[dIdx + 1] = Math.round(fOut[lIdx + 1] * wL + fOut[rIdx + 1] * wR);
+      bOut[dIdx + 2] = Math.round(fOut[lIdx + 2] * wL + fOut[rIdx + 2] * wR);
+      bOut[dIdx + 3] = 255;
+    }
+  }
+
+  bCtx.putImageData(backImg, 0, 0);
+
+  return { frontCanvas, backCanvas };
+}
+
+/**
+ * Projects smooth, continuous planar UVs onto an unmodified indexed 3D garment mesh
+ * and returns the mesh's object-space Z center for seamless fragment-shader Front/Back blending.
+ */
+export function applyContinuousGarmentUvs(root: THREE.Object3D): number {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+
+  const safeW = size.x > 0 ? size.x : 1;
+  const safeH = size.y > 0 ? size.y : 1;
+  const vertex = new THREE.Vector3();
+  let localCenterZ = 0;
+  let hasMeshBox = false;
+
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
+
+    const geo = obj.geometry.clone() as THREE.BufferGeometry;
+    if (!geo.attributes.normal) {
+      geo.computeVertexNormals();
+    }
+    if (!geo.boundingBox) {
+      geo.computeBoundingBox();
+    }
+    if (!hasMeshBox && geo.boundingBox) {
+      localCenterZ = (geo.boundingBox.min.z + geo.boundingBox.max.z) * 0.5;
+      hasMeshBox = true;
+    }
+
+    const posAttr = geo.attributes.position;
+    if (posAttr) {
+      const uvs = new Float32Array(posAttr.count * 2);
+      for (let i = 0; i < posAttr.count; i++) {
+        vertex.fromBufferAttribute(posAttr, i).applyMatrix4(obj.matrixWorld);
+        const normX = Math.max(0, Math.min(1, (vertex.x - box.min.x) / safeW));
+        const normY = Math.max(0, Math.min(1, (vertex.y - box.min.y) / safeH));
+
+        uvs[i * 2] = 0.02 + 0.96 * normX;
+        uvs[i * 2 + 1] = 0.02 + 0.96 * normY;
+      }
+      geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    }
+
+    obj.geometry = geo;
+  });
+
+  return localCenterZ;
+}
+
+/**
+ * Configures a MeshPhysicalMaterial to smoothly blend Front and Back textures per-pixel
+ * across the side seams without any UV-cut or triangle-splitting artifacts.
+ */
+export function attachFrontBackGarmentShader(
+  material: THREE.MeshPhysicalMaterial,
+  initialBackMap: THREE.Texture,
+  centerZ = 0,
+): {
+  setBackMap: (tex: THREE.Texture) => void;
+  setCenterZ: (z: number) => void;
+} {
+  const backMapUniform = { value: initialBackMap };
+  const centerZUniform = { value: centerZ };
+
+  material.customProgramCacheKey = () => "omni-garment-front-back-v1";
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBackMap = backMapUniform;
+    shader.uniforms.uCenterZ = centerZUniform;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vGarmentLocalPos;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvGarmentLocalPos = position;",
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform sampler2D uBackMap;\nuniform float uCenterZ;\nvarying vec3 vGarmentLocalPos;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
+          vec4 frontSample = texture2D( map, vMapUv );
+          vec4 backSample = texture2D( uBackMap, vMapUv );
+          float backFactor = smoothstep( uCenterZ + 0.045, uCenterZ - 0.045, vGarmentLocalPos.z );
+          diffuseColor *= mix( frontSample, backSample, backFactor );
+        #endif`,
+      );
+  };
+
+  return {
+    setBackMap: (tex: THREE.Texture) => {
+      backMapUniform.value = tex;
+    },
+    setCenterZ: (z: number) => {
+      centerZUniform.value = z;
+    },
+  };
+}
+
+/**
+ * Creates a 1x1 dark fallback DataTexture so the garment shader compiles cleanly before image load.
+ */
+export function createFallbackFabricTexture(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(
+    new Uint8Array([28, 28, 28, 255]),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Loads and caches crisp 1024px Front + Back CanvasTextures and sampled colors.
+ */
+export function getGarmentFabricTexture(
+  imageUrl: string,
+): Promise<GarmentFabricTextureResult> {
+  const cached = fabricTextureCache.get(imageUrl);
+  if (cached) return cached;
+
+  const promise = loadCorsImage(imageUrl)
+    .then((img) => {
+      const { frontCanvas, backCanvas } = buildCrispFrontBackCanvases(img);
+
+      const frontMap = new THREE.CanvasTexture(frontCanvas);
+      frontMap.colorSpace = THREE.SRGBColorSpace;
+      frontMap.anisotropy = 8;
+      frontMap.minFilter = THREE.LinearMipmapLinearFilter;
+      frontMap.magFilter = THREE.LinearFilter;
+      frontMap.wrapS = THREE.ClampToEdgeWrapping;
+      frontMap.wrapT = THREE.ClampToEdgeWrapping;
+      frontMap.needsUpdate = true;
+
+      const backMap = new THREE.CanvasTexture(backCanvas);
+      backMap.colorSpace = THREE.SRGBColorSpace;
+      backMap.anisotropy = 8;
+      backMap.minFilter = THREE.LinearMipmapLinearFilter;
+      backMap.magFilter = THREE.LinearFilter;
+      backMap.wrapS = THREE.ClampToEdgeWrapping;
+      backMap.wrapT = THREE.ClampToEdgeWrapping;
+      backMap.needsUpdate = true;
+
+      const dominantColor = sampleGarmentColor(img);
+      const sheenColor = dominantColor
+        .clone()
+        .lerp(new THREE.Color(0xffffff), 0.28);
+
+      return { frontMap, backMap, dominantColor, sheenColor };
+    })
+    .catch((err) => {
+      fabricTextureCache.delete(imageUrl);
+      throw err;
+    });
+
+  fabricTextureCache.set(imageUrl, promise);
+  return promise;
+}

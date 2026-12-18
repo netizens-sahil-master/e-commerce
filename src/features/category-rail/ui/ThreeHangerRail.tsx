@@ -5,11 +5,15 @@ import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
-import { getTexturedGlbGarment } from "../lib/three-garment-sculptor";
+import {
+  applyContinuousGarmentUvs,
+  attachFrontBackGarmentShader,
+  createFallbackFabricTexture,
+  getGarmentFabricTexture,
+} from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
   getCachedGlbTemplate,
-  sampleGarmentColor,
 } from "../lib/three-garment.utils";
 
 export interface ThreeHangerRailProps {
@@ -27,9 +31,10 @@ interface GarmentRig {
   swivelGroup: THREE.Group;
   garmentGroup: THREE.Group;
   hitMesh: THREE.Mesh;
-  isSculpted: boolean;
   wasSelected: boolean;
-  fabricMat: THREE.MeshStandardMaterial;
+  fabricMat: THREE.MeshPhysicalMaterial;
+  liningMat: THREE.MeshPhysicalMaterial;
+  shaderHandle: ReturnType<typeof attachFrontBackGarmentShader>;
   frontPhotoMat: THREE.MeshStandardMaterial;
   backPhotoMat: THREE.MeshStandardMaterial;
   volumeMeshes: THREE.Mesh[];
@@ -395,6 +400,7 @@ export function ThreeHangerRail({
 
     const textureLoader = new THREE.TextureLoader();
     const bumpTex = createLinenBumpTexture();
+    const fallbackTex = createFallbackFabricTexture();
 
     const spacing = getDynamicSpacing(items.length, width);
     const totalWidth = Math.max(0, (items.length - 1) * spacing);
@@ -463,7 +469,24 @@ export function ThreeHangerRail({
 
       const garmentGroup = new THREE.Group();
 
-      const fabricMat = new THREE.MeshStandardMaterial({
+      const fabricMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        map: fallbackTex,
+        roughness: 0.86,
+        metalness: 0.02,
+        sheen: 0.65,
+        sheenRoughness: 0.5,
+        sheenColor: new THREE.Color(0x525252),
+        bumpMap: bumpTex,
+        bumpScale: 0.012,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 1,
+        depthWrite: true,
+      });
+      const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
+
+      const liningMat = new THREE.MeshPhysicalMaterial({
         color: 0x1c1c1c,
         roughness: 0.9,
         metalness: 0.02,
@@ -508,8 +531,6 @@ export function ThreeHangerRail({
       backPhotoMesh.renderOrder = 2;
       backPhotoMesh.visible = false;
 
-      const isSculpted = !item.glbSrc;
-
       garmentGroup.add(frontPhotoMesh, backPhotoMesh);
 
       textureLoader.load(item.cutoutSrc, (texture) => {
@@ -519,13 +540,23 @@ export function ThreeHangerRail({
         frontPhotoMat.needsUpdate = true;
         backPhotoMat.map = texture;
         backPhotoMat.needsUpdate = true;
-
-        if (!isSculpted && texture.image instanceof HTMLImageElement) {
-          const sampled = sampleGarmentColor(texture.image);
-          fabricMat.color.copy(sampled);
-          fabricMat.needsUpdate = true;
-        }
       });
+
+      getGarmentFabricTexture(item.cutoutSrc)
+        .then(({ frontMap, backMap, dominantColor, sheenColor }) => {
+          fabricMat.color.setHex(0xffffff);
+          fabricMat.map = frontMap;
+          shaderHandle.setBackMap(backMap);
+          fabricMat.sheenColor.copy(sheenColor);
+          fabricMat.needsUpdate = true;
+
+          liningMat.color.copy(dominantColor);
+          liningMat.sheenColor.copy(sheenColor);
+          liningMat.needsUpdate = true;
+        })
+        .catch(() => {
+          // Keep fallback matte color if texture fails
+        });
 
       const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
       hitMesh.position.set(0, -1.02, 0);
@@ -543,9 +574,10 @@ export function ThreeHangerRail({
         swivelGroup,
         garmentGroup,
         hitMesh,
-        isSculpted,
         wasSelected: false,
         fabricMat,
+        liningMat,
+        shaderHandle,
         frontPhotoMat,
         backPhotoMat,
         volumeMeshes: [],
@@ -566,75 +598,40 @@ export function ThreeHangerRail({
 
     let isDisposed = false;
     let templateReady = false;
-    const readyPromises: Promise<void>[] = [];
 
-    // Full volumetric 3D GLB garments with projected multi-color/gradient PBR textures
-    rigs.forEach((rig, idx) => {
-      if (!rig.isSculpted) return;
-      const item = items[idx];
-      if (!item) return;
+    getCachedGlbTemplate()
+      .then((normalizedTemplate) => {
+        if (isDisposed) return;
 
-      const p = getTexturedGlbGarment(item.cutoutSrc)
-        .then((textured) => {
-          if (isDisposed) return;
-          const clonedMat = textured.material.clone();
-          const meshGroup = textured.createMeshGroup(clonedMat);
-          meshGroup.traverse((obj) => {
+        rigs.forEach((rig) => {
+          const coloredClone = normalizedTemplate.clone(true);
+          coloredClone.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
+              obj.material = rig.fabricMat;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
               rig.volumeMeshes.push(obj);
             }
           });
-          rig.garmentGroup.add(meshGroup);
+          const localCenterZ = applyContinuousGarmentUvs(coloredClone);
+          rig.shaderHandle.setCenterZ(localCenterZ);
+          rig.garmentGroup.add(coloredClone);
 
-          const liningMesh = new THREE.Mesh(innerCoreGeo, clonedMat);
+          const liningMesh = new THREE.Mesh(innerCoreGeo, rig.liningMat);
           liningMesh.position.set(0, -1.04, 0);
           rig.volumeMeshes.push(liningMesh);
           rig.garmentGroup.add(liningMesh);
-        })
-        .catch(() => {
-          // Fallback silently if an image fails to load
         });
-      readyPromises.push(p);
-    });
-
-    // Explicit GLB garment items (e.g. Matte Black product1.glb)
-    const hasGlbItems = rigs.some((rig) => !rig.isSculpted);
-    if (hasGlbItems) {
-      const glbPromise = getCachedGlbTemplate()
-        .then((normalizedTemplate) => {
-          if (isDisposed) return;
-
-          rigs.forEach((rig) => {
-            if (rig.isSculpted) return;
-            const coloredClone = normalizedTemplate.clone(true);
-            coloredClone.traverse((obj) => {
-              if (obj instanceof THREE.Mesh) {
-                obj.material = rig.fabricMat;
-                obj.castShadow = true;
-                obj.receiveShadow = true;
-                rig.volumeMeshes.push(obj);
-              }
-            });
-            rig.garmentGroup.add(coloredClone);
-
-            const liningMesh = new THREE.Mesh(innerCoreGeo, rig.fabricMat);
-            liningMesh.position.set(0, -1.04, 0);
-            rig.volumeMeshes.push(liningMesh);
-            rig.garmentGroup.add(liningMesh);
-          });
-        })
-        .catch(() => {
-          // Fallback silently
-        });
-      readyPromises.push(glbPromise);
-    }
-
-    Promise.all(readyPromises).finally(() => {
-      if (!isDisposed) {
-        templateReady = true;
-        setIsReady(true);
-      }
-    });
+      })
+      .catch(() => {
+        // Fallback silently
+      })
+      .finally(() => {
+        if (!isDisposed) {
+          templateReady = true;
+          setIsReady(true);
+        }
+      });
 
     // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();
@@ -879,8 +876,13 @@ export function ThreeHangerRail({
       renderer.domElement.removeEventListener("click", handleClick);
       renderer.domElement.removeEventListener("wheel", handleWheel);
       bumpTex.dispose();
+      fallbackTex.dispose();
       storageTex.dispose();
       envRenderTarget.dispose();
+      for (const rig of rigs) {
+        rig.fabricMat.dispose();
+        rig.liningMat.dispose();
+      }
       for (const tex of tagTexCache.values()) {
         tex.dispose();
       }
