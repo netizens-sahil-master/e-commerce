@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
+  Heart,
   Minus,
   Plus,
   RotateCw,
   Search,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type {
@@ -222,6 +225,7 @@ function QuickInspectShowcase({
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
+  const [wishlisted, setWishlisted] = useState(false);
 
   // Build gallery thumbnails from product image media + rail cutout
   const galleryImages = useMemo(() => {
@@ -372,7 +376,7 @@ function QuickInspectShowcase({
     useCartStore.getState().removeItem(product.id, activeVariant.id);
   };
 
-  const specRows = product?.attributes.slice(0, 3) ?? [];
+  const specRows = product?.attributes.slice(0, 6) ?? [];
   const currentMagnifierImage =
     activeImageIdx > 0
       ? (galleryImages[activeImageIdx] ?? variantRealImage)
@@ -498,65 +502,122 @@ function QuickInspectShowcase({
 
           {/* Right: Dark #0a0a0a Editorial Quick-Inspect Card */}
           <div className="relative flex flex-col items-center lg:col-span-6 lg:items-start">
-            <div className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#0a0a0a] p-6 text-white shadow-[0_28px_64px_rgba(0,0,0,0.28)] sm:p-7">
+            <div className="w-full max-w-[540px] rounded-lg border border-white/12 bg-[#0a0a0a] p-6 text-white shadow-[0_32px_72px_rgba(0,0,0,0.34)] sm:p-7">
+              {/* Top Eyebrow + Stock Badge + Close */}
               <div className="flex items-start justify-between gap-4">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/55">
-                  Quick Inspect · Piece {String(index + 1).padStart(2, "0")} ·{" "}
-                  {collectionTitle}
-                </p>
+                <div className="flex flex-col gap-2">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">
+                    Quick Inspect · Piece {String(index + 1).padStart(2, "0")} ·{" "}
+                    {collectionTitle}
+                  </p>
+                  <div>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em]",
+                        activeVariant && !activeVariant.available
+                          ? "border-amber-400/25 bg-amber-400/10 text-amber-300"
+                          : "border-emerald-400/25 bg-emerald-400/10 text-emerald-400",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          activeVariant && !activeVariant.available
+                            ? "bg-amber-400"
+                            : "bg-emerald-400",
+                        )}
+                      />
+                      {activeVariant && !activeVariant.available
+                        ? "Out of Stock"
+                        : "In Stock"}
+                    </span>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={onClose}
-                  className="shrink-0 rounded-pill border border-white/15 bg-white px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-neutral-950 transition-opacity hover:opacity-90"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-white/15 bg-white/[0.06] px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white/85 transition-colors hover:bg-white hover:text-neutral-950"
                 >
-                  Close
+                  <span>Close</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
 
-              <h2 className="mt-3 font-sans text-2xl font-semibold tracking-tight text-white">
-                {item.name}
-              </h2>
-              <div className="mt-1 flex items-baseline gap-2.5">
-                <p className="font-mono text-base font-medium text-white tabular-nums">
-                  {formatMoney(
-                    resolvedPrice?.price.amountMinor ?? item.priceMinor,
-                    {
-                      currency: resolvedPrice?.price.currency ?? item.currency,
-                    },
-                  )}
-                </p>
-                {resolvedPrice?.compareAtPrice && (
-                  <p className="font-mono text-xs text-white/45 line-through tabular-nums">
-                    {formatMoney(resolvedPrice.compareAtPrice.amountMinor, {
-                      currency: resolvedPrice.compareAtPrice.currency,
-                    })}
+              {/* Title + Price + SKU Row */}
+              <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-sans text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                    {item.name}
+                  </h2>
+                  <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5">
+                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                      {formatMoney(
+                        resolvedPrice?.price.amountMinor ?? item.priceMinor,
+                        {
+                          currency:
+                            resolvedPrice?.price.currency ?? item.currency,
+                        },
+                      )}
+                    </p>
+                    {resolvedPrice?.compareAtPrice && (
+                      <p className="font-mono text-xs text-white/45 line-through tabular-nums">
+                        {formatMoney(resolvedPrice.compareAtPrice.amountMinor, {
+                          currency: resolvedPrice.compareAtPrice.currency,
+                        })}
+                      </p>
+                    )}
+                    <span className="font-sans text-[11px] text-white/45">
+                      Inclusive of all taxes
+                    </span>
+                  </div>
+                </div>
+
+                {activeVariant && (
+                  <p className="shrink-0 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
+                    SKU: {activeVariant.sku}
                   </p>
                 )}
               </div>
 
-              {activeVariant && (
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-white/45">
-                  SKU: {activeVariant.sku} ·{" "}
-                  {activeVariant.available ? "In stock" : "Out of stock"}
-                </p>
+              {/* Craft / Material Highlight Pills */}
+              {product?.tags && product.tags.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {product.tags.slice(0, 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-pill border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-sans text-[11px] text-white/70 capitalize"
+                    >
+                      <Check
+                        className="h-2.5 w-2.5 text-white/50"
+                        aria-hidden="true"
+                      />
+                      {tag.replace(/-/g, " ")}
+                    </span>
+                  ))}
+                </div>
               )}
 
-              <p className="mt-3 text-xs leading-relaxed text-white/70">
-                {product?.shortDescription ?? item.subtitle}
+              {/* Full Editorial Description */}
+              <p className="mt-3.5 font-sans text-[13px] leading-relaxed text-white/72">
+                {product?.description ??
+                  product?.shortDescription ??
+                  item.subtitle}
               </p>
 
-              {/* Spec Rows */}
+              {/* 2-Column Specification Grid */}
               {specRows.length > 0 && (
-                <div className="mt-5 divide-y divide-white/10 border-y border-white/10">
+                <div className="mt-4 grid grid-cols-1 gap-x-6 border-y border-white/10 sm:grid-cols-2">
                   {specRows.map((attr) => (
                     <div
                       key={`${attr.group}-${attr.label}`}
-                      className="flex items-center justify-between py-2.5 text-xs"
+                      className="flex items-baseline justify-between gap-3 border-b border-white/[0.07] py-2.5 text-xs last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
                     >
-                      <span className="font-mono text-[11px] text-white/55">
-                        {attr.label}
+                      <span className="shrink-0 font-sans text-[11px] text-white/45">
+                        · {attr.label}
                       </span>
-                      <span className="font-mono text-[11px] font-medium text-white">
+                      <span className="truncate font-sans text-[11.5px] font-medium text-white/95">
                         {attr.value}
                       </span>
                     </div>
@@ -564,86 +625,174 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Quick Variant Selector */}
+              {/* Category-Agnostic Variant Selector */}
               {product && product.optionGroups.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  {product.optionGroups.map((group) => (
-                    <div key={group.id} className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-white/50">
-                        {group.name}:
-                      </span>
-                      {group.values.map((val) => {
-                        const isSel = selectedOptions[group.id] === val.id;
-                        return (
-                          <button
-                            key={val.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedOptions((prev) => ({
-                                ...prev,
-                                [group.id]: val.id,
-                              }));
-                            }}
-                            className={cn(
-                              "inline-flex h-6 items-center gap-1 rounded-pill border px-2 font-mono text-[10px] transition-all",
-                              isSel
-                                ? "border-white bg-white text-neutral-950"
-                                : "border-white/20 bg-transparent text-white/80 hover:border-white/60",
-                            )}
-                          >
-                            {val.swatch && (
-                              <span
-                                aria-hidden="true"
-                                className="h-2 w-2 rounded-full border border-white/30"
-                                style={{ backgroundColor: val.swatch }}
-                              />
-                            )}
-                            <span>{val.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
+                <div className="mt-4 space-y-3.5">
+                  {product.optionGroups.map((group) => {
+                    const selectedVal = group.values.find(
+                      (v) => v.id === selectedOptions[group.id],
+                    );
+                    const isSwatchGroup =
+                      group.displayType === "swatch" ||
+                      group.values.some((v) => Boolean(v.swatch));
+
+                    return (
+                      <div key={group.id}>
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">
+                            {group.name}
+                            {isSwatchGroup && selectedVal ? (
+                              <span className="ml-1.5 font-sans text-xs font-medium normal-case tracking-normal text-white/90">
+                                : {selectedVal.label}
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {group.values.map((val) => {
+                            const isSel = selectedOptions[group.id] === val.id;
+
+                            if (isSwatchGroup && val.swatch) {
+                              return (
+                                <button
+                                  key={val.id}
+                                  type="button"
+                                  aria-label={`${group.name}: ${val.label}`}
+                                  aria-pressed={isSel}
+                                  onClick={() => {
+                                    setSelectedOptions((prev) => ({
+                                      ...prev,
+                                      [group.id]: val.id,
+                                    }));
+                                  }}
+                                  className={cn(
+                                    "relative h-7 w-7 rounded-full border border-white/25 transition-transform",
+                                    isSel
+                                      ? "scale-105 ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0a]"
+                                      : "opacity-75 hover:opacity-100",
+                                  )}
+                                  style={{ backgroundColor: val.swatch }}
+                                />
+                              );
+                            }
+
+                            return (
+                              <button
+                                key={val.id}
+                                type="button"
+                                aria-pressed={isSel}
+                                onClick={() => {
+                                  setSelectedOptions((prev) => ({
+                                    ...prev,
+                                    [group.id]: val.id,
+                                  }));
+                                }}
+                                className={cn(
+                                  "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-mono text-[11px] font-medium transition-all",
+                                  isSel
+                                    ? "border-white bg-white text-neutral-950 shadow-sm"
+                                    : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
+                                )}
+                              >
+                                <span>{val.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* First-time ADD TO BAG OR Vertical 3-Number Quantity Spinner (no details page link) */}
-              <div className="mt-6">
-                {cartQuantity === 0 ? (
-                  <button
-                    type="button"
-                    disabled={activeVariant ? !activeVariant.available : false}
-                    onClick={handleAddToBag}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-6 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
-                  >
-                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {activeVariant && !activeVariant.available
-                        ? "Out of Stock"
-                        : "Add to Bag"}
-                    </span>
-                  </button>
-                ) : (
-                  <VerticalQuantitySpinner
-                    quantity={cartQuantity}
-                    onDecrement={handleDecrementQty}
-                    onIncrement={handleIncrementQty}
-                    onCommitQuantity={(nextQty) => {
-                      if (!product || !activeVariant) return;
-                      useCartStore
-                        .getState()
-                        .updateQuantity(product.id, activeVariant.id, nextQty);
-                    }}
-                    onRemove={handleRemoveFromBag}
+              {/* Primary Add to Bag / Quantity Spinner + Wishlist */}
+              <div className="mt-5 flex items-center gap-2.5">
+                <div className="min-w-0 flex-1">
+                  {cartQuantity === 0 ? (
+                    <button
+                      type="button"
+                      disabled={activeVariant ? !activeVariant.available : false}
+                      onClick={handleAddToBag}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-6 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {activeVariant && !activeVariant.available
+                          ? "Out of Stock"
+                          : `Add to Bag — ${formatMoney(
+                              resolvedPrice?.price.amountMinor ??
+                                item.priceMinor,
+                              {
+                                currency:
+                                  resolvedPrice?.price.currency ??
+                                  item.currency,
+                              },
+                            )}`}
+                      </span>
+                    </button>
+                  ) : (
+                    <VerticalQuantitySpinner
+                      quantity={cartQuantity}
+                      onDecrement={handleDecrementQty}
+                      onIncrement={handleIncrementQty}
+                      onCommitQuantity={(nextQty) => {
+                        if (!product || !activeVariant) return;
+                        useCartStore
+                          .getState()
+                          .updateQuantity(
+                            product.id,
+                            activeVariant.id,
+                            nextQty,
+                          );
+                      }}
+                      onRemove={handleRemoveFromBag}
+                    />
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  aria-label={
+                    wishlisted ? "Remove from wishlist" : "Save to wishlist"
+                  }
+                  aria-pressed={wishlisted}
+                  onClick={() => setWishlisted((prev) => !prev)}
+                  className={cn(
+                    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border transition-colors",
+                    wishlisted
+                      ? "border-white bg-white text-neutral-950"
+                      : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
+                  )}
+                >
+                  <Heart
+                    className={cn("h-4 w-4", wishlisted && "fill-current")}
+                    aria-hidden="true"
                   />
-                )}
+                </button>
+              </div>
+
+              {/* Assurance Footer */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-white/10 pt-3.5 font-sans text-[11px] text-white/50">
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
+                  Authentic Craft
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
+                  Free Shipping &amp; Easy Exchanges
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
+                  Secure Checkout
+                </span>
               </div>
             </div>
 
             {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & flows to Header Bag) */}
             <div
               ref={bagStageRef}
-              className="mt-6 flex min-h-[250px] w-full items-center justify-center xl:absolute xl:top-1/2 xl:-right-48 xl:mt-0 xl:w-auto xl:-translate-y-1/2"
+              className="mt-6 flex min-h-[250px] w-full items-center justify-center xl:absolute xl:top-1/2 xl:-right-44 xl:mt-0 xl:w-auto xl:-translate-y-1/2"
             >
               <Omni3DBagAnimation
                 phase={bagPhase}
