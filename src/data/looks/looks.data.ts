@@ -1,10 +1,20 @@
+export interface CategoryAttribute {
+  label: string;
+  value: string;
+}
+
 export interface EditorialLook {
   id: string;
   title: string;
+  departmentTag: string;
+  tagline: string;
   caption: string;
+  highlights: string[];
+  attributes: CategoryAttribute[];
   href: string;
   cutoutSrc: string;
   cutoutAltSrc: string;
+  isFramedMedia?: boolean;
   image: {
     src: string;
     alt: string;
@@ -13,75 +23,135 @@ export interface EditorialLook {
 
 export const looksData: EditorialLook[] = [
   {
-    id: "look-01",
-    title: "Look 01 — Flax Overshirt",
-    caption: "220 GSM garment-washed European linen in Midnight Black.",
-    href: "/products/linen-overshirt",
-    cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/linen-overshirt/cutout-alt.webp",
+    id: "cat-clothing",
+    title: "Clothing",
+    departmentTag: "Category 01 · Apparel",
+    tagline: "Tailored Garments & Daily Wear",
+    caption:
+      "Breathable European linen, relaxed overshirts, and structured everyday silhouettes.",
+    highlights: ["Overshirts", "Linen Staples", "Outerwear", "Tailored Tops"],
+    attributes: [
+      { label: "Focus", value: "Natural Fibers" },
+      { label: "Craft", value: "Small-Batch Tailored" },
+      { label: "Season", value: "All-Year Core" },
+    ],
+    href: "/categories/clothing",
+    cutoutSrc: "/media/studio/categories/apparel.webp",
+    cutoutAltSrc: "/media/studio/categories/apparel.webp",
+    isFramedMedia: true,
     image: {
-      src: "/media/studio/products/linen-overshirt/black.webp",
-      alt: "Look 01 featuring Relaxed Linen Overshirt in Midnight Black",
+      src: "/media/studio/categories/apparel.webp",
+      alt: "Clothing — natural-fiber apparel category",
     },
   },
   {
-    id: "look-02",
-    title: "Look 02 — Pampore Harvest",
-    caption: "Single-origin cold-milled Kashmiri chili in airtight packs.",
-    href: "/products/kashmiri-chili-masala",
-    cutoutSrc: "/media/studio/products/kashmiri-chili-masala/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/kashmiri-chili-masala/cutout-alt.webp",
+    id: "cat-spices",
+    title: "Spices",
+    departmentTag: "Category 02 · Pantry",
+    tagline: "Single-Origin Harvests & Blends",
+    caption:
+      "Cold-milled Kashmiri chilies, whole aromatics, and stone-ground pantry essentials.",
+    highlights: ["Whole Spices", "Single-Origin Chili", "Stone-Ground", "Pantry Jars"],
+    attributes: [
+      { label: "Origin", value: "Single-Estate" },
+      { label: "Milling", value: "Cold Stone-Ground" },
+      { label: "Storage", value: "Airtight Packs" },
+    ],
+    href: "/categories/spices",
+    cutoutSrc: "/media/studio/categories/pantry.webp",
+    cutoutAltSrc: "/media/studio/categories/pantry.webp",
+    isFramedMedia: true,
     image: {
-      src: "/media/studio/products/kashmiri-chili-masala/main.webp",
-      alt: "Look 02 featuring Single-Origin Kashmiri Chili",
+      src: "/media/studio/categories/pantry.webp",
+      alt: "Spices — single-origin spices and pantry category",
     },
   },
   {
-    id: "look-03",
-    title: "Look 03 — Morning Ritual",
-    caption: "High-fired matte charcoal stoneware pour-over kettle.",
-    href: "/products/ceramic-pourover-kettle",
-    cutoutSrc: "/media/studio/products/ceramic-pourover-kettle/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/ceramic-pourover-kettle/cutout-alt.webp",
+    id: "cat-electronics",
+    title: "Electronics",
+    departmentTag: "Category 03 · Studio Tech",
+    tagline: "Minimalist Audio & Desk Hardware",
+    caption:
+      "Precision-engineered studio monitors, ambient desk lighting, and tactile workspace tools.",
+    highlights: ["Studio Audio", "Desk Lighting", "Input Devices", "Workspace Tech"],
+    attributes: [
+      { label: "Focus", value: "Tactile Hardware" },
+      { label: "Finish", value: "Anodized & Matte" },
+      { label: "Design", value: "Studio-Grade" },
+    ],
+    href: "/categories/electronics",
+    cutoutSrc: "/media/studio/banners/hero-studio-tech.webp",
+    cutoutAltSrc: "/media/studio/banners/hero-studio-tech.webp",
+    isFramedMedia: true,
     image: {
-      src: "/media/studio/products/ceramic-pourover-kettle/main.webp",
-      alt: "Look 03 featuring Stoneware Pour-Over Kettle",
+      src: "/media/studio/banners/hero-studio-tech.webp",
+      alt: "Electronics — studio tech and desk hardware category",
     },
   },
   {
-    id: "look-04",
-    title: "Look 04 — Fisherman Rib",
-    caption: "Extra-fine Australian merino wool in Moss Olive.",
-    href: "/products/merino-knit-beanie",
-    cutoutSrc: "/media/studio/products/merino-knit-beanie/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/merino-knit-beanie/cutout-alt.webp",
+    id: "cat-home-objects",
+    title: "Home Objects",
+    departmentTag: "Category 04 · Living",
+    tagline: "Stoneware, Vessels & Brew",
+    caption:
+      "High-fired matte ceramics, pour-over kettles, and sculptural objects for daily rituals.",
+    highlights: ["Pour-Over Brew", "Stoneware", "Tabletop", "Ritual Vessels"],
+    attributes: [
+      { label: "Material", value: "High-Fired Ceramic" },
+      { label: "Finish", value: "Matte Glaze" },
+      { label: "Use", value: "Daily Rituals" },
+    ],
+    href: "/categories/home-objects",
+    cutoutSrc: "/media/studio/categories/objects.webp",
+    cutoutAltSrc: "/media/studio/categories/objects.webp",
+    isFramedMedia: true,
     image: {
-      src: "/media/studio/products/merino-knit-beanie/olive.webp",
-      alt: "Look 04 featuring Ribbed Merino Beanie in Moss Olive",
+      src: "/media/studio/categories/objects.webp",
+      alt: "Home Objects — ceramic and stoneware category",
     },
   },
   {
-    id: "look-05",
-    title: "Look 05 — Bridle Carry",
-    caption: "18 oz dry-waxed Japanese cotton canvas with leather handles.",
-    href: "/products/canvas-tote",
-    cutoutSrc: "/media/studio/products/canvas-tote/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/canvas-tote/cutout-alt.webp",
+    id: "cat-bags",
+    title: "Bags & Carry",
+    departmentTag: "Category 05 · Carry",
+    tagline: "Waxed Canvas & Leather Goods",
+    caption:
+      "Heavyweight dry-waxed cotton totes, structured daily carryalls, and bridle leather trim.",
+    highlights: ["Canvas Totes", "Daily Carry", "Travel Bags", "Leather Trim"],
+    attributes: [
+      { label: "Fabric", value: "18 oz Waxed Canvas" },
+      { label: "Hardware", value: "Solid Brass" },
+      { label: "Straps", value: "Bridle Leather" },
+    ],
+    href: "/categories/bags-carry",
+    cutoutSrc: "/media/studio/products/canvas-tote/main.webp",
+    cutoutAltSrc: "/media/studio/products/canvas-tote/angle.webp",
+    isFramedMedia: true,
     image: {
       src: "/media/studio/products/canvas-tote/main.webp",
-      alt: "Look 05 featuring Waxed Canvas Tote in Slate Charcoal",
+      alt: "Bags and Carry — waxed canvas totes category",
     },
   },
   {
-    id: "look-06",
-    title: "Look 06 — Turned Walnut",
-    caption: "Solid American walnut & brushed brass ceramic-burr spice mill.",
-    href: "/products/walnut-pepper-mill",
-    cutoutSrc: "/media/studio/products/walnut-pepper-mill/cutout.webp",
-    cutoutAltSrc: "/media/studio/products/walnut-pepper-mill/cutout-alt.webp",
+    id: "cat-accessories",
+    title: "Accessories",
+    departmentTag: "Category 06 · Knit & Wood",
+    tagline: "Merino Knitwear & Crafted Accents",
+    caption:
+      "Extra-fine Australian merino rib knits, turned walnut pieces, and tactile finishing accents.",
+    highlights: ["Merino Knits", "Headwear", "Turned Wood", "Seasonal Accents"],
+    attributes: [
+      { label: "Fiber", value: "Extra-Fine Merino" },
+      { label: "Craft", value: "Ribbed & Turned" },
+      { label: "Feel", value: "Soft & Durable" },
+    ],
+    href: "/categories/accessories",
+    cutoutSrc: "/media/studio/products/merino-knit-beanie/olive.webp",
+    cutoutAltSrc: "/media/studio/products/merino-knit-beanie/charcoal.webp",
+    isFramedMedia: true,
     image: {
-      src: "/media/studio/products/walnut-pepper-mill/main.webp",
-      alt: "Look 06 featuring Walnut & Brass Spice Mill",
+      src: "/media/studio/products/merino-knit-beanie/olive.webp",
+      alt: "Accessories — merino knitwear and crafted accents category",
     },
   },
 ];
