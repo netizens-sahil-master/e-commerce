@@ -41,9 +41,8 @@ export function ThreeInspectModel({
     colorSrc,
     sizeScale,
     targetSizeScale: sizeScale,
-    evapPhase: "idle" as "idle" | "out" | "in",
-    opacity: 1,
     spinBoost: 0,
+    pendingSwap: false,
     isDragging: false,
     lastPointerX: 0,
     lastPointerY: 0,
@@ -73,8 +72,8 @@ export function ThreeInspectModel({
 
     if (prevVariantRef.current !== variantKey) {
       prevVariantRef.current = variantKey;
-      stateRef.current.evapPhase = "out";
-      stateRef.current.spinBoost = Math.PI;
+      stateRef.current.pendingSwap = true;
+      stateRef.current.spinBoost = Math.PI * 2;
     }
 
     return () => {
@@ -142,7 +141,8 @@ export function ThreeInspectModel({
       bumpMap: bumpTex,
       bumpScale: 0.012,
       side: THREE.DoubleSide,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     });
     const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
@@ -154,7 +154,8 @@ export function ThreeInspectModel({
       bumpMap: bumpTex,
       bumpScale: 0.012,
       side: THREE.DoubleSide,
-      transparent: true,
+      transparent: false,
+      depthWrite: true,
       opacity: 1,
     });
 
@@ -286,43 +287,24 @@ export function ThreeInspectModel({
         st.rotX += (0.04 - st.rotX) * 0.05;
       }
 
-      // 180° Evaporate-Turn on variant change
+      // Smooth, unhurried 360° turn on variant (size or colour) change — always solid opaque
       if (st.spinBoost > 0.001) {
-        const step = st.spinBoost * Math.min(1, dt * 6.5);
+        const step = st.spinBoost * Math.min(1, dt * 3.1);
         st.rotY += step;
         st.spinBoost -= step;
       }
 
-      if (st.evapPhase === "out") {
-        st.opacity = Math.max(0, st.opacity - dt * 3.8);
-        if (st.opacity <= 0.02) {
-          // Swap fabric texture & size at midpoint of the 180° turn
-          if (st.pendingTexture) {
-            applyFabricTexture(st.pendingTexture);
-          }
-          st.sizeScale = st.targetSizeScale;
-          st.evapPhase = "in";
-        }
-      } else if (st.evapPhase === "in") {
-        st.opacity = Math.min(1, st.opacity + dt * 3.4);
-        if (st.opacity >= 0.99) {
-          st.opacity = 1;
-          st.evapPhase = "idle";
-        }
-      } else {
-        st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.12;
+      if (st.pendingSwap && st.spinBoost <= Math.PI * 1.45 && st.pendingTexture) {
+        applyFabricTexture(st.pendingTexture);
+        st.pendingSwap = false;
       }
 
-      fabricMat.opacity = st.opacity;
-      coreMat.opacity = st.opacity;
-
-      const evapLiftY = (1 - st.opacity) * 0.1;
-      const evapScale = st.sizeScale * (0.9 + st.opacity * 0.1);
+      st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.08;
 
       modelGroup.rotation.y = st.rotY;
       modelGroup.rotation.x = st.rotX;
-      modelGroup.position.y = evapLiftY;
-      modelGroup.scale.setScalar(evapScale);
+      modelGroup.position.y = 0;
+      modelGroup.scale.setScalar(st.sizeScale);
 
       renderer.render(scene, camera);
     };
