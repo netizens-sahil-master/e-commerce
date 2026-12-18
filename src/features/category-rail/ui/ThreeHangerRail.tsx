@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
@@ -42,6 +42,31 @@ interface GarmentRig {
 }
 
 const TEMPLATE_GLB_SRC = "/media/products/product1.glb";
+
+let cachedTemplatePromise: Promise<THREE.Group> | null = null;
+
+/**
+ * Loads and normalizes product1.glb once per session so batch switches are instant (0ms).
+ */
+function getNormalizedTemplate(): Promise<THREE.Group> {
+  if (!cachedTemplatePromise) {
+    const loader = new GLTFLoader();
+    cachedTemplatePromise = new Promise((resolve, reject) => {
+      loader.load(
+        TEMPLATE_GLB_SRC,
+        (gltf) => {
+          resolve(normalizeGlbScene(gltf.scene));
+        },
+        undefined,
+        (err) => {
+          cachedTemplatePromise = null;
+          reject(err);
+        },
+      );
+    });
+  }
+  return cachedTemplatePromise;
+}
 
 /**
  * Subtle circular arc along Z so the horizontal rail curves gracefully around the viewer.
@@ -240,7 +265,7 @@ export function ThreeHangerRail({
   onSelect,
 }: ThreeHangerRailProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const [canPan, setCanPan] = useState(false);
+  const [isReady, setIsReady] = useState(false);
 
   const stateRef = useRef({
     selectedIndex,
@@ -483,7 +508,6 @@ export function ThreeHangerRail({
     }
 
     const textureLoader = new THREE.TextureLoader();
-    const gltfLoader = new GLTFLoader();
     const bumpTex = createLinenBumpTexture();
 
     const spacing = getDynamicSpacing(items.length, width);
@@ -494,7 +518,6 @@ export function ThreeHangerRail({
     stateRef.current.maxPanX = maxPan;
     stateRef.current.targetPanX = 0;
     stateRef.current.currentPanX = 0;
-    setCanPan(maxPan > 0.15);
 
     const rigs: GarmentRig[] = [];
     const hitTargets: THREE.Object3D[] = [];
@@ -506,10 +529,11 @@ export function ThreeHangerRail({
 
     items.forEach((item, index) => {
       const baseX = -totalWidth / 2 + index * spacing;
-      const startX = baseX + dirSign * (5.2 + Math.min(index, 12) * 0.28);
+      const startX = baseX + dirSign * (7.2 + Math.min(index, 12) * 0.32);
 
       const root = new THREE.Group();
       root.position.set(startX, 0, getRailZ(startX));
+      root.visible = false;
 
       // Fixed chrome hook
       const hookMesh = new THREE.Mesh(sharedHookGeo, chromeMat);
@@ -652,6 +676,7 @@ export function ThreeHangerRail({
       });
     });
 
+    let isDisposed = false;
     let templateReady = false;
     const glbLiningMat = new THREE.MeshStandardMaterial({
       color: 0x0b0b0b,
@@ -659,39 +684,47 @@ export function ThreeHangerRail({
       metalness: 0.02,
     });
 
-    gltfLoader.load(TEMPLATE_GLB_SRC, (gltf) => {
-      const normalizedTemplate = normalizeGlbScene(gltf.scene);
+    getNormalizedTemplate()
+      .then((normalizedTemplate) => {
+        if (isDisposed) return;
 
-      rigs.forEach((rig) => {
-        if (rig.isGlb) {
-          const originalClone = normalizedTemplate.clone(true);
-          rig.garmentGroup.add(originalClone);
+        rigs.forEach((rig) => {
+          if (rig.isGlb) {
+            const originalClone = normalizedTemplate.clone(true);
+            rig.garmentGroup.add(originalClone);
 
-          const glbLining = new THREE.Mesh(innerCoreGeo, glbLiningMat);
-          glbLining.position.set(0, -1.04, 0);
-          rig.garmentGroup.add(glbLining);
-          return;
-        }
-
-        const coloredClone = normalizedTemplate.clone(true);
-        coloredClone.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.material = rig.fabricMat;
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            rig.volumeMeshes.push(obj);
+            const glbLining = new THREE.Mesh(innerCoreGeo, glbLiningMat);
+            glbLining.position.set(0, -1.04, 0);
+            rig.garmentGroup.add(glbLining);
+            return;
           }
+
+          const coloredClone = normalizedTemplate.clone(true);
+          coloredClone.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.material = rig.fabricMat;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              rig.volumeMeshes.push(obj);
+            }
+          });
+          rig.garmentGroup.add(coloredClone);
+
+          const liningMesh = new THREE.Mesh(innerCoreGeo, rig.fabricMat);
+          liningMesh.position.set(0, -1.04, 0);
+          rig.volumeMeshes.push(liningMesh);
+          rig.garmentGroup.add(liningMesh);
         });
-        rig.garmentGroup.add(coloredClone);
 
-        const liningMesh = new THREE.Mesh(innerCoreGeo, rig.fabricMat);
-        liningMesh.position.set(0, -1.04, 0);
-        rig.volumeMeshes.push(liningMesh);
-        rig.garmentGroup.add(liningMesh);
+        templateReady = true;
+        setIsReady(true);
+      })
+      .catch(() => {
+        if (!isDisposed) {
+          templateReady = true;
+          setIsReady(true);
+        }
       });
-
-      templateReady = true;
-    });
 
     // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();
@@ -850,7 +883,7 @@ export function ThreeHangerRail({
           return;
         }
 
-        rig.root.visible = true;
+        rig.root.visible = templateReady && entranceTime >= rig.entranceDelay;
         const isHovered = hov === idx;
         const isSelected = sel === idx;
         const activeFocusIdx = hov !== null ? hov : sel;
@@ -930,6 +963,7 @@ export function ThreeHangerRail({
     animate();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
@@ -950,26 +984,32 @@ export function ThreeHangerRail({
 
   return (
     <div className="relative w-full">
-      {canPan && (
-        <>
-          <button
-            type="button"
-            onClick={() => panRail(-1.4)}
-            aria-label="Pan clothing rail left"
-            className="absolute top-[190px] left-3 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-border-strong bg-surface-elevated/90 text-fg shadow-md backdrop-blur-sm transition-colors hover:border-fg"
+      {/* Minimal Garment Skeleton Loader while 3D garments initialize */}
+      <AnimatePresence>
+        {!isReady && (
+          <motion.div
+            key="rail-studio-loader"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg/95"
           >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => panRail(1.4)}
-            aria-label="Pan clothing rail right"
-            className="absolute top-[190px] right-3 z-40 flex h-9 w-9 items-center justify-center rounded-full border border-border-strong bg-surface-elevated/90 text-fg shadow-md backdrop-blur-sm transition-colors hover:border-fg"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </>
-      )}
+            <div
+              aria-hidden="true"
+              className="absolute top-[112px] right-0 left-0 h-[3px] bg-gradient-to-r from-transparent via-border-strong to-transparent"
+            />
+            <div className="flex items-center gap-4 sm:gap-6">
+              {[0, 1, 2, 3, 4].map((slot) => (
+                <div
+                  key={slot}
+                  style={{ animationDelay: `${slot * 110}ms` }}
+                  className="h-52 w-14 animate-pulse rounded-2xl bg-gradient-to-b from-border-strong/45 via-border/30 to-transparent sm:h-64 sm:w-18"
+                />
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div
         ref={mountRef}
