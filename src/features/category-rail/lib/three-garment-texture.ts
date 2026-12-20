@@ -13,8 +13,8 @@ const fabricTextureCache = new Map<
   Promise<GarmentFabricTextureResult>
 >();
 
-const TEXTURE_SIZE = 1024;
-const EDGE_INSET_PX = 8;
+const TEXTURE_SIZE = 512;
+const EDGE_INSET_PX = 4;
 
 /**
  * Loads an image with CORS support for canvas pixel processing.
@@ -55,6 +55,43 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
   sCtx.drawImage(img, 0, 0, size, size);
   const srcData = sCtx.getImageData(0, 0, size, size).data;
 
+  // Detect whether the image is a transparent cutout or an opaque studio photo
+  const cornerCoords = [
+    [2, 2],
+    [size - 3, 2],
+    [2, size - 3],
+    [size - 3, size - 3],
+  ] as const;
+  let opaqueCorners = 0;
+  let bgR = 0;
+  let bgG = 0;
+  let bgB = 0;
+  for (const [cx, cy] of cornerCoords) {
+    const cIdx = (cy * size + cx) * 4;
+    if (srcData[cIdx + 3] >= 200) {
+      opaqueCorners += 1;
+      bgR += srcData[cIdx];
+      bgG += srcData[cIdx + 1];
+      bgB += srcData[cIdx + 2];
+    }
+  }
+  const hasOpaqueStudioBg =
+    opaqueCorners >= 3 && Math.min(bgR, bgG, bgB) > 195;
+  if (hasOpaqueStudioBg) {
+    bgR = Math.round(bgR / opaqueCorners);
+    bgG = Math.round(bgG / opaqueCorners);
+    bgB = Math.round(bgB / opaqueCorners);
+  }
+
+  const isGarmentPixel = (idx: number): boolean => {
+    if (srcData[idx + 3] <= 220) return false;
+    if (!hasOpaqueStudioBg) return true;
+    const dr = Math.abs(srcData[idx] - bgR);
+    const dg = Math.abs(srcData[idx + 1] - bgG);
+    const db = Math.abs(srcData[idx + 2] - bgB);
+    return Math.max(dr, dg, db) > 38;
+  };
+
   const rowBounds: Array<{ left: number; right: number } | null> = new Array(
     size,
   ).fill(null);
@@ -65,10 +102,19 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
     let first = -1;
     let last = -1;
     for (let x = 0; x < size; x++) {
-      const alpha = srcData[(y * size + x) * 4 + 3];
-      if (alpha > 220) {
-        if (first === -1) first = x;
-        last = x;
+      const idx = (y * size + x) * 4;
+      if (isGarmentPixel(idx)) {
+        first = x;
+        break;
+      }
+    }
+    if (first !== -1) {
+      for (let x = size - 1; x >= first; x--) {
+        const idx = (y * size + x) * 4;
+        if (isGarmentPixel(idx)) {
+          last = x;
+          break;
+        }
       }
     }
 

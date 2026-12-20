@@ -207,7 +207,7 @@ export function ThreeHangerRail({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -649,22 +649,15 @@ export function ThreeHangerRail({
       stateRef.current.pointerY = ny;
     };
 
+    let needsRaycast = false;
+
     const handlePointerMove = (e: PointerEvent) => {
       updatePointer(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(hitTargets, false);
-      const hitIndex =
-        hits.length > 0 && typeof hits[0].object.userData.index === "number"
-          ? (hits[0].object.userData.index as number)
-          : null;
-
-      renderer.domElement.style.cursor = hitIndex !== null ? "pointer" : "default";
-      if (hitIndex !== stateRef.current.hoveredIndex) {
-        callbacksRef.current.onHoverChange(hitIndex);
-      }
+      needsRaycast = true;
     };
 
     const handlePointerLeave = () => {
+      needsRaycast = false;
       renderer.domElement.style.cursor = "default";
       if (stateRef.current.hoveredIndex !== null) {
         callbacksRef.current.onHoverChange(null);
@@ -731,13 +724,53 @@ export function ThreeHangerRail({
     window.addEventListener("resize", handleResize);
 
     let rafId = 0;
+    let isInView = true;
+    let isTabVisible = !document.hidden;
     const clock = new THREE.Clock();
     let elapsed = 0;
     let entranceTime = 0;
     let packingTime = 0;
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const syncLoop = () => {
+      if (isDisposed) return;
+      if (isInView && isTabVisible) {
+        if (rafId === 0) {
+          clock.getDelta();
+          rafId = requestAnimationFrame(animate);
+        }
+      } else {
+        stopLoop();
+      }
+    };
+
     const animate = () => {
+      if (isDisposed || !isInView || !isTabVisible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
+
+      if (needsRaycast) {
+        needsRaycast = false;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(hitTargets, false);
+        const hitIndex =
+          hits.length > 0 && typeof hits[0].object.userData.index === "number"
+            ? (hits[0].object.userData.index as number)
+            : null;
+        renderer.domElement.style.cursor =
+          hitIndex !== null ? "pointer" : "default";
+        if (hitIndex !== stateRef.current.hoveredIndex) {
+          callbacksRef.current.onHoverChange(hitIndex);
+        }
+      }
       const dt = Math.min(clock.getDelta(), 0.024);
       elapsed += dt;
       if (templateReady) {
@@ -868,16 +901,35 @@ export function ThreeHangerRail({
       renderer.render(scene, camera);
     };
 
-    animate();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isInView = entries[0]?.isIntersecting ?? true;
+        syncLoop();
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    syncLoop();
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerleave", handlePointerLeave);
       renderer.domElement.removeEventListener("click", handleClick);
       renderer.domElement.removeEventListener("wheel", handleWheel);
+      railGeo.dispose();
+      railMat.dispose();
       bumpTex.dispose();
       fallbackTex.dispose();
       storageTex.dispose();
@@ -885,6 +937,8 @@ export function ThreeHangerRail({
       for (const rig of rigs) {
         rig.fabricMat.dispose();
         rig.liningMat.dispose();
+        rig.frontPhotoMat.dispose();
+        rig.backPhotoMat.dispose();
       }
       for (const tex of tagTexCache.values()) {
         tex.dispose();

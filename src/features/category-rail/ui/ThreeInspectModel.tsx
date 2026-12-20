@@ -54,10 +54,11 @@ export function ThreeInspectModel({
 
   const prevVariantRef = useRef(variantKey);
 
-  // Trigger 180° evaporate-turn when variant (size or colour) changes
+  // Trigger 360° turn when variant (size or colour) changes
   useEffect(() => {
     stateRef.current.colorSrc = colorSrc;
     stateRef.current.targetSizeScale = sizeScale;
+    stateRef.current.pendingTexture = null;
 
     let cancelled = false;
     getGarmentFabricTexture(colorSrc)
@@ -102,7 +103,7 @@ export function ThreeInspectModel({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
     container.appendChild(renderer.domElement);
@@ -279,9 +280,34 @@ export function ThreeInspectModel({
     window.addEventListener("resize", handleResize);
 
     let rafId = 0;
+    let isInView = true;
+    let isTabVisible = !document.hidden;
     const clock = new THREE.Clock();
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const syncLoop = () => {
+      if (isDisposed) return;
+      if (isInView && isTabVisible) {
+        if (rafId === 0) {
+          clock.getDelta();
+          rafId = requestAnimationFrame(animate);
+        }
+      } else {
+        stopLoop();
+      }
+    };
+
     const animate = () => {
+      if (isDisposed || !isInView || !isTabVisible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.025);
       const st = stateRef.current;
@@ -315,11 +341,28 @@ export function ThreeInspectModel({
       renderer.render(scene, camera);
     };
 
-    animate();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isInView = entries[0]?.isIntersecting ?? true;
+        syncLoop();
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    syncLoop();
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
       canvas.removeEventListener("pointerdown", handlePointerDown);
       canvas.removeEventListener("pointermove", handlePointerMove);
