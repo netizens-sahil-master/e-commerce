@@ -24,6 +24,14 @@ export const animationConfig = {
     drawer: { type: "spring" as const, stiffness: 160, damping: 30, mass: 1 },
     orbital: { type: "spring" as const, stiffness: 90, damping: 24, mass: 1.1 },
     dimensional: { type: "spring" as const, stiffness: 140, damping: 26, mass: 1 },
+    bagCenter: { type: "spring" as const, stiffness: 56, damping: 19, mass: 1.35 },
+    bagDock: { type: "spring" as const, stiffness: 60, damping: 20, mass: 1.3 },
+    bagLid: { type: "spring" as const, stiffness: 48, damping: 18, mass: 1.4 },
+    bagUnpack: { type: "spring" as const, stiffness: 52, damping: 19, mass: 1.3 },
+  },
+  bagJourney: {
+    centerHoldMs: 1050,
+    unpackStagger: 0.15,
   },
   viewport: {
     once: true,
