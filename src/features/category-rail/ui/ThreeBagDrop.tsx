@@ -2,16 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
-  applyContinuousGarmentUvs,
   attachFrontBackGarmentShader,
   createFallbackFabricTexture,
   getGarmentFabricTexture,
 } from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
-  DEFAULT_GARMENT_GLB_SRC,
+  getCachedGlbTemplate,
 } from "../lib/three-garment.utils";
 
 export type BagAnimPhase = "idle" | "open" | "dropping" | "added";
@@ -135,7 +133,7 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
     container.appendChild(renderer.domElement);
@@ -286,46 +284,46 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
 
     let isDisposed = false;
 
-    getGarmentFabricTexture(productSrc)
-      .then(({ frontMap, backMap, sheenColor }) => {
-        if (isDisposed) return;
+    void Promise.allSettled([getGarmentFabricTexture(productSrc)]).then(
+      ([outcome]) => {
+        if (isDisposed || outcome.status !== "fulfilled") return;
+        const { frontMap, backMap, sheenColor } = outcome.value;
         garmentMat.color.setHex(0xffffff);
         garmentMat.map = frontMap;
         shaderHandle.setBackMap(backMap);
         garmentMat.sheenColor.copy(sheenColor);
         garmentMat.needsUpdate = true;
-      })
-      .catch((error: unknown) => {
-        console.warn("[ThreeBagDrop] Failed to load garment texture:", error);
-      });
+      },
+    );
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
-      if (isDisposed) return;
-      const model = gltf.scene;
-      const lights: THREE.Object3D[] = [];
+    void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+      if (isDisposed || outcome.status !== "fulfilled") return;
+      const normalizedTemplate = outcome.value;
+      const model = new THREE.Group();
+      model.add(normalizedTemplate.clone(true));
       model.traverse((obj) => {
-        if (obj instanceof THREE.Light) {
-          obj.intensity = 0;
-          lights.push(obj);
-        } else if (obj instanceof THREE.Mesh) {
+        if (obj instanceof THREE.Mesh) {
           obj.material = garmentMat;
         }
       });
-      for (const l of lights) l.removeFromParent();
 
+      model.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
       const scale = size.y > 0 ? 0.95 / size.y : 1;
       model.scale.setScalar(scale);
 
+      model.updateMatrixWorld(true);
       const sBox = new THREE.Box3().setFromObject(model);
       const sCenter = new THREE.Vector3();
       sBox.getCenter(sCenter);
       model.position.sub(sCenter);
 
-      const localCenterZ = applyContinuousGarmentUvs(model);
+      const localCenterZ =
+        typeof normalizedTemplate.userData.localCenterZ === "number"
+          ? (normalizedTemplate.userData.localCenterZ as number)
+          : 0;
       shaderHandle.setCenterZ(localCenterZ);
       dropGarmentGroup.add(model);
     });
@@ -394,12 +392,22 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
     return () => {
       isDisposed = true;
       cancelAnimationFrame(rafId);
+      bagGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+        }
+      });
+      sideMat.dispose();
+      innerMat.dispose();
+      frontMat.dispose();
+      handleMat.dispose();
       bumpTex.dispose();
       fallbackTex.dispose();
       garmentMat.dispose();
       texDefault.dispose();
       texAdded.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

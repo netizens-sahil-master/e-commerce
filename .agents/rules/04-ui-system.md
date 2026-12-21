@@ -19,3 +19,8 @@
 - Desktop hover effects must never hide or block essential actions on touch/mobile devices.
 - Checkout (`/checkout`) uses calm, minimal transitions only — no parallax or decorative motion.
 
+## 4. On-Demand Rendering & Effect Safety
+- Keep heavy secondary sections (reviews, 3D inspectors, temporary animation stages) unmounted until explicit user intent (click or `IntersectionObserver`).
+- Never pass unstable inline arrays or objects (e.g., `.slice()`, `.filter()`) into `useCallback`/`useLayoutEffect` dependencies that call `setState`; memoize values or depend on primitives with an equality guard.
+- Benchmark memory usage and FPS on production builds (`npm run build && npm start`), not `npm run dev`.
+

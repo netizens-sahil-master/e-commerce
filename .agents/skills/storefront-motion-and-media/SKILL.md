@@ -35,3 +35,11 @@ Never write `if (category === ...)` conditionals. Drive specialized interactive 
 - **Checkout:** Calm, minimal validation/summary transitions only — no parallax.
 - **Mobile Parity:** Desktop supports hover/3D pointer tilt/loupe; mobile uses touch/swipe rails, bottom sheets, and lightweight vertical reveals. Never gate an essential action behind hover.
 
+## 3D / WebGL & GPU Memory Budget
+- **Shared Template Geometry:** UV-map the cached GLB template **once** inside `normalizeGlbScene()` and share its `BufferGeometry` across rigs; never call `.geometry.clone()` per instance.
+- **Safe Clone Scaling:** Wrap a cloned cached template inside a parent `THREE.Group()` before applying custom height scaling or centering so you never overwrite the template's baked `scale`.
+- **Single Image Decode:** Reuse a single decoded `HTMLImageElement` across `CanvasTexture` and preview `THREE.Texture`; never double-fetch/decode the same URL via both `TextureLoader` and `Image`.
+- **Bounded GPU Caches:** Every module-level texture/resource `Map` must use LRU eviction and call `.dispose()` on evicted GPU textures.
+- **Complete Disposal:** Dispose every created geometry, material, texture, and `envRenderTarget` on unmount, and call `renderer.forceContextLoss()` for ephemeral WebGL canvases.
+- **Opaque Double-Sided Material Mode:** Keep `transparent: false` on opaque double-sided meshes and toggle visibility via `mesh.visible` instead of forcing the transparent render pass.
+

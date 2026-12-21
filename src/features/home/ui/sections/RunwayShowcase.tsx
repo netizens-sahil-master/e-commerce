@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import {
   AnimatePresence,
   motion,
@@ -117,10 +116,6 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const orbitalStageRef = useRef<HTMLDivElement>(null);
-  const skipAutoAlignRef = useRef(false);
-  const skipAutoAlignTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
   const wheelSpinTarget = useMotionValue(0);
 
   const [viewMode, setViewMode] = useState<RunwayViewMode>("orbital");
@@ -167,96 +162,48 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
     }
 
     const handleWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      wheelSpinTarget.set(wheelSpinTarget.get() + event.deltaY * 0.22);
+      const rect = el.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const dx = event.clientX - centerX;
+      const dy = event.clientY - centerY;
+      const outerRadius = ringDiameter / 2 + ringItemSize * 0.35;
+
+      // Only capture wheel inside the circular spin wheel; outside scrolls the page normally.
+      if (dx * dx + dy * dy <= outerRadius * outerRadius) {
+        event.preventDefault();
+        const maxStepDeg = 28;
+        const maxLeadDeg = 110;
+        const stepDeg = Math.max(
+          -maxStepDeg,
+          Math.min(maxStepDeg, event.deltaY * 0.22),
+        );
+        const currentSpringDeg = smoothWheelDeg.get();
+        const nextTargetDeg = wheelSpinTarget.get() + stepDeg;
+        const cappedTargetDeg = Math.max(
+          currentSpringDeg - maxLeadDeg,
+          Math.min(currentSpringDeg + maxLeadDeg, nextTargetDeg),
+        );
+        wheelSpinTarget.set(cappedTargetDeg);
+      }
     };
 
     el.addEventListener("wheel", handleWheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", handleWheel);
     };
-  }, [isDesktop, prefersReducedMotion, viewMode, wheelSpinTarget]);
+  }, [
+    isDesktop,
+    prefersReducedMotion,
+    ringDiameter,
+    ringItemSize,
+    smoothWheelDeg,
+    viewMode,
+    wheelSpinTarget,
+  ]);
 
-  const suppressAutoAlign = (ms: number) => {
-    skipAutoAlignRef.current = true;
-    if (skipAutoAlignTimerRef.current) {
-      clearTimeout(skipAutoAlignTimerRef.current);
-    }
-    skipAutoAlignTimerRef.current = setTimeout(() => {
-      skipAutoAlignRef.current = false;
-    }, ms);
-  };
-
-  const alignOrbitalSection = () => {
-    const sectionEl = document.getElementById(config.id);
-    if (sectionEl) {
-      suppressAutoAlign(700);
-      sectionEl.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    }
-  };
-
-  const handleGoToHero = () => {
-    suppressAutoAlign(1000);
-    const heroEl = document.getElementById("hero");
-    if (heroEl) {
-      heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
-  const handleGoToNextSection = () => {
-    suppressAutoAlign(1000);
-    const sectionEl = document.getElementById(config.id);
-    const nextEl =
-      (sectionEl?.nextElementSibling as HTMLElement | null) ??
-      document.getElementById("material-craft");
-    if (nextEl) {
-      nextEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
-  const isPinnedOrbital =
+  const isOrbitalDesktop =
     isDesktop && viewMode === "orbital" && !prefersReducedMotion;
-
-  useEffect(() => {
-    const el = orbitalStageRef.current;
-    if (!el || !isPinnedOrbital) {
-      document.documentElement.classList.remove("orbital-focus");
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-
-        if (entry.intersectionRatio >= 0.35 && !skipAutoAlignRef.current) {
-          const sectionEl = document.getElementById(config.id);
-          if (
-            sectionEl &&
-            Math.abs(sectionEl.getBoundingClientRect().top) > 10
-          ) {
-            suppressAutoAlign(700);
-            sectionEl.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }
-
-        if (entry.intersectionRatio >= 0.72) {
-          document.documentElement.classList.add("orbital-focus");
-        } else {
-          document.documentElement.classList.remove("orbital-focus");
-        }
-      },
-      { threshold: [0, 0.35, 0.72, 1] },
-    );
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      document.documentElement.classList.remove("orbital-focus");
-    };
-  }, [config.id, isPinnedOrbital]);
 
   if (looks.length === 0) {
     return null;
@@ -265,88 +212,66 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
   return (
     <Section
       id={config.id}
-      className={cn(
-        "overflow-x-clip bg-surface/40",
-        isPinnedOrbital
-          ? "scroll-mt-0 lg:h-screen lg:overflow-hidden lg:py-0"
-          : "scroll-mt-20",
-      )}
+      className="scroll-mt-20 overflow-x-clip bg-surface/40"
     >
-      <div className={cn(isPinnedOrbital && "lg:h-screen")}>
+      <div>
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <HairlineRule className="mb-8" />
+          <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0 max-w-xl">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+                {config.eyebrow}
+              </p>
+              <p className="mt-1 truncate text-sm text-fg-muted">
+                {config.subtitle}
+              </p>
+            </div>
+
+            {isDesktop && !prefersReducedMotion && (
+              <div
+                role="group"
+                aria-label="Category wheel layout mode"
+                className="inline-flex w-fit shrink-0 rounded-pill border border-border bg-surface-elevated p-1"
+              >
+                {(["orbital", "grid"] as const).map((mode) => {
+                  const active = viewMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setViewMode(mode)}
+                      className={cn(
+                        "relative rounded-pill px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors",
+                        active
+                          ? "text-accent-fg"
+                          : "text-fg-muted hover:text-fg",
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="runway-view-pill"
+                          transition={animationConfig.spring.pill}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-pill bg-accent"
+                        />
+                      )}
+                      <span className="relative z-10">{mode}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
         <div
           className={cn(
-            isPinnedOrbital &&
-              "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-full lg:flex-col lg:overflow-hidden",
+            isOrbitalDesktop
+              ? "mt-6 w-full px-4 sm:px-8 lg:px-12"
+              : "mt-8 w-full px-4 sm:px-8 lg:px-12",
           )}
         >
-          <div
-            className={cn(
-              isPinnedOrbital
-                ? "relative z-30 mx-auto flex w-full items-center justify-between bg-bg/80 px-6 pt-5 pb-2 backdrop-blur-md lg:px-10"
-                : "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8",
-            )}
-          >
-            {!isPinnedOrbital && <HairlineRule className="mb-8" />}
-            <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0 max-w-xl">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-fg-muted">
-                  {config.eyebrow}
-                </p>
-                <p className="mt-1 truncate text-sm text-fg-muted">
-                  {config.subtitle}
-                </p>
-              </div>
-
-              {isDesktop && !prefersReducedMotion && (
-                <div
-                  role="group"
-                  aria-label="Category wheel layout mode"
-                  className="inline-flex w-fit shrink-0 rounded-pill border border-border bg-surface-elevated p-1"
-                >
-                  {(["orbital", "grid"] as const).map((mode) => {
-                    const active = viewMode === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          setViewMode(mode);
-                          if (mode === "orbital") {
-                            requestAnimationFrame(() => alignOrbitalSection());
-                          }
-                        }}
-                        className={cn(
-                          "relative rounded-pill px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors",
-                          active
-                            ? "text-accent-fg"
-                            : "text-fg-muted hover:text-fg",
-                        )}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="runway-view-pill"
-                            transition={animationConfig.spring.pill}
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-pill bg-accent"
-                          />
-                        )}
-                        <span className="relative z-10">{mode}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              isPinnedOrbital
-                ? "flex min-h-0 w-full flex-1 flex-col"
-                : "mt-8 w-full px-4 sm:px-8 lg:px-12",
-            )}
-          >
             {prefersReducedMotion ? (
               <Grid cols={3}>
                 {looks.map((category) => (
@@ -380,7 +305,7 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
             ) : isDesktop && viewMode === "orbital" ? (
               <div
                 ref={orbitalStageRef}
-                className="relative min-h-0 w-full flex-1 overflow-x-clip overflow-y-visible bg-bg/60"
+                className="relative h-[680px] w-full overflow-x-clip overflow-y-visible rounded-3xl bg-bg/60 xl:h-[760px]"
               >
                 <div
                   aria-hidden="true"
@@ -470,26 +395,6 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
                     />
                   );
                 })}
-
-                {/* Bottom-Right Navigation Controls */}
-                <div className="absolute right-5 bottom-5 z-30 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleGoToHero}
-                    className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-surface-elevated/90 px-3.5 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-fg-muted shadow-sm backdrop-blur-sm transition-colors hover:border-fg hover:text-fg"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Hero</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleGoToNextSection}
-                    className="inline-flex items-center gap-2 rounded-pill border border-border-strong bg-surface-elevated/95 px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-wider text-fg shadow-sm backdrop-blur-sm transition-colors hover:border-fg hover:bg-accent hover:text-accent-fg"
-                  >
-                    <span>Next Section</span>
-                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
               </div>
             ) : isDesktop && viewMode === "grid" ? (
               <Grid cols={3}>
@@ -568,7 +473,6 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
             )}
           </div>
         </div>
-      </div>
     </Section>
   );
 }

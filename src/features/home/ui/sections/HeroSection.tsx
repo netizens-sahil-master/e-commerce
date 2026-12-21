@@ -76,9 +76,38 @@ export function HeroSection({ config }: HeroSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const snapLockRef = useRef(false);
   const [stepCount, setStepCount] = useState(0);
+  const [lastDirection, setLastDirection] = useState<1 | -1>(1);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [isTabVisible, setIsTabVisible] = useState(true);
+  const [isHeroInView, setIsHeroInView] = useState(true);
   const [sceneModalOpen, setSceneModalOpen] = useState(false);
   const [addedSlug, setAddedSlug] = useState<string | null>(null);
+
+  // Track tab visibility so background tabs never pile up carousel ticks or freeze mid-transition
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      setIsTabVisible(!document.hidden);
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  // Track viewport visibility so offscreen hero never animates or runs timers
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsHeroInView(entries[0]?.isIntersecting ?? true);
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -110,38 +139,51 @@ export function HeroSection({ config }: HeroSectionProps) {
   const activeSlideIndex = ((stepCount % totalSlides) + totalSlides) % totalSlides;
   const activeSlide = HERO_SLIDES[activeSlideIndex] ?? HERO_SLIDES[0]!;
 
+  const canAutoAdvance =
+    isPlaying &&
+    !prefersReducedMotion &&
+    !sceneModalOpen &&
+    isTabVisible &&
+    isHeroInView;
+
   useEffect(() => {
-    if (!isPlaying || prefersReducedMotion || sceneModalOpen) return;
+    if (!canAutoAdvance) return;
     const timer = window.setInterval(() => {
+      setLastDirection(1);
       setStepCount((prev) => prev + 1);
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [isPlaying, prefersReducedMotion, sceneModalOpen]);
+  }, [canAutoAdvance]);
 
-  const goPrev = () => setStepCount((prev) => prev - 1);
-  const goNext = () => setStepCount((prev) => prev + 1);
+  const goPrev = () => {
+    setLastDirection(-1);
+    setStepCount((prev) => prev - 1);
+  };
+  const goNext = () => {
+    setLastDirection(1);
+    setStepCount((prev) => prev + 1);
+  };
 
   const peekWidth = isDesktop ? 10 : 5;
   const centerWidth = isDesktop ? 80 : 90;
 
-  const getSlotLayout = (offset: number) => {
+  // GPU-only translateX percentages relative to each slide's own width (`centerWidth`)
+  const getSlideXPercent = (offset: number): string => {
     if (offset === 0) {
-      return { left: `${peekWidth}%`, width: `${centerWidth}%`, opacity: 1 };
+      return `${(peekWidth / centerWidth) * 100}%`;
     }
     if (offset === -1) {
-      return { left: "0%", width: `${peekWidth}%`, opacity: 1 };
+      return `${((peekWidth - centerWidth) / centerWidth) * 100}%`;
     }
-    if (offset === 1) {
-      return {
-        left: `${peekWidth + centerWidth}%`,
-        width: `${peekWidth}%`,
-        opacity: 1,
-      };
-    }
-    if (offset < -1) {
-      return { left: `-${peekWidth}%`, width: `${peekWidth}%`, opacity: 0 };
-    }
-    return { left: "100%", width: `${peekWidth}%`, opacity: 0 };
+    return `${((peekWidth + centerWidth) / centerWidth) * 100}%`;
+  };
+
+  // Relative offset in {-1, 0, +1} for any of the 3 permanently mounted slides
+  const getCircularOffset = (slideIdx: number): number => {
+    let diff = (slideIdx - activeSlideIndex) % totalSlides;
+    if (diff > 1) diff -= totalSlides;
+    if (diff < -1) diff += totalSlides;
+    return diff;
   };
 
   const sceneProducts = productsData.filter((p) =>
@@ -161,8 +203,6 @@ export function HeroSection({ config }: HeroSectionProps) {
     }, 1500);
   };
 
-  const virtualOffsets = [-2, -1, 0, 1, 2];
-
   return (
     <section
       ref={sectionRef}
@@ -170,44 +210,47 @@ export function HeroSection({ config }: HeroSectionProps) {
       aria-label="Featured editorial showcase"
       className="relative h-[calc(100svh-2rem)] min-h-[580px] w-full overflow-hidden bg-[#0a0a0a]"
     >
-      {/* Infinite 10% - 80% - 10% Carousel Track */}
+      {/* Infinite 10% - 80% - 10% Carousel Track (3 persistent slides, GPU transform only) */}
       <div
         className="relative h-full w-full select-none"
         onContextMenu={(e) => e.preventDefault()}
         onDragStart={(e) => e.preventDefault()}
       >
-        {virtualOffsets.map((offset) => {
-          const virtualIndex = stepCount + offset;
-          const slideIdx =
-            ((virtualIndex % totalSlides) + totalSlides) % totalSlides;
-          const slide = HERO_SLIDES[slideIdx] ?? HERO_SLIDES[0]!;
-          const layout = getSlotLayout(offset);
+        {HERO_SLIDES.map((slide, slideIdx) => {
+          const offset = getCircularOffset(slideIdx);
           const isCenter = offset === 0;
           const isLeftPeek = offset === -1;
           const isRightPeek = offset === 1;
+          // Slide wrapping around behind the center jumps immediately without crossing the viewport
+          const isWrapping =
+            stepCount !== 0 &&
+            ((lastDirection === 1 && isRightPeek) ||
+              (lastDirection === -1 && isLeftPeek));
 
           return (
             <motion.div
-              key={virtualIndex}
+              key={slide.id}
               initial={false}
               animate={{
-                left: layout.left,
-                width: layout.width,
-                opacity: layout.opacity,
+                x: getSlideXPercent(offset),
               }}
-              transition={{
-                duration: prefersReducedMotion ? 0.2 : 0.95,
-                ease: HERO_EASE,
-              }}
+              transition={
+                isWrapping || prefersReducedMotion
+                  ? { duration: 0 }
+                  : {
+                      duration: 0.95,
+                      ease: HERO_EASE,
+                    }
+              }
               style={{
-                zIndex: isCenter ? 10 : isLeftPeek || isRightPeek ? 5 : 1,
-                willChange: "left, width, opacity",
+                width: `${centerWidth}%`,
+                zIndex: isCenter ? 10 : isWrapping ? 2 : 5,
               }}
               onClick={
                 isLeftPeek ? goPrev : isRightPeek ? goNext : undefined
               }
               className={cn(
-                "absolute top-0 bottom-0 overflow-hidden",
+                "absolute top-0 bottom-0 left-0 overflow-hidden",
                 (isLeftPeek || isRightPeek) && "cursor-pointer",
               )}
             >
@@ -215,23 +258,23 @@ export function HeroSection({ config }: HeroSectionProps) {
                 initial={false}
                 animate={{
                   scale: isCenter
-                    ? isPlaying && !prefersReducedMotion
-                      ? [1.08, 1.0]
+                    ? canAutoAdvance
+                      ? [1.06, 1.0]
                       : 1.0
-                    : 1.08,
+                    : 1.06,
                 }}
                 transition={{
                   duration: isCenter ? 1.15 : 0.95,
                   ease: HERO_EASE,
                 }}
-                style={{ willChange: "transform" }}
                 className="relative h-full w-full"
               >
                 <AppImage
                   src={slide.src}
                   alt={slide.alt}
                   fill
-                  priority={isCenter || isLeftPeek || isRightPeek}
+                  priority={slideIdx === 0}
+                  loading="eager"
                   sizes={isCenter ? "80vw" : "15vw"}
                   draggable={false}
                   className="pointer-events-none select-none object-cover [-webkit-touch-callout:none] [-webkit-user-drag:none]"
@@ -325,7 +368,7 @@ export function HeroSection({ config }: HeroSectionProps) {
           <span className="relative -mb-7 block h-9 w-px overflow-hidden bg-white/30">
             <motion.span
               animate={
-                isPlaying && !prefersReducedMotion
+                canAutoAdvance
                   ? { y: ["-100%", "100%"] }
                   : { y: "0%" }
               }

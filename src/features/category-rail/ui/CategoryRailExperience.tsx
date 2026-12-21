@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Check,
   ChevronLeft,
@@ -8,9 +9,6 @@ import {
   Heart,
   Minus,
   Plus,
-  RotateCw,
-  Ruler,
-  Search,
   ShoppingBag,
   Star,
   Trash2,
@@ -48,14 +46,29 @@ import {
   ImageMagnifier,
   MediaFrame,
 } from "@/shared/ui";
+import { CustomerReviewsShowcase } from "./CustomerReviewsShowcase";
 import {
   FlyingHeartConstellation,
   type FlyingHeartData,
 } from "./FlyingHeartConstellation";
 import { FlyingWaveBag, type FlyingWaveBagData } from "./FlyingWaveBag";
-import { ThreeBagDrop, type BagAnimPhase } from "./ThreeBagDrop";
-import { ThreeHangerRail } from "./ThreeHangerRail";
-import { ThreeInspectModel } from "./ThreeInspectModel";
+import type { BagAnimPhase } from "./ThreeBagDrop";
+import { buildShowcaseViews } from "../model/showcase-views";
+
+const ThreeHangerRail = dynamic(
+  () => import("./ThreeHangerRail").then((mod) => mod.ThreeHangerRail),
+  { ssr: false },
+);
+
+const ThreeInspectModel = dynamic(
+  () => import("./ThreeInspectModel").then((mod) => mod.ThreeInspectModel),
+  { ssr: false },
+);
+
+const ThreeBagDrop = dynamic(
+  () => import("./ThreeBagDrop").then((mod) => mod.ThreeBagDrop),
+  { ssr: false },
+);
 
 export interface CategoryRailExperienceProps {
   collection: CategoryRailCollection;
@@ -209,7 +222,6 @@ interface QuickInspectShowcaseProps {
  */
 function QuickInspectShowcase({
   item,
-  index,
   collectionTitle,
   product,
   hideStageImage = false,
@@ -235,8 +247,24 @@ function QuickInspectShowcase({
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
-  const [inspectMode, setInspectMode] = useState<"3d" | "magnifier">("3d");
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [inspectMode, setInspectMode] = useState<"image" | "3d">("image");
+  const [showReviews, setShowReviews] = useState(false);
+  const reviewsAnchorRef = useRef<HTMLDivElement>(null);
+
+  const handleToggleReviews = () => {
+    setShowReviews((prev) => {
+      const next = !prev;
+      if (next) {
+        requestAnimationFrame(() => {
+          reviewsAnchorRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        });
+      }
+      return next;
+    });
+  };
 
   const hasHydrated = useHasHydrated();
   const wishlistIds = useWishlistStore((state) => state.productIds);
@@ -393,10 +421,20 @@ function QuickInspectShowcase({
   };
 
   const specRows = product?.attributes ?? [];
-  const currentMagnifierImage =
-    activeImageIdx > 0
-      ? (galleryImages[activeImageIdx] ?? variantRealImage)
-      : variantRealImage;
+  const showcaseViews = useMemo(
+    () =>
+      buildShowcaseViews({
+        item,
+        product,
+        primaryImage: variantRealImage,
+      }),
+    [item, product, variantRealImage],
+  );
+  const safeViewIdx = Math.min(
+    activeImageIdx,
+    Math.max(0, showcaseViews.length - 1),
+  );
+  const currentShowcaseView = showcaseViews[safeViewIdx] ?? showcaseViews[0];
 
   return (
     <motion.section
@@ -415,145 +453,225 @@ function QuickInspectShowcase({
       <Container>
         {/* Main Quick-Inspect Layout: 360° 3D / Real Fabric Magnifier | Dark Editorial Card | 3D OMNI Bag */}
         <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Left: Transparent 360° 3D Model OR Real Image Optical Magnifier */}
+          {/* Left: Clean Studio Image (like classic view) OR 3D Model + Creative Showcase Strip */}
           <div className="flex flex-col items-center justify-center lg:col-span-6">
+            {/* Heading shown ONLY when 3D option is active */}
+            <AnimatePresence>
+              {inspectMode === "3d" && (
+                <motion.div
+                  key="3d-stage-heading"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22 }}
+                  className="mb-2 text-center"
+                >
+                  <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.2em] text-fg-muted">
+                    360° Interactive Studio · Drag to rotate
+                  </p>
+                  <h3 className="mt-0.5 font-serif text-xl font-medium tracking-tight text-fg sm:text-2xl">
+                    Imagine your product in 3D
+                  </h3>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <div
               ref={stageRef}
               className="relative flex h-[340px] w-[280px] items-center justify-center sm:h-[390px] sm:w-[330px] lg:h-[420px] lg:w-[360px]"
             >
               {hideStageImage ? null : inspectMode === "3d" ? (
-                <ThreeInspectModel
-                  colorSrc={activeColorSrc}
-                  variantKey={variantKey}
-                  sizeScale={sizeScale}
-                  glbSrc={item.glbSrc}
-                />
+                <motion.div
+                  key="3d-model-stage"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.28 }}
+                  className="h-full w-full"
+                >
+                  <ThreeInspectModel
+                    colorSrc={activeColorSrc}
+                    variantKey={variantKey}
+                    sizeScale={sizeScale}
+                    glbSrc={item.glbSrc}
+                  />
+                </motion.div>
               ) : (
                 <motion.div
-                  key="real-magnifier-view"
-                  initial={{ opacity: 0, scale: 0.96 }}
+                  key={`image-stage-${currentShowcaseView?.id ?? "default"}`}
+                  initial={{ opacity: 0, scale: 0.98 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.22 }}
                   className="w-[260px] sm:w-[310px]"
                 >
-                  <ImageMagnifier
-                    src={currentMagnifierImage.src}
-                    alt={currentMagnifierImage.alt}
-                    priority
-                    className="bg-transparent"
-                  />
+                  {currentShowcaseView && (
+                    <ImageMagnifier
+                      src={currentShowcaseView.src}
+                      alt={currentShowcaseView.alt}
+                      priority
+                      className="bg-transparent"
+                    />
+                  )}
                 </motion.div>
               )}
             </div>
 
-            {/* Studio floor shadow (no box/background around the 3D garment) */}
+            {/* Studio floor shadow */}
             <div
               aria-hidden="true"
               className="mt-1 h-3 w-44 rounded-full bg-neutral-950/12 blur-md sm:w-56"
             />
 
-            {/* Magnifier Toggle & Real Image Thumbnails */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() =>
-                  setInspectMode((prev) =>
-                    prev === "3d" ? "magnifier" : "3d",
-                  )
-                }
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-pill border px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.14em] shadow-sm transition-all",
-                  inspectMode === "magnifier"
-                    ? "border-accent bg-accent text-accent-fg"
-                    : "border-border-strong bg-surface-elevated text-fg hover:border-fg",
-                )}
-              >
-                {inspectMode === "3d" ? (
-                  <>
-                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Inspect Real Fabric</span>
-                  </>
-                ) : (
-                  <>
-                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Back to 360° 3D</span>
-                  </>
-                )}
-              </button>
+            {/* Creative Compact Showcase Strip (3-4 View Options + Last 3D Option) */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+              {showcaseViews.map((view, idx) => {
+                const isActive =
+                  inspectMode === "image" && safeViewIdx === idx;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveImageIdx(idx);
+                      setInspectMode("image");
+                    }}
+                    aria-label={`View ${view.label} (${view.indexLabel})`}
+                    aria-pressed={isActive}
+                    className={cn(
+                      "group relative flex h-14 w-12 flex-col items-center justify-end overflow-hidden rounded-xl border transition-all duration-200 sm:h-[62px] sm:w-[52px]",
+                      isActive
+                        ? "-translate-y-0.5 border-fg bg-surface-elevated shadow-[0_10px_24px_rgba(15,15,14,0.12)]"
+                        : "border-border/80 bg-surface-elevated/60 opacity-75 hover:-translate-y-0.5 hover:border-border-strong hover:opacity-100",
+                    )}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="quick-inspect-active-frame"
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 30,
+                        }}
+                        className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-fg"
+                      />
+                    )}
 
-              {inspectMode === "magnifier" && galleryImages.length > 1 && (
-                <div className="flex items-center gap-1.5 rounded-pill border border-border bg-surface-elevated/90 px-2 py-1 shadow-sm">
-                  {galleryImages.map((img, idx) => (
-                    <button
-                      key={img.id}
-                      type="button"
-                      onClick={() => setActiveImageIdx(idx)}
-                      aria-label={`View real photo ${idx + 1}`}
+                    <div className="relative h-full w-full overflow-hidden">
+                      <AppImage
+                        src={view.src}
+                        alt={view.alt}
+                        fill
+                        sizes="64px"
+                        className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+
+                    {/* Floating micro-index */}
+                    <span
                       className={cn(
-                        "relative h-8 w-8 overflow-hidden rounded-full border transition-all",
-                        activeImageIdx === idx
-                          ? "border-fg ring-1 ring-fg"
-                          : "border-transparent opacity-65 hover:opacity-100",
+                        "pointer-events-none absolute top-1 left-1 rounded-sm px-1 font-mono text-[8px] font-semibold tracking-wider transition-colors",
+                        isActive
+                          ? "bg-fg text-bg"
+                          : "bg-bg/85 text-fg-muted",
                       )}
                     >
-                      <AppImage
-                        src={img.src}
-                        alt={img.alt}
-                        fill
-                        sizes="32px"
-                        className="object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                      {view.indexLabel}
+                    </span>
 
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted">
-              {inspectMode === "3d"
-                ? "Drag to rotate 360° · Click magnifier for real fabric zoom"
-                : "Hover photo to magnify fabric weave · Click zoom icon for full view"}
-            </p>
+                    {/* Hover/active bottom micro-label */}
+                    <span
+                      className={cn(
+                        "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-bg/95 via-bg/80 to-transparent py-0.5 text-center font-mono text-[8px] font-medium uppercase tracking-wider text-fg transition-opacity",
+                        isActive
+                          ? "opacity-100"
+                          : "opacity-0 group-hover:opacity-100",
+                      )}
+                    >
+                      {view.label}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <span
+                aria-hidden="true"
+                className="mx-0.5 h-8 w-px bg-border-strong/60"
+              />
+
+              {/* Last Option: Interactive 3D Studio Tile */}
+              <button
+                type="button"
+                onClick={() => setInspectMode("3d")}
+                aria-label="Imagine your product in 3D"
+                aria-pressed={inspectMode === "3d"}
+                className={cn(
+                  "group relative flex h-14 w-14 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border transition-all duration-200 sm:h-[62px] sm:w-[60px]",
+                  inspectMode === "3d"
+                    ? "-translate-y-0.5 border-fg bg-neutral-950 text-white shadow-[0_12px_28px_rgba(15,15,14,0.22)]"
+                    : "border-border-strong/80 bg-surface-elevated/90 text-fg hover:-translate-y-0.5 hover:border-fg hover:bg-neutral-950 hover:text-white",
+                )}
+              >
+                {inspectMode === "3d" && (
+                  <motion.span
+                    layoutId="quick-inspect-active-frame"
+                    transition={{
+                      type: "spring",
+                      stiffness: 380,
+                      damping: 30,
+                    }}
+                    className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-fg"
+                  />
+                )}
+                {/* Isometric 3D Cube + 360° Orbit SVG */}
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5 transition-transform duration-300 group-hover:scale-110"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3.5L18.5 7.25V14.75L12 18.5L5.5 14.75V7.25L12 3.5Z" />
+                  <path d="M12 11L18.5 7.25" />
+                  <path d="M12 11L5.5 7.25" />
+                  <path d="M12 11V18.5" />
+                  <path
+                    d="M3.5 16.5C2.5 17.5 3.8 20.5 12 20.5C20.2 20.5 21.5 17.5 20.5 16.5"
+                    strokeOpacity={0.55}
+                    strokeWidth={1.25}
+                  />
+                </svg>
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.16em]">
+                  3D
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Right: Dark #0a0a0a Editorial Quick-Inspect Card */}
           <div className="relative flex flex-col items-center lg:col-span-6 lg:items-start">
             <div className="w-full max-w-[590px] rounded-lg border border-white/12 bg-[#0a0a0a] p-6 text-white shadow-[0_32px_72px_rgba(0,0,0,0.34)] sm:p-8">
-              {/* Top Eyebrow + Stock Badge + Close */}
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex flex-col gap-2">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">
-                    Quick Inspect · Piece {String(index + 1).padStart(2, "0")} ·{" "}
-                    {collectionTitle}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em]",
-                        activeVariant && !activeVariant.available
-                          ? "border-amber-400/25 bg-amber-400/10 text-amber-300"
-                          : "border-emerald-400/25 bg-emerald-400/10 text-emerald-400",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          activeVariant && !activeVariant.available
-                            ? "bg-amber-400"
-                            : "bg-emerald-400",
-                        )}
-                      />
-                      {activeVariant && !activeVariant.available
-                        ? "Out of Stock"
-                        : "In Stock"}
-                    </span>
-                    {item.badge && (
-                      <span className="inline-flex items-center rounded-pill border border-white/15 bg-white/[0.06] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white/80">
-                        {item.badge}
-                      </span>
+              {/* Top Stock Badge + Close */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-pill border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em]",
+                      activeVariant && !activeVariant.available
+                        ? "border-amber-400/25 bg-amber-400/10 text-amber-300"
+                        : "border-emerald-400/25 bg-emerald-400/10 text-emerald-400",
                     )}
-                  </div>
+                  >
+                    {activeVariant && !activeVariant.available
+                      ? "Out of Stock"
+                      : "In Stock"}
+                  </span>
+                  {item.badge && (
+                    <span className="inline-flex items-center rounded-pill border border-white/15 bg-white/[0.06] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-white/80">
+                      {item.badge}
+                    </span>
+                  )}
                 </div>
 
                 <button
@@ -597,18 +715,23 @@ function QuickInspectShowcase({
 
                 <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
                   {product?.rating != null && (
-                    <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-white/95 tabular-nums">
+                    <button
+                      type="button"
+                      onClick={handleToggleReviews}
+                      aria-expanded={showReviews}
+                      className="group inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 font-sans text-xs font-medium text-white/95 tabular-nums transition-colors hover:bg-white/10"
+                    >
                       <Star
                         className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
                         aria-hidden="true"
                       />
                       <span>{product.rating.toFixed(1)}</span>
                       {product.reviewCount != null && (
-                        <span className="text-white/50">
+                        <span className="text-white/55 underline decoration-white/25 underline-offset-2 transition-colors group-hover:text-white/85 group-hover:decoration-white/60">
                           ({product.reviewCount} reviews)
                         </span>
                       )}
-                    </span>
+                    </button>
                   )}
                   {activeVariant && (
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
@@ -617,34 +740,6 @@ function QuickInspectShowcase({
                   )}
                 </div>
               </div>
-
-              {/* Craft / Material Highlight Pills */}
-              {(product?.craftNote ||
-                (product?.tags && product.tags.length > 0)) && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {product?.craftNote && (
-                    <span className="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/[0.06] px-2.5 py-0.5 font-sans text-[11px] text-white/85">
-                      <Check
-                        className="h-3 w-3 text-white/60"
-                        aria-hidden="true"
-                      />
-                      {product.craftNote}
-                    </span>
-                  )}
-                  {product?.tags.slice(0, 3).map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 rounded-pill border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-sans text-[11px] text-white/70 capitalize"
-                    >
-                      <Check
-                        className="h-2.5 w-2.5 text-white/50"
-                        aria-hidden="true"
-                      />
-                      {tag.replace(/-/g, " ")}
-                    </span>
-                  ))}
-                </div>
-              )}
 
               {/* Full Editorial Description */}
               <p className="mt-3.5 font-sans text-[13px] leading-relaxed text-white/72">
@@ -693,23 +788,13 @@ function QuickInspectShowcase({
                       <div key={group.id}>
                         <div className="mb-2 flex items-center justify-between">
                           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">
-                            {group.name}
+                            {group.id === "size" ? "Select Size" : group.name}
                             {isSwatchGroup && selectedVal ? (
                               <span className="ml-1.5 font-sans text-xs font-medium normal-case tracking-normal text-white/90">
                                 : {selectedVal.label}
                               </span>
                             ) : null}
                           </span>
-                          {group.id === "size" && (
-                            <button
-                              type="button"
-                              onClick={() => setSizeGuideOpen((prev) => !prev)}
-                              className="inline-flex items-center gap-1 font-sans text-[11px] text-white/55 underline underline-offset-4 transition-colors hover:text-white"
-                            >
-                              <Ruler className="h-3 w-3" aria-hidden="true" />
-                              <span>Size Guide</span>
-                            </button>
-                          )}
                         </div>
 
                         {isSelectGroup ? (
@@ -787,6 +872,20 @@ function QuickInspectShowcase({
                                 );
                               }
 
+                              const chestInches =
+                                group.id === "size"
+                                  ? ({
+                                      xs: "36",
+                                      s: "38",
+                                      m: "40",
+                                      l: "42",
+                                      xl: "44",
+                                      xxl: "46",
+                                    } as Record<string, string>)[
+                                      val.id.toLowerCase()
+                                    ]
+                                  : undefined;
+
                               return (
                                 <button
                                   key={val.id}
@@ -808,7 +907,11 @@ function QuickInspectShowcase({
                                       "cursor-not-allowed opacity-35 line-through hover:border-white/15",
                                   )}
                                 >
-                                  <span>{val.label}</span>
+                                  <span>
+                                    {chestInches
+                                      ? `${val.label} (${chestInches})`
+                                      : val.label}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -817,11 +920,6 @@ function QuickInspectShowcase({
                         {group.id === "size" && product.fitNote && (
                           <p className="mt-2 font-sans text-[11px] text-white/50">
                             {product.fitNote}
-                          </p>
-                        )}
-                        {group.id === "size" && sizeGuideOpen && (
-                          <p className="mt-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-mono text-[10px] text-white/75">
-                            Chest (in): S 38 · M 40 · L 42 · XL 44 · XXL 46
                           </p>
                         )}
                       </div>
@@ -959,6 +1057,18 @@ function QuickInspectShowcase({
               />
             </div>
           </div>
+        </div>
+
+        {/* SECTION 2B: Dedicated Customer Reviews Showcase (mounted on demand from details card) */}
+        <div ref={reviewsAnchorRef} className="scroll-mt-24">
+          {showReviews && (
+            <CustomerReviewsShowcase
+              item={item}
+              product={product}
+              collectionTitle={collectionTitle}
+              eagerReveal
+            />
+          )}
         </div>
       </Container>
 
@@ -1334,7 +1444,7 @@ export function CategoryRailExperience({
               ease: [0.22, 1, 0.36, 1],
             }}
             onAnimationComplete={() => setFlyingGarment(null)}
-            className="pointer-events-none absolute top-0 left-0 z-50 h-[370px] w-[310px]"
+            className="pointer-events-none absolute top-0 left-0 z-30 h-[370px] w-[310px]"
           >
             <AppImage
               src={flyingGarment.src}

@@ -27,4 +27,7 @@ Before marking a phase complete:
 3. `npx vitest run` → all unit & component tests pass
 4. `npx playwright test` (Phase 6) → all E2E journeys pass
 5. `npm run build` → clean production build
+6. **3D Asset Topology Gate (`.glb`):** `0` welded boundary edges (holes), `0` non-manifold edges, `0` winding conflicts, outward signed volume (`> 0`), baked unit `NORMAL` attributes, no unused embedded textures, target `< 500 KB`.
+7. **Image Asset Budget Gate (`.webp`/`.avif`):** product cutouts `< 200 KB` on disk and right-sized for rendered dimensions.
+8. **Production Memory Check:** verify tab memory and FPS on `npm run build && npm start` (not `npm run dev`) after browsing batches, toggling 3D, and opening/closing reviews.
 

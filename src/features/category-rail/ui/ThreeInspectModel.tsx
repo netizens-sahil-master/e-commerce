@@ -14,6 +14,7 @@ import {
 import {
   createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
+  getCachedGlbTemplate,
 } from "../lib/three-garment.utils";
 
 export interface ThreeInspectModelProps {
@@ -54,24 +55,20 @@ export function ThreeInspectModel({
 
   const prevVariantRef = useRef(variantKey);
 
-  // Trigger 180° evaporate-turn when variant (size or colour) changes
+  // Trigger 360° turn when variant (size or colour) changes
   useEffect(() => {
     stateRef.current.colorSrc = colorSrc;
     stateRef.current.targetSizeScale = sizeScale;
+    stateRef.current.pendingTexture = null;
 
     let cancelled = false;
-    getGarmentFabricTexture(colorSrc)
-      .then((result) => {
-        if (!cancelled) {
-          stateRef.current.pendingTexture = result;
+    void Promise.allSettled([getGarmentFabricTexture(colorSrc)]).then(
+      ([outcome]) => {
+        if (!cancelled && outcome.status === "fulfilled") {
+          stateRef.current.pendingTexture = outcome.value;
         }
-      })
-      .catch((error: unknown) => {
-        console.warn(
-          "[ThreeInspectModel] Failed to preload variant texture:",
-          error,
-        );
-      });
+      },
+    );
 
     if (prevVariantRef.current !== variantKey) {
       prevVariantRef.current = variantKey;
@@ -102,7 +99,7 @@ export function ThreeInspectModel({
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
     container.appendChild(renderer.domElement);
@@ -150,18 +147,6 @@ export function ThreeInspectModel({
     });
     const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
 
-    const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1c1c1c,
-      roughness: 0.9,
-      metalness: 0.02,
-      bumpMap: bumpTex,
-      bumpScale: 0.012,
-      side: THREE.DoubleSide,
-      transparent: false,
-      depthWrite: true,
-      opacity: 1,
-    });
-
     let isDisposed = false;
 
     const applyFabricTexture = (texResult: GarmentFabricTextureResult) => {
@@ -170,31 +155,28 @@ export function ThreeInspectModel({
       shaderHandle.setBackMap(texResult.backMap);
       fabricMat.sheenColor.copy(texResult.sheenColor);
       fabricMat.needsUpdate = true;
-
-      coreMat.color.copy(texResult.dominantColor);
-      coreMat.sheenColor.copy(texResult.sheenColor);
-      coreMat.needsUpdate = true;
     };
 
-    getGarmentFabricTexture(stateRef.current.colorSrc)
-      .then((result) => {
-        if (!isDisposed) {
-          applyFabricTexture(result);
-        }
-      })
-      .catch((error: unknown) => {
-        console.warn(
-          "[ThreeInspectModel] Failed to load initial garment texture:",
-          error,
-        );
-      });
+    void Promise.allSettled([
+      getGarmentFabricTexture(stateRef.current.colorSrc),
+    ]).then(([outcome]) => {
+      if (!isDisposed && outcome.status === "fulfilled") {
+        applyFabricTexture(outcome.value);
+      }
+    });
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
+    const customGeometriesToDispose: THREE.BufferGeometry[] = [];
+    const resolvedGlbSrc = glbSrc || DEFAULT_GARMENT_GLB_SRC;
+
+    const mountModel = (
+      rawModel: THREE.Object3D,
+      precomputedCenterZ?: number,
+    ) => {
       if (isDisposed) return;
-      const model = gltf.scene;
-      const lights: THREE.Object3D[] = [];
+      const model = new THREE.Group();
+      model.add(rawModel);
 
+      const lights: THREE.Object3D[] = [];
       model.traverse((obj) => {
         if (obj instanceof THREE.Light) {
           obj.intensity = 0;
@@ -205,28 +187,54 @@ export function ThreeInspectModel({
       });
       for (const l of lights) l.removeFromParent();
 
+      model.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
       const normScale = size.y > 0 ? 1.88 / size.y : 1;
       model.scale.setScalar(normScale);
 
+      model.updateMatrixWorld(true);
       const sBox = new THREE.Box3().setFromObject(model);
       const sCenter = new THREE.Vector3();
       sBox.getCenter(sCenter);
       model.position.sub(sCenter);
 
-      const localCenterZ = applyContinuousGarmentUvs(model);
+      const localCenterZ =
+        precomputedCenterZ !== undefined
+          ? precomputedCenterZ
+          : applyContinuousGarmentUvs(model, { cloneGeometry: false });
       shaderHandle.setCenterZ(localCenterZ);
       modelGroup.add(model);
+    };
 
-      // Solid inner lining core to guarantee zero holes
-      const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
-      coreGeo.scale(1, 1, 0.34);
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.position.set(0, -0.02, 0);
-      modelGroup.add(coreMesh);
-    });
+    if (resolvedGlbSrc === DEFAULT_GARMENT_GLB_SRC) {
+      void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+        if (isDisposed || outcome.status !== "fulfilled") return;
+        const normalizedTemplate = outcome.value;
+        const clone = normalizedTemplate.clone(true);
+        const centerZ =
+          typeof normalizedTemplate.userData.localCenterZ === "number"
+            ? (normalizedTemplate.userData.localCenterZ as number)
+            : 0;
+        mountModel(clone, centerZ);
+      });
+    } else {
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load(resolvedGlbSrc, (gltf) => {
+        gltf.scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.geometry) {
+            if (isDisposed) {
+              obj.geometry.dispose();
+            } else {
+              customGeometriesToDispose.push(obj.geometry);
+            }
+          }
+        });
+        if (isDisposed) return;
+        mountModel(gltf.scene);
+      });
+    }
 
     // Pointer 360° Drag-to-Orbit handlers
     const canvas = renderer.domElement;
@@ -279,9 +287,34 @@ export function ThreeInspectModel({
     window.addEventListener("resize", handleResize);
 
     let rafId = 0;
+    let isInView = true;
+    let isTabVisible = !document.hidden;
     const clock = new THREE.Clock();
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const syncLoop = () => {
+      if (isDisposed) return;
+      if (isInView && isTabVisible) {
+        if (rafId === 0) {
+          clock.getDelta();
+          rafId = requestAnimationFrame(animate);
+        }
+      } else {
+        stopLoop();
+      }
+    };
+
     const animate = () => {
+      if (isDisposed || !isInView || !isTabVisible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.025);
       const st = stateRef.current;
@@ -315,22 +348,42 @@ export function ThreeInspectModel({
       renderer.render(scene, camera);
     };
 
-    animate();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isInView = entries[0]?.isIntersecting ?? true;
+        syncLoop();
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoop();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    syncLoop();
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
       canvas.removeEventListener("pointerdown", handlePointerDown);
       canvas.removeEventListener("pointermove", handlePointerMove);
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointercancel", handlePointerUp);
+      for (const geo of customGeometriesToDispose) {
+        geo.dispose();
+      }
       bumpTex.dispose();
       fallbackTex.dispose();
       fabricMat.dispose();
-      coreMat.dispose();
       envRenderTarget.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
       }

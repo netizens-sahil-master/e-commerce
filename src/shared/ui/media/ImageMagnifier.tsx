@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type MouseEvent } from "react";
+import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { ZoomIn } from "lucide-react";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import { animationConfig } from "@/shared/animations";
@@ -17,6 +17,8 @@ export interface ImageMagnifierProps {
   alt: string;
   priority?: boolean;
   className?: string;
+  imageClassName?: string;
+  imageStyle?: CSSProperties;
 }
 
 const LOUPE_SIZE = 136;
@@ -30,6 +32,8 @@ export function ImageMagnifier({
   alt,
   priority = false,
   className,
+  imageClassName,
+  imageStyle,
 }: ImageMagnifierProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -81,7 +85,11 @@ export function ImageMagnifier({
             quality={95}
             sizes="(max-width: 1024px) 100vw, 720px"
             draggable={false}
-            className="select-none transition-transform duration-500 ease-out"
+            style={imageStyle}
+            className={cn(
+              "select-none transition-transform duration-500 ease-out",
+              imageClassName,
+            )}
           />
         </MediaFrame>
 
@@ -115,7 +123,8 @@ export function ImageMagnifier({
                 fill
                 quality={95}
                 sizes="900px"
-                className="object-cover"
+                style={imageStyle}
+                className={cn("object-cover", imageClassName)}
               />
             </div>
           </motion.div>

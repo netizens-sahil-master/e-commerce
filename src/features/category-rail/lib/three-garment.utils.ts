@@ -1,7 +1,45 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { applyContinuousGarmentUvs } from "./three-garment-texture";
 
-export const DEFAULT_GARMENT_GLB_SRC = "/media/products/product1.glb";
+export const DEFAULT_GARMENT_GLB_SRC = "/media/products/garment-base.glb";
+
+export interface DeviceRenderTier {
+  isLowEnd: boolean;
+  maxPixelRatio: number;
+  enableShadows: boolean;
+  idleFrameIntervalMs: number;
+}
+
+/**
+ * Classifies client hardware once (SSR-safe) so old/low-RAM phones stay smooth
+ * without degrading desktop or modern mobile visual quality.
+ */
+export function getDeviceRenderTier(): DeviceRenderTier {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return {
+      isLowEnd: false,
+      maxPixelRatio: 1.25,
+      enableShadows: true,
+      idleFrameIntervalMs: 33,
+    };
+  }
+
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const lowMemory =
+    typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
+  const lowCores =
+    typeof nav.hardwareConcurrency === "number" &&
+    nav.hardwareConcurrency <= 4;
+  const isLowEnd = lowMemory || lowCores;
+
+  return {
+    isLowEnd,
+    maxPixelRatio: isLowEnd ? 1.25 : 1.5,
+    enableShadows: !isLowEnd,
+    idleFrameIntervalMs: 0,
+  };
+}
 
 let cachedTemplatePromise: Promise<THREE.Group> | null = null;
 
@@ -130,6 +168,12 @@ export function normalizeGlbScene(
   sceneRoot.position.x -= scaledCenter.x;
   sceneRoot.position.z -= scaledCenter.z;
   sceneRoot.position.y -= scaledBox.max.y + collarOffsetY;
+
+  // Bake continuous planar UVs once on the shared template geometry (zero per-rig cloning)
+  const localCenterZ = applyContinuousGarmentUvs(sceneRoot, {
+    cloneGeometry: false,
+  });
+  sceneRoot.userData.localCenterZ = localCenterZ;
 
   return sceneRoot;
 }
