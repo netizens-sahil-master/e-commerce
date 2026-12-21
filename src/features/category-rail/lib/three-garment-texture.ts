@@ -414,7 +414,8 @@ export function applyContinuousGarmentUvs(
 
 /**
  * Configures a MeshPhysicalMaterial to smoothly blend Front and Back textures per-pixel
- * across the side seams without any UV-cut or triangle-splitting artifacts.
+ * across the side seams without any UV-cut or triangle-splitting artifacts,
+ * with optional GPU-only bottom-hem breeze/wind flutter.
  */
 export function attachFrontBackGarmentShader(
   material: THREE.MeshPhysicalMaterial,
@@ -423,23 +424,67 @@ export function attachFrontBackGarmentShader(
 ): {
   setBackMap: (tex: THREE.Texture) => void;
   setCenterZ: (z: number) => void;
+  setBounds: (minY: number, maxY: number) => void;
+  setWindParams: (time: number, wind: number, strength: number, phase: number) => void;
 } {
   const backMapUniform = { value: initialBackMap };
   const centerZUniform = { value: centerZ };
+  const minYUniform = { value: -0.8 };
+  const maxYUniform = { value: 0.8 };
+  const timeUniform = { value: 0 };
+  const windUniform = { value: 0 };
+  const windStrengthUniform = { value: 0 };
+  const phaseUniform = { value: 0 };
 
-  material.customProgramCacheKey = () => "omni-garment-front-back-v1";
+  material.customProgramCacheKey = () => "omni-garment-front-back-v2";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBackMap = backMapUniform;
     shader.uniforms.uCenterZ = centerZUniform;
+    shader.uniforms.uMinY = minYUniform;
+    shader.uniforms.uMaxY = maxYUniform;
+    shader.uniforms.uTime = timeUniform;
+    shader.uniforms.uWind = windUniform;
+    shader.uniforms.uWindStrength = windStrengthUniform;
+    shader.uniforms.uPhase = phaseUniform;
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vGarmentLocalPos;",
+        `#include <common>
+uniform float uMinY;
+uniform float uMaxY;
+uniform float uTime;
+uniform float uWind;
+uniform float uWindStrength;
+uniform float uPhase;
+varying vec3 vGarmentLocalPos;`,
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvGarmentLocalPos = position;",
+        `#include <begin_vertex>
+vGarmentLocalPos = position;
+if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
+  float spanY = max(0.001, uMaxY - uMinY);
+  // 0.0 pinned at hanger shoulders, 1.0 flowing freely at the bottom hem
+  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
+  float hemWeight = pow(hangT, 1.85);
+  float normX = transformed.x / spanY;
+
+  float waveA = sin(uTime * 1.85 + uPhase + normX * 4.2 + hangT * 2.4);
+  float waveB = sin(uTime * 3.15 - uPhase * 0.68 + normX * 7.4 - hangT * 3.2) * 0.42;
+  float gust = 0.62 + 0.38 * sin(uTime * 0.72 + uPhase * 0.55);
+  float flutter = (waveA + waveB) * gust * uWindStrength;
+
+  float windClamped = clamp(uWind, -1.8, 1.8);
+  float zGust = sin(uTime * 4.4 + normX * 5.2 + uPhase) * abs(windClamped) * 0.048;
+  float zDisp = (flutter * 0.036 + zGust) * spanY * hemWeight;
+  float xDisp = (windClamped * 0.055 + cos(uTime * 1.42 + uPhase + hangT * 2.0) * 0.015 * uWindStrength) * spanY * hemWeight;
+  float yLift = abs(zDisp) * 0.14;
+
+  transformed.z += zDisp;
+  transformed.x += xDisp;
+  transformed.y += yLift;
+}`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -464,6 +509,100 @@ export function attachFrontBackGarmentShader(
     },
     setCenterZ: (z: number) => {
       centerZUniform.value = z;
+    },
+    setBounds: (minY: number, maxY: number) => {
+      minYUniform.value = minY;
+      maxYUniform.value = maxY;
+    },
+    setWindParams: (
+      time: number,
+      wind: number,
+      strength: number,
+      phase: number,
+    ) => {
+      timeUniform.value = time;
+      windUniform.value = wind;
+      windStrengthUniform.value = strength;
+      phaseUniform.value = phase;
+    },
+  };
+}
+
+/**
+ * Attaches a lightweight GPU vertex-shader cloth flutter to a hanging photo plane
+ * so hovered/selected garments flow naturally at the bottom hem without CPU vertex loops.
+ */
+export function attachClothFlutterShader(
+  material: THREE.MeshStandardMaterial,
+  minY = -0.89,
+  maxY = 0.89,
+): {
+  setWindParams: (time: number, wind: number, strength: number, phase: number) => void;
+} {
+  const minYUniform = { value: minY };
+  const maxYUniform = { value: maxY };
+  const timeUniform = { value: 0 };
+  const windUniform = { value: 0 };
+  const windStrengthUniform = { value: 0 };
+  const phaseUniform = { value: 0 };
+
+  material.customProgramCacheKey = () => "omni-cloth-flutter-v1";
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uMinY = minYUniform;
+    shader.uniforms.uMaxY = maxYUniform;
+    shader.uniforms.uTime = timeUniform;
+    shader.uniforms.uWind = windUniform;
+    shader.uniforms.uWindStrength = windStrengthUniform;
+    shader.uniforms.uPhase = phaseUniform;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform float uMinY;
+uniform float uMaxY;
+uniform float uTime;
+uniform float uWind;
+uniform float uWindStrength;
+uniform float uPhase;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
+  float spanY = max(0.001, uMaxY - uMinY);
+  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
+  float hemWeight = pow(hangT, 1.9);
+  float normX = transformed.x / spanY;
+
+  float waveA = sin(uTime * 1.9 + uPhase + normX * 4.0 + hangT * 2.3);
+  float waveB = sin(uTime * 3.2 - uPhase * 0.65 + normX * 6.8 - hangT * 3.0) * 0.38;
+  float gust = 0.65 + 0.35 * sin(uTime * 0.78 + uPhase * 0.5);
+  float flutter = (waveA + waveB) * gust * uWindStrength;
+
+  float windClamped = clamp(uWind, -1.6, 1.6);
+  float zGust = sin(uTime * 4.3 + normX * 5.0 + uPhase) * abs(windClamped) * 0.04;
+  float zDisp = (flutter * 0.032 + zGust) * spanY * hemWeight;
+  float xDisp = (windClamped * 0.042 + cos(uTime * 1.48 + uPhase + hangT * 1.9) * 0.012 * uWindStrength) * spanY * hemWeight;
+
+  transformed.z += zDisp;
+  transformed.x += xDisp;
+  transformed.y += abs(zDisp) * 0.12;
+}`,
+      );
+  };
+
+  return {
+    setWindParams: (
+      time: number,
+      wind: number,
+      strength: number,
+      phase: number,
+    ) => {
+      timeUniform.value = time;
+      windUniform.value = wind;
+      windStrengthUniform.value = strength;
+      phaseUniform.value = phase;
     },
   };
 }

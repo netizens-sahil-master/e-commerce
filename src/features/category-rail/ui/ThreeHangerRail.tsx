@@ -7,6 +7,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
 import { HangerRailStageSkeleton } from "./CategoryRailSkeleton";
 import {
+  attachClothFlutterShader,
   attachFrontBackGarmentShader,
   createFallbackFabricTexture,
   getGarmentFabricTexture,
@@ -40,6 +41,8 @@ interface GarmentRig {
   shaderHandle: ReturnType<typeof attachFrontBackGarmentShader>;
   frontPhotoMat: THREE.MeshStandardMaterial;
   backPhotoMat: THREE.MeshStandardMaterial;
+  frontFlutterHandle: ReturnType<typeof attachClothFlutterShader>;
+  backFlutterHandle: ReturnType<typeof attachClothFlutterShader>;
   hoverCanvas: HTMLCanvasElement | null;
   photoTexture: THREE.Texture | null;
   volumeMeshes: THREE.Mesh[];
@@ -50,6 +53,8 @@ interface GarmentRig {
   velX: number;
   swingAngle: number;
   velSwing: number;
+  windImpulse: number;
+  velWind: number;
   entranceDelay: number;
   currentZ: number;
   currentScale: number;
@@ -557,6 +562,15 @@ export function ThreeHangerRail({
       passive: false,
     });
 
+    const reducedMotionQuery = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    );
+    let prefersReducedMotion = reducedMotionQuery.matches;
+    const handleReducedMotionChange = (e: MediaQueryListEvent) => {
+      prefersReducedMotion = e.matches;
+    };
+    reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
+
     const handleResize = () => {
       if (!container) return;
       const nextW = container.clientWidth || window.innerWidth;
@@ -724,6 +738,14 @@ export function ThreeHangerRail({
           const swingTorque = -forceX * 0.0055 - rig.swingAngle * 16;
           rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-3.4 * dt);
           rig.swingAngle += rig.velSwing * dt;
+
+          // Spring-damped wind impulse for bottom-hem cloth lag & billowing
+          const windForce = -forceX * 0.032 - rig.windImpulse * 9.5;
+          rig.velWind = (rig.velWind + windForce * dt) * Math.exp(-3.6 * dt);
+          rig.windImpulse = Math.max(
+            -1.8,
+            Math.min(1.8, rig.windImpulse + rig.velWind * dt),
+          );
         }
 
         const lerpFactor = 0.075;
@@ -831,9 +853,43 @@ export function ThreeHangerRail({
             m.visible = showFront;
           }
 
-          const idleSway = Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.01;
+          const ambientStrength = prefersReducedMotion ? 0 : 1.0;
+          const draftWave =
+            ambientStrength > 0
+              ? Math.sin(elapsed * 0.85 - idx * 0.42) * 0.22 +
+                Math.sin(elapsed * 1.45 + rig.swayPhase) * 0.1
+              : 0;
+          const totalWind = rig.windImpulse + draftWave;
+
+          rig.shaderHandle.setWindParams(
+            elapsed,
+            totalWind,
+            ambientStrength,
+            rig.swayPhase,
+          );
+          if (showFront) {
+            rig.frontFlutterHandle.setWindParams(
+              elapsed,
+              totalWind * 0.65,
+              ambientStrength * 0.72,
+              rig.swayPhase,
+            );
+            rig.backFlutterHandle.setWindParams(
+              elapsed,
+              totalWind * 0.65,
+              ambientStrength * 0.72,
+              rig.swayPhase,
+            );
+          }
+
+          const idleSway =
+            ambientStrength > 0
+              ? Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.016 +
+                draftWave * 0.024
+              : 0;
           rig.swivelGroup.rotation.y = rig.currentRotY;
-          rig.swivelGroup.rotation.z = rig.swingAngle + idleSway;
+          rig.swivelGroup.rotation.z =
+            rig.swingAngle + idleSway + rig.windImpulse * 0.028;
         }
       }
 
@@ -864,6 +920,10 @@ export function ThreeHangerRail({
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
+      reducedMotionQuery.removeEventListener(
+        "change",
+        handleReducedMotionChange,
+      );
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerleave", handlePointerLeave);
       renderer.domElement.removeEventListener("click", handleClick);
@@ -1047,6 +1107,17 @@ export function ThreeHangerRail({
         side: THREE.FrontSide,
       });
 
+      const frontFlutterHandle = attachClothFlutterShader(
+        frontPhotoMat,
+        -0.89,
+        0.89,
+      );
+      const backFlutterHandle = attachClothFlutterShader(
+        backPhotoMat,
+        -0.89,
+        0.89,
+      );
+
       const frontPhotoMesh = new THREE.Mesh(ctx.photoPlaneGeo, frontPhotoMat);
       frontPhotoMesh.position.set(0, -1.07, 0.14);
       frontPhotoMesh.renderOrder = 2;
@@ -1102,6 +1173,8 @@ export function ThreeHangerRail({
         shaderHandle,
         frontPhotoMat,
         backPhotoMat,
+        frontFlutterHandle,
+        backFlutterHandle,
         hoverCanvas: null,
         photoTexture: null,
         volumeMeshes: [],
@@ -1112,6 +1185,8 @@ export function ThreeHangerRail({
         velX: 0,
         swingAngle: -0.16 * dirSign,
         velSwing: 0,
+        windImpulse: -0.22 * dirSign,
+        velWind: 0,
         entranceDelay: 0.1 + Math.min(index, 14) * 0.09,
         currentZ: 0,
         currentScale: 1,
@@ -1128,6 +1203,14 @@ export function ThreeHangerRail({
           typeof normalizedTemplate.userData.localCenterZ === "number"
             ? (normalizedTemplate.userData.localCenterZ as number)
             : 0;
+        const localMinY =
+          typeof normalizedTemplate.userData.localMinY === "number"
+            ? (normalizedTemplate.userData.localMinY as number)
+            : -0.8;
+        const localMaxY =
+          typeof normalizedTemplate.userData.localMaxY === "number"
+            ? (normalizedTemplate.userData.localMaxY as number)
+            : 0.8;
 
         ctx.rigs.forEach((rig) => {
           const coloredClone = normalizedTemplate.clone(true);
@@ -1140,6 +1223,7 @@ export function ThreeHangerRail({
             }
           });
           rig.shaderHandle.setCenterZ(localCenterZ);
+          rig.shaderHandle.setBounds(localMinY, localMaxY);
           rig.garmentGroup.add(coloredClone);
         });
       }
