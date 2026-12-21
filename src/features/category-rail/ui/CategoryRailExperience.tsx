@@ -234,8 +234,14 @@ function QuickInspectShowcase({
   stageRef,
   onClose,
 }: QuickInspectShowcaseProps) {
-  const timersRef = useRef<number[]>([]);
-  const sessionIdRef = useRef(0);
+  const bagTimersRef = useRef<number[]>([]);
+  const bagSessionRef = useRef(0);
+  const heartSessionRef = useRef(0);
+  const flightCounterRef = useRef(0);
+  const activeCartAnimKeyRef = useRef<{
+    productId: string;
+    variantId: string;
+  } | null>(null);
   const activeBagFlightIdRef = useRef<string | null>(null);
   const activeHeartFlightIdRef = useRef<string | null>(null);
   const bagStageRef = useRef<HTMLDivElement>(null);
@@ -351,21 +357,32 @@ function QuickInspectShowcase({
 
   const cartQuantity = cartLine?.quantity ?? 0;
 
-  const resetTransientAnimations = useCallback(() => {
-    sessionIdRef.current += 1;
+  const cancelCartAnimation = useCallback(() => {
+    bagSessionRef.current += 1;
+    activeCartAnimKeyRef.current = null;
     activeBagFlightIdRef.current = null;
-    activeHeartFlightIdRef.current = null;
-    for (const id of timersRef.current) {
+    for (const id of bagTimersRef.current) {
       window.clearTimeout(id);
     }
-    timersRef.current = [];
+    bagTimersRef.current = [];
     setBagPhase("idle");
     setFlyingBag(null);
+  }, []);
+
+  const cancelWishlistAnimation = useCallback(() => {
+    heartSessionRef.current += 1;
+    activeHeartFlightIdRef.current = null;
     setFlyingHeart(null);
   }, []);
 
+  const resetTransientAnimations = useCallback(() => {
+    cancelCartAnimation();
+    cancelWishlistAnimation();
+  }, [cancelCartAnimation, cancelWishlistAnimation]);
+
   // Reset all ephemeral animations when leaving/hiding the route (React <Activity>),
-  // navigating via Header Bag, or entering bfcache.
+  // navigating via Header Bag, entering bfcache, or when the animating item is removed
+  // from anywhere (e.g., CartDrawer / clearCart / wishlist store).
   useEffect(() => {
     const unsubscribeCartTransition = useCartTransitionStore.subscribe(
       (state) => {
@@ -374,15 +391,42 @@ function QuickInspectShowcase({
         }
       },
     );
+    const unsubscribeCartStore = useCartStore.subscribe((state) => {
+      const target = activeCartAnimKeyRef.current;
+      if (!target) return;
+      const stillInCart = state.items.some(
+        (line) =>
+          line.productId === target.productId &&
+          line.variantId === target.variantId &&
+          line.quantity > 0,
+      );
+      if (!stillInCart) {
+        cancelCartAnimation();
+      }
+    });
+    const unsubscribeWishlistStore = useWishlistStore.subscribe((state) => {
+      if (!activeHeartFlightIdRef.current) return;
+      if (!state.productIds.includes(wishlistItemId)) {
+        cancelWishlistAnimation();
+      }
+    });
     const handlePageHide = () => resetTransientAnimations();
     window.addEventListener("pagehide", handlePageHide);
 
     return () => {
       unsubscribeCartTransition();
+      unsubscribeCartStore();
+      unsubscribeWishlistStore();
       window.removeEventListener("pagehide", handlePageHide);
       resetTransientAnimations();
     };
-  }, [pathname, resetTransientAnimations]);
+  }, [
+    pathname,
+    wishlistItemId,
+    resetTransientAnimations,
+    cancelCartAnimation,
+    cancelWishlistAnimation,
+  ]);
 
   const handleAddToBag = () => {
     if (!product || !activeVariant || !activeVariant.available) return;
@@ -390,24 +434,30 @@ function QuickInspectShowcase({
 
     useCartStore.getState().addItem(product.id, activeVariant.id, 1);
 
-    const currentSession = ++sessionIdRef.current;
-    for (const id of timersRef.current) {
+    const currentSession = ++bagSessionRef.current;
+    activeCartAnimKeyRef.current = {
+      productId: product.id,
+      variantId: activeVariant.id,
+    };
+    activeBagFlightIdRef.current = null;
+    setFlyingBag(null);
+    for (const id of bagTimersRef.current) {
       window.clearTimeout(id);
     }
-    timersRef.current = [];
+    bagTimersRef.current = [];
 
     setBagPhase("open");
-    timersRef.current.push(
+    bagTimersRef.current.push(
       window.setTimeout(() => {
-        if (sessionIdRef.current !== currentSession) return;
+        if (bagSessionRef.current !== currentSession) return;
         setBagPhase("dropping");
       }, 360),
       window.setTimeout(() => {
-        if (sessionIdRef.current !== currentSession) return;
+        if (bagSessionRef.current !== currentSession) return;
         setBagPhase("added");
       }, 1180),
       window.setTimeout(() => {
-        if (sessionIdRef.current !== currentSession) return;
+        if (bagSessionRef.current !== currentSession) return;
         const prefersReducedMotion = window.matchMedia(
           "(prefers-reduced-motion: reduce)",
         ).matches;
@@ -419,7 +469,7 @@ function QuickInspectShowcase({
         if (!prefersReducedMotion && sourceEl && targetEl) {
           const srcRect = sourceEl.getBoundingClientRect();
           const dstRect = targetEl.getBoundingClientRect();
-          const flightId = `${product.id}-${Date.now()}`;
+          const flightId = `${product.id}-${++flightCounterRef.current}`;
           activeBagFlightIdRef.current = flightId;
           setFlyingBag({
             id: flightId,
@@ -436,6 +486,7 @@ function QuickInspectShowcase({
           return;
         }
 
+        activeCartAnimKeyRef.current = null;
         setBagPhase("idle");
         window.dispatchEvent(new CustomEvent("omni:bag-landed"));
       }, 1920),
@@ -452,6 +503,7 @@ function QuickInspectShowcase({
   const handleDecrementQty = () => {
     if (!product || !activeVariant) return;
     if (cartQuantity <= 1) {
+      cancelCartAnimation();
       useCartStore.getState().removeItem(product.id, activeVariant.id);
     } else {
       useCartStore
@@ -462,6 +514,7 @@ function QuickInspectShowcase({
 
   const handleRemoveFromBag = () => {
     if (!product || !activeVariant) return;
+    cancelCartAnimation();
     useCartStore.getState().removeItem(product.id, activeVariant.id);
   };
 
@@ -1029,7 +1082,10 @@ function QuickInspectShowcase({
                     const added = useWishlistStore
                       .getState()
                       .toggleItem(wishlistItemId);
-                    if (!added) return;
+                    if (!added) {
+                      cancelWishlistAnimation();
+                      return;
+                    }
 
                     const prefersReducedMotion = window.matchMedia(
                       "(prefers-reduced-motion: reduce)",
@@ -1042,7 +1098,8 @@ function QuickInspectShowcase({
                     if (!prefersReducedMotion && sourceEl && targetEl) {
                       const srcRect = sourceEl.getBoundingClientRect();
                       const dstRect = targetEl.getBoundingClientRect();
-                      const flightId = `${wishlistItemId}-${Date.now()}`;
+                      heartSessionRef.current += 1;
+                      const flightId = `${wishlistItemId}-${++flightCounterRef.current}`;
                       activeHeartFlightIdRef.current = flightId;
                       setFlyingHeart({
                         id: flightId,
@@ -1119,29 +1176,26 @@ function QuickInspectShowcase({
         </div>
       </Container>
 
-      {flyingBag && (
-        <FlyingWaveBag
-          flight={flyingBag}
-          onComplete={(id) => {
-            if (activeBagFlightIdRef.current !== id) return;
-            activeBagFlightIdRef.current = null;
-            setFlyingBag((current) => (current?.id === id ? null : current));
-            window.dispatchEvent(new CustomEvent("omni:bag-landed"));
-          }}
-        />
-      )}
+      <FlyingWaveBag
+        flight={flyingBag}
+        onComplete={(id) => {
+          if (activeBagFlightIdRef.current !== id) return;
+          activeBagFlightIdRef.current = null;
+          activeCartAnimKeyRef.current = null;
+          setFlyingBag((current) => (current?.id === id ? null : current));
+          window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+        }}
+      />
 
-      {flyingHeart && (
-        <FlyingHeartConstellation
-          flight={flyingHeart}
-          onComplete={(id) => {
-            if (activeHeartFlightIdRef.current !== id) return;
-            activeHeartFlightIdRef.current = null;
-            setFlyingHeart((current) => (current?.id === id ? null : current));
-            window.dispatchEvent(new CustomEvent("omni:wishlist-landed"));
-          }}
-        />
-      )}
+      <FlyingHeartConstellation
+        flight={flyingHeart}
+        onComplete={(id) => {
+          if (activeHeartFlightIdRef.current !== id) return;
+          activeHeartFlightIdRef.current = null;
+          setFlyingHeart((current) => (current?.id === id ? null : current));
+          window.dispatchEvent(new CustomEvent("omni:wishlist-landed"));
+        }}
+      />
     </motion.section>
   );
 }
@@ -1170,6 +1224,11 @@ export function CategoryRailExperience({
   const stageTargetRef = useRef<HTMLDivElement>(null);
   const batchTimerRef = useRef<number | null>(null);
   const batchSessionRef = useRef(0);
+  const selectSeqRef = useRef(0);
+  const selectRaf1Ref = useRef<number | null>(null);
+  const selectRaf2Ref = useRef<number | null>(null);
+  const selectScrollTimerRef = useRef<number | null>(null);
+  const garmentFlightCounterRef = useRef(0);
   const pathname = usePathname();
 
   const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
@@ -1193,15 +1252,32 @@ export function CategoryRailExperience({
     return allItems.slice(start, start + batchSize);
   }, [allItems, safeBatchIndex, batchSize]);
 
+  const cancelPendingSelect = useCallback(() => {
+    selectSeqRef.current += 1;
+    if (selectRaf1Ref.current !== null) {
+      window.cancelAnimationFrame(selectRaf1Ref.current);
+      selectRaf1Ref.current = null;
+    }
+    if (selectRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(selectRaf2Ref.current);
+      selectRaf2Ref.current = null;
+    }
+    if (selectScrollTimerRef.current !== null) {
+      window.clearTimeout(selectScrollTimerRef.current);
+      selectScrollTimerRef.current = null;
+    }
+  }, []);
+
   const resetRailAnimations = useCallback(() => {
     batchSessionRef.current += 1;
+    cancelPendingSelect();
     if (batchTimerRef.current !== null) {
       window.clearTimeout(batchTimerRef.current);
       batchTimerRef.current = null;
     }
     setPackingDirection(null);
     setFlyingGarment(null);
-  }, []);
+  }, [cancelPendingSelect]);
 
   useEffect(() => {
     const unsubscribeCartTransition = useCartTransitionStore.subscribe(
@@ -1227,6 +1303,7 @@ export function CategoryRailExperience({
     nextSize?: 5 | 10 | 15,
   ) => {
     if (packingDirection !== null) return;
+    cancelPendingSelect();
     setSelectedIndex(null);
     setHoveredIndex(null);
     setFlyingGarment(null);
@@ -1259,19 +1336,21 @@ export function CategoryRailExperience({
 
   const stepSelection = useCallback(
     (delta: number) => {
+      cancelPendingSelect();
       setSelectedIndex((prev) => {
         if (prev === null) return 0;
         return Math.max(0, Math.min(items.length - 1, prev + delta));
       });
       setFlyingGarment(null);
     },
-    [items.length],
+    [items.length, cancelPendingSelect],
   );
 
   useEffect(() => {
     if (selectedIndex === null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        cancelPendingSelect();
         setSelectedIndex(null);
         setFlyingGarment(null);
       } else if (event.key === "ArrowRight") {
@@ -1284,12 +1363,15 @@ export function CategoryRailExperience({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedIndex, stepSelection]);
+  }, [selectedIndex, stepSelection, cancelPendingSelect]);
 
   const handleSelectGarment = (
     index: number,
     origin?: { x: number; y: number },
   ) => {
+    cancelPendingSelect();
+    const currentSelectSeq = selectSeqRef.current;
+
     const clickedItem = items[index];
     const cRect = containerRef.current?.getBoundingClientRect();
     const startPoint =
@@ -1307,8 +1389,14 @@ export function CategoryRailExperience({
     setHoveredIndex(null);
 
     // Measure exact container-relative destination after Section 2 mounts (scroll-independent!)
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+    selectRaf1Ref.current = window.requestAnimationFrame(() => {
+      selectRaf1Ref.current = null;
+      if (selectSeqRef.current !== currentSelectSeq) return;
+
+      selectRaf2Ref.current = window.requestAnimationFrame(() => {
+        selectRaf2Ref.current = null;
+        if (selectSeqRef.current !== currentSelectSeq) return;
+
         const curCRect = containerRef.current?.getBoundingClientRect();
         const sRect = stageTargetRef.current?.getBoundingClientRect();
         const targetPoint =
@@ -1324,7 +1412,7 @@ export function CategoryRailExperience({
 
         if (clickedItem) {
           setFlyingGarment({
-            id: `${clickedItem.id}-${Date.now()}`,
+            id: `${clickedItem.id}-${++garmentFlightCounterRef.current}`,
             src: clickedItem.cutoutSrc,
             alt: clickedItem.alt,
             from: startPoint,
@@ -1332,7 +1420,9 @@ export function CategoryRailExperience({
           });
         }
 
-        window.setTimeout(() => {
+        selectScrollTimerRef.current = window.setTimeout(() => {
+          selectScrollTimerRef.current = null;
+          if (selectSeqRef.current !== currentSelectSeq) return;
           inspectSectionRef.current?.scrollIntoView({
             behavior: "smooth",
             block: "center",
@@ -1553,6 +1643,7 @@ export function CategoryRailExperience({
             hideStageImage={flyingGarment !== null}
             stageRef={stageTargetRef}
             onClose={() => {
+              cancelPendingSelect();
               setSelectedIndex(null);
               setHoveredIndex(null);
               setFlyingGarment(null);

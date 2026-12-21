@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { buildAerialWaveKeyframes } from "../lib/aerial-wave.utils";
 
 export interface FlyingHeartData {
@@ -13,7 +13,7 @@ export interface FlyingHeartData {
 }
 
 export interface FlyingHeartConstellationProps {
-  flight: FlyingHeartData;
+  flight: FlyingHeartData | null;
   onComplete: (id: string) => void;
 }
 
@@ -72,21 +72,29 @@ export function FlyingHeartConstellation({
 }: FlyingHeartConstellationProps) {
   const cancelledRef = useRef(false);
   const completedRef = useRef(false);
+  const activeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    cancelledRef.current = false;
+    const nextId = flight?.id ?? null;
+    activeIdRef.current = nextId;
+    cancelledRef.current = nextId === null;
     completedRef.current = false;
     return () => {
       cancelledRef.current = true;
     };
-  }, [flight.id]);
+  }, [flight?.id]);
+
+  const flightFromX = flight?.from.x ?? 0;
+  const flightFromY = flight?.from.y ?? 0;
+  const flightToX = flight?.to.x ?? 0;
+  const flightToY = flight?.to.y ?? 0;
 
   const constellationCenter = useMemo(
     () => ({
-      x: flight.from.x - 16,
-      y: flight.from.y - 54,
+      x: flightFromX - 16,
+      y: flightFromY - 54,
     }),
-    [flight.from.x, flight.from.y],
+    [flightFromX, flightFromY],
   );
 
   const particles = useMemo(() => buildHeartConstellationOffsets(), []);
@@ -94,7 +102,7 @@ export function FlyingHeartConstellation({
     () =>
       buildAerialWaveKeyframes({
         from: constellationCenter,
-        to: flight.to,
+        to: { x: flightToX, y: flightToY },
         elementWidth: SINGLE_HEART_SIZE,
         elementHeight: SINGLE_HEART_SIZE,
         steps: WAVE_STEPS,
@@ -111,7 +119,7 @@ export function FlyingHeartConstellation({
         maxRotate: 16,
         fadeStart: 0.85,
       }),
-    [constellationCenter, flight.to],
+    [constellationCenter, flightToX, flightToY],
   );
 
   if (typeof document === "undefined") {
@@ -119,96 +127,110 @@ export function FlyingHeartConstellation({
   }
 
   return createPortal(
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
-    >
-      {/* Stage 1 & 2: Mini hearts burst out, form a large heart silhouette, then converge */}
-      {particles.map((p, idx) => (
+    <AnimatePresence>
+      {flight && (
         <motion.div
-          key={`${flight.id}-p-${idx}`}
-          initial={{
-            x: flight.from.x - p.size / 2,
-            y: flight.from.y - p.size / 2,
-            scale: 0.25,
-            rotate: 0,
-            opacity: 0,
-          }}
-          animate={{
-            x: [
-              flight.from.x - p.size / 2,
-              constellationCenter.x + p.dx * 1.06 - p.size / 2,
-              constellationCenter.x + p.dx - p.size / 2,
-              constellationCenter.x - p.size / 2,
-            ],
-            y: [
-              flight.from.y - p.size / 2,
-              constellationCenter.y + p.dy * 1.06 - p.size / 2,
-              constellationCenter.y + p.dy - p.size / 2,
-              constellationCenter.y - p.size / 2,
-            ],
-            scale: [0.25, 1.05, 1, 0.25],
-            rotate: [0, p.rotate, p.rotate * 0.6, 0],
-            opacity: [0, 1, 1, 0],
-          }}
-          transition={{
-            duration: 0.92,
-            delay: p.delay,
-            times: [0, 0.42, 0.68, 1],
-            ease: [0.22, 1, 0.36, 1],
-          }}
-          style={{ width: p.size, height: p.size }}
-          className="fixed top-0 left-0 will-change-transform"
+          key={flight.id}
+          aria-hidden="true"
+          initial={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 10 }}
+          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
         >
-          <Heart className="h-full w-full fill-rose-400 text-rose-300 drop-shadow-[0_2px_8px_rgba(251,113,133,0.55)]" />
-        </motion.div>
-      ))}
+          {/* Stage 1 & 2: Mini hearts burst out, form a large heart silhouette, then converge */}
+          {particles.map((p, idx) => (
+            <motion.div
+              key={`${flight.id}-p-${idx}`}
+              initial={{
+                x: flight.from.x - p.size / 2,
+                y: flight.from.y - p.size / 2,
+                scale: 0.25,
+                rotate: 0,
+                opacity: 0,
+              }}
+              animate={{
+                x: [
+                  flight.from.x - p.size / 2,
+                  constellationCenter.x + p.dx * 1.06 - p.size / 2,
+                  constellationCenter.x + p.dx - p.size / 2,
+                  constellationCenter.x - p.size / 2,
+                ],
+                y: [
+                  flight.from.y - p.size / 2,
+                  constellationCenter.y + p.dy * 1.06 - p.size / 2,
+                  constellationCenter.y + p.dy - p.size / 2,
+                  constellationCenter.y - p.size / 2,
+                ],
+                scale: [0.25, 1.05, 1, 0.25],
+                rotate: [0, p.rotate, p.rotate * 0.6, 0],
+                opacity: [0, 1, 1, 0],
+              }}
+              transition={{
+                duration: 0.92,
+                delay: p.delay,
+                times: [0, 0.42, 0.68, 1],
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              style={{ width: p.size, height: p.size }}
+              className="fixed top-0 left-0 will-change-transform"
+            >
+              <Heart className="h-full w-full fill-rose-400 text-rose-300 drop-shadow-[0_2px_8px_rgba(251,113,133,0.55)]" />
+            </motion.div>
+          ))}
 
-      {/* Stage 2 -> 3: Single unified heart blooms at center and waves smoothly to Navbar */}
-      <motion.div
-        key={`${flight.id}-carrier`}
-        initial={{
-          x: constellationCenter.x - SINGLE_HEART_SIZE / 2,
-          y: constellationCenter.y - SINGLE_HEART_SIZE / 2,
-          scale: 0.2,
-          rotate: 0,
-          opacity: 0,
-        }}
-        animate={{
-          x: [
-            constellationCenter.x - SINGLE_HEART_SIZE / 2,
-            constellationCenter.x - SINGLE_HEART_SIZE / 2,
-            ...wave.x.slice(1),
-          ],
-          y: [
-            constellationCenter.y - SINGLE_HEART_SIZE / 2,
-            constellationCenter.y - SINGLE_HEART_SIZE / 2,
-            ...wave.y.slice(1),
-          ],
-          scale: [0.2, 1.18, ...wave.scale.slice(1)],
-          rotate: [0, 0, ...wave.rotate.slice(1)],
-          opacity: [0, 1, ...wave.opacity.slice(1)],
-        }}
-        transition={{
-          duration: 1.75,
-          times: [
-            0,
-            0.46,
-            ...wave.x.slice(1).map((_, idx) => 0.46 + ((idx + 1) / WAVE_STEPS) * 0.54),
-          ],
-          ease: "linear",
-        }}
-        onAnimationComplete={() => {
-          if (cancelledRef.current || completedRef.current) return;
-          completedRef.current = true;
-          onComplete(flight.id);
-        }}
-        style={{ width: SINGLE_HEART_SIZE, height: SINGLE_HEART_SIZE }}
-        className="fixed top-0 left-0 will-change-transform"
-      >
-        <Heart className="h-full w-full fill-rose-500 text-white drop-shadow-[0_6px_18px_rgba(244,63,94,0.65)]" />
-      </motion.div>
-    </div>,
+          {/* Stage 2 -> 3: Single unified heart blooms at center and waves smoothly to Navbar */}
+          <motion.div
+            key={`${flight.id}-carrier`}
+            initial={{
+              x: constellationCenter.x - SINGLE_HEART_SIZE / 2,
+              y: constellationCenter.y - SINGLE_HEART_SIZE / 2,
+              scale: 0.2,
+              rotate: 0,
+              opacity: 0,
+            }}
+            animate={{
+              x: [
+                constellationCenter.x - SINGLE_HEART_SIZE / 2,
+                constellationCenter.x - SINGLE_HEART_SIZE / 2,
+                ...wave.x.slice(1),
+              ],
+              y: [
+                constellationCenter.y - SINGLE_HEART_SIZE / 2,
+                constellationCenter.y - SINGLE_HEART_SIZE / 2,
+                ...wave.y.slice(1),
+              ],
+              scale: [0.2, 1.18, ...wave.scale.slice(1)],
+              rotate: [0, 0, ...wave.rotate.slice(1)],
+              opacity: [0, 1, ...wave.opacity.slice(1)],
+            }}
+            transition={{
+              duration: 1.75,
+              times: [
+                0,
+                0.46,
+                ...wave.x.slice(1).map((_, idx) => 0.46 + ((idx + 1) / WAVE_STEPS) * 0.54),
+              ],
+              ease: "linear",
+            }}
+            onAnimationComplete={() => {
+              if (
+                cancelledRef.current ||
+                completedRef.current ||
+                activeIdRef.current !== flight.id
+              ) {
+                return;
+              }
+              completedRef.current = true;
+              onComplete(flight.id);
+            }}
+            style={{ width: SINGLE_HEART_SIZE, height: SINGLE_HEART_SIZE }}
+            className="fixed top-0 left-0 will-change-transform"
+          >
+            <Heart className="h-full w-full fill-rose-500 text-white drop-shadow-[0_6px_18px_rgba(244,63,94,0.65)]" />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
     document.body,
   );
 }
