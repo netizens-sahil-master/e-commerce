@@ -1229,6 +1229,7 @@ export function CategoryRailExperience({
   const selectRaf2Ref = useRef<number | null>(null);
   const selectScrollTimerRef = useRef<number | null>(null);
   const garmentFlightCounterRef = useRef(0);
+  const activeGarmentFlightIdRef = useRef<string | null>(null);
   const pathname = usePathname();
 
   const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
@@ -1254,6 +1255,7 @@ export function CategoryRailExperience({
 
   const cancelPendingSelect = useCallback(() => {
     selectSeqRef.current += 1;
+    activeGarmentFlightIdRef.current = null;
     if (selectRaf1Ref.current !== null) {
       window.cancelAnimationFrame(selectRaf1Ref.current);
       selectRaf1Ref.current = null;
@@ -1411,8 +1413,10 @@ export function CategoryRailExperience({
               };
 
         if (clickedItem) {
+          const flightId = `${clickedItem.id}-${++garmentFlightCounterRef.current}`;
+          activeGarmentFlightIdRef.current = flightId;
           setFlyingGarment({
-            id: `${clickedItem.id}-${++garmentFlightCounterRef.current}`,
+            id: flightId,
             src: clickedItem.cutoutSrc,
             alt: clickedItem.alt,
             from: startPoint,
@@ -1581,49 +1585,60 @@ export function CategoryRailExperience({
         {flyingGarment && (
           <motion.div
             key={flyingGarment.id}
-            initial={{
-              x: flyingGarment.from.x - 155,
-              y: flyingGarment.from.y - 185,
-              scale: 0.72,
-              rotate: -6,
-              opacity: 0.95,
+            initial={{ opacity: 1, y: 0 }}
+            exit={{
+              opacity: 0,
+              y: -14,
+              transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
             }}
-            animate={{
-              x: [
-                flyingGarment.from.x - 155,
-                (flyingGarment.from.x + flyingGarment.to.x) / 2 - 155,
-                flyingGarment.to.x - 155,
-              ],
-              y: [
-                flyingGarment.from.y - 185,
-                Math.min(flyingGarment.from.y, flyingGarment.to.y) - 90,
-                flyingGarment.to.y - 185,
-              ],
-              scale: [0.72, 0.9, 1],
-              rotate: [-6, 3, 0],
-              opacity: 1,
-            }}
-            exit={{ opacity: 0 }}
-            transition={{
-              duration: 1.2,
-              times: [0, 0.45, 1],
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            onAnimationComplete={() => {
-              const completedId = flyingGarment.id;
-              setFlyingGarment((current) =>
-                current?.id === completedId ? null : current,
-              );
-            }}
-            className="pointer-events-none absolute top-0 left-0 z-30 h-[370px] w-[310px]"
+            className="pointer-events-none absolute top-0 left-0 z-30 h-0 w-0"
           >
-            <AppImage
-              src={flyingGarment.src}
-              alt={flyingGarment.alt}
-              fill
-              sizes="310px"
-              className="object-contain drop-shadow-[0_32px_48px_rgba(15,15,14,0.28)]"
-            />
+            <motion.div
+              initial={{
+                x: flyingGarment.from.x - 155,
+                y: flyingGarment.from.y - 185,
+                scale: 0.72,
+                rotate: -6,
+                opacity: 0.95,
+              }}
+              animate={{
+                x: [
+                  flyingGarment.from.x - 155,
+                  (flyingGarment.from.x + flyingGarment.to.x) / 2 - 155,
+                  flyingGarment.to.x - 155,
+                ],
+                y: [
+                  flyingGarment.from.y - 185,
+                  Math.min(flyingGarment.from.y, flyingGarment.to.y) - 90,
+                  flyingGarment.to.y - 185,
+                ],
+                scale: [0.72, 0.9, 1],
+                rotate: [-6, 3, 0],
+                opacity: 1,
+              }}
+              transition={{
+                duration: 1.2,
+                times: [0, 0.45, 1],
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              onAnimationComplete={() => {
+                const completedId = flyingGarment.id;
+                if (activeGarmentFlightIdRef.current !== completedId) return;
+                activeGarmentFlightIdRef.current = null;
+                setFlyingGarment((current) =>
+                  current?.id === completedId ? null : current,
+                );
+              }}
+              className="pointer-events-none absolute top-0 left-0 h-[370px] w-[310px]"
+            >
+              <AppImage
+                src={flyingGarment.src}
+                alt={flyingGarment.alt}
+                fill
+                sizes="310px"
+                className="object-contain drop-shadow-[0_32px_48px_rgba(15,15,14,0.28)]"
+              />
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
