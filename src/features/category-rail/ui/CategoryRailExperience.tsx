@@ -1650,7 +1650,7 @@ export function CategoryRailExperience({
               ease: [0.22, 1, 0.36, 1],
             }}
             onAnimationComplete={() => setFlyingGarment(null)}
-            className="pointer-events-none absolute top-0 left-0 z-50 h-[370px] w-[310px]"
+            className="pointer-events-none absolute top-0 left-0 z-30 h-[370px] w-[310px]"
           >
             <AppImage
               src={flyingGarment.src}
