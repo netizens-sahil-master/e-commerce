@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Check,
   ChevronLeft,
@@ -51,10 +52,23 @@ import {
   type FlyingHeartData,
 } from "./FlyingHeartConstellation";
 import { FlyingWaveBag, type FlyingWaveBagData } from "./FlyingWaveBag";
-import { ThreeBagDrop, type BagAnimPhase } from "./ThreeBagDrop";
-import { ThreeHangerRail } from "./ThreeHangerRail";
-import { ThreeInspectModel } from "./ThreeInspectModel";
+import type { BagAnimPhase } from "./ThreeBagDrop";
 import { buildShowcaseViews } from "../model/showcase-views";
+
+const ThreeHangerRail = dynamic(
+  () => import("./ThreeHangerRail").then((mod) => mod.ThreeHangerRail),
+  { ssr: false },
+);
+
+const ThreeInspectModel = dynamic(
+  () => import("./ThreeInspectModel").then((mod) => mod.ThreeInspectModel),
+  { ssr: false },
+);
+
+const ThreeBagDrop = dynamic(
+  () => import("./ThreeBagDrop").then((mod) => mod.ThreeBagDrop),
+  { ssr: false },
+);
 
 export interface CategoryRailExperienceProps {
   collection: CategoryRailCollection;

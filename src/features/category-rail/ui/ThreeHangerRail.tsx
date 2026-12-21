@@ -6,7 +6,6 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
 import {
-  applyContinuousGarmentUvs,
   attachFrontBackGarmentShader,
   createFallbackFabricTexture,
   getGarmentFabricTexture,
@@ -14,6 +13,7 @@ import {
 import {
   createLinenBumpTexture,
   getCachedGlbTemplate,
+  getDeviceRenderTier,
 } from "../lib/three-garment.utils";
 
 export interface ThreeHangerRailProps {
@@ -33,10 +33,11 @@ interface GarmentRig {
   hitMesh: THREE.Mesh;
   wasSelected: boolean;
   fabricMat: THREE.MeshPhysicalMaterial;
-  liningMat: THREE.MeshPhysicalMaterial;
   shaderHandle: ReturnType<typeof attachFrontBackGarmentShader>;
   frontPhotoMat: THREE.MeshStandardMaterial;
   backPhotoMat: THREE.MeshStandardMaterial;
+  photoSourceImage: HTMLImageElement | null;
+  photoTexture: THREE.Texture | null;
   volumeMeshes: THREE.Mesh[];
   photoMeshes: THREE.Mesh[];
   currentRotY: number;
@@ -201,14 +202,17 @@ export function ThreeHangerRail({
     camera.position.set(0, -0.78, cameraZ);
     camera.lookAt(0, -0.96, 0);
 
+    const deviceTier = getDeviceRenderTier();
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
       powerPreference: "high-performance",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, deviceTier.maxPixelRatio),
+    );
+    renderer.shadowMap.enabled = deviceTier.enableShadows;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
@@ -229,7 +233,7 @@ export function ThreeHangerRail({
 
     const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.72);
     keyLight.position.set(2.5, 4.5, 5.2);
-    keyLight.castShadow = true;
+    keyLight.castShadow = deviceTier.enableShadows;
     keyLight.shadow.mapSize.set(1024, 1024);
     scene.add(keyLight);
 
@@ -305,102 +309,107 @@ export function ThreeHangerRail({
 
     const sharedHitGeo = new THREE.BoxGeometry(0.92, 1.95, 0.52);
     const sharedHitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const innerCoreGeo = new THREE.CylinderGeometry(0.18, 0.21, 1.28, 16, 6);
-    innerCoreGeo.scale(1, 1, 0.34);
 
-    // 3D Boutique Clothing Storage Bag (rises during batch transitions)
+    // 3D Boutique Clothing Storage Bag (lazily allocated on first batch switch)
     const storageGroup = new THREE.Group();
     storageGroup.position.set(0, -2.8, 1.05);
     storageGroup.rotation.y = -0.18;
     storageGroup.visible = false;
     scene.add(storageGroup);
 
-    const storageTex = createStorageBagTexture();
-    const storageWallMat = new THREE.MeshStandardMaterial({
-      color: 0x121211,
-      roughness: 0.85,
-      metalness: 0.06,
-    });
-    const storageFrontMat = new THREE.MeshStandardMaterial({
-      map: storageTex,
-      roughness: 0.72,
-      metalness: 0.08,
-    });
-    const sbW = 1.85;
-    const sbH = 1.15;
-    const sbD = 0.72;
-    const sWallT = 0.03;
+    let storageTex: THREE.CanvasTexture | null = null;
+    let isStorageBagBuilt = false;
+    const ensureStorageBagBuilt = () => {
+      if (isStorageBagBuilt) return;
+      isStorageBagBuilt = true;
 
-    const sbFront = new THREE.Mesh(
-      new THREE.BoxGeometry(sbW, sbH, sWallT),
-      [
-        storageWallMat,
-        storageWallMat,
-        storageWallMat,
-        storageWallMat,
-        storageFrontMat,
-        storageWallMat,
-      ],
-    );
-    sbFront.position.set(0, 0, sbD / 2);
-    storageGroup.add(sbFront);
+      storageTex = createStorageBagTexture();
+      const storageWallMat = new THREE.MeshStandardMaterial({
+        color: 0x121211,
+        roughness: 0.85,
+        metalness: 0.06,
+      });
+      const storageFrontMat = new THREE.MeshStandardMaterial({
+        map: storageTex,
+        roughness: 0.72,
+        metalness: 0.08,
+      });
+      const sbW = 1.85;
+      const sbH = 1.15;
+      const sbD = 0.72;
+      const sWallT = 0.03;
 
-    const sbBack = new THREE.Mesh(
-      new THREE.BoxGeometry(sbW, sbH, sWallT),
-      storageWallMat,
-    );
-    sbBack.position.set(0, 0, -sbD / 2);
-    storageGroup.add(sbBack);
-
-    const sbLeft = new THREE.Mesh(
-      new THREE.BoxGeometry(sWallT, sbH, sbD),
-      storageWallMat,
-    );
-    sbLeft.position.set(-sbW / 2, 0, 0);
-    storageGroup.add(sbLeft);
-
-    const sbRight = new THREE.Mesh(
-      new THREE.BoxGeometry(sWallT, sbH, sbD),
-      storageWallMat,
-    );
-    sbRight.position.set(sbW / 2, 0, 0);
-    storageGroup.add(sbRight);
-
-    const sbBottom = new THREE.Mesh(
-      new THREE.BoxGeometry(sbW, sWallT, sbD),
-      storageWallMat,
-    );
-    sbBottom.position.set(0, -sbH / 2, 0);
-    storageGroup.add(sbBottom);
-
-    const sbInner = new THREE.Mesh(
-      new THREE.BoxGeometry(sbW - 0.05, sbH - 0.05, sbD - 0.05),
-      new THREE.MeshStandardMaterial({
-        color: 0x050505,
-        side: THREE.BackSide,
-      }),
-    );
-    storageGroup.add(sbInner);
-
-    // Storage bag handles
-    for (const zS of [-1, 1]) {
-      const hCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
-        new THREE.Vector3(-0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
-        new THREE.Vector3(0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
-        new THREE.Vector3(0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
-      ]);
-      storageGroup.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(hCurve, 20, 0.02, 8, false),
-          chromeMat,
-        ),
+      const sbFront = new THREE.Mesh(
+        new THREE.BoxGeometry(sbW, sbH, sWallT),
+        [
+          storageWallMat,
+          storageWallMat,
+          storageWallMat,
+          storageWallMat,
+          storageFrontMat,
+          storageWallMat,
+        ],
       );
-    }
+      sbFront.position.set(0, 0, sbD / 2);
+      storageGroup.add(sbFront);
 
-    const textureLoader = new THREE.TextureLoader();
+      const sbBack = new THREE.Mesh(
+        new THREE.BoxGeometry(sbW, sbH, sWallT),
+        storageWallMat,
+      );
+      sbBack.position.set(0, 0, -sbD / 2);
+      storageGroup.add(sbBack);
+
+      const sbLeft = new THREE.Mesh(
+        new THREE.BoxGeometry(sWallT, sbH, sbD),
+        storageWallMat,
+      );
+      sbLeft.position.set(-sbW / 2, 0, 0);
+      storageGroup.add(sbLeft);
+
+      const sbRight = new THREE.Mesh(
+        new THREE.BoxGeometry(sWallT, sbH, sbD),
+        storageWallMat,
+      );
+      sbRight.position.set(sbW / 2, 0, 0);
+      storageGroup.add(sbRight);
+
+      const sbBottom = new THREE.Mesh(
+        new THREE.BoxGeometry(sbW, sWallT, sbD),
+        storageWallMat,
+      );
+      sbBottom.position.set(0, -sbH / 2, 0);
+      storageGroup.add(sbBottom);
+
+      const sbInner = new THREE.Mesh(
+        new THREE.BoxGeometry(sbW - 0.05, sbH - 0.05, sbD - 0.05),
+        new THREE.MeshStandardMaterial({
+          color: 0x050505,
+          side: THREE.BackSide,
+        }),
+      );
+      storageGroup.add(sbInner);
+
+      // Storage bag handles
+      for (const zS of [-1, 1]) {
+        const hCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
+          new THREE.Vector3(-0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
+          new THREE.Vector3(0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
+          new THREE.Vector3(0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
+        ]);
+        storageGroup.add(
+          new THREE.Mesh(
+            new THREE.TubeGeometry(hCurve, 20, 0.02, 8, false),
+            chromeMat,
+          ),
+        );
+      }
+    };
+
     const bumpTex = createLinenBumpTexture();
     const fallbackTex = createFallbackFabricTexture();
+    let isDisposed = false;
 
     const spacing = getDynamicSpacing(items.length, width);
     const totalWidth = Math.max(0, (items.length - 1) * spacing);
@@ -418,6 +427,7 @@ export function ThreeHangerRail({
 
     // Cache tag textures by badge string
     const tagTexCache = new Map<string, THREE.CanvasTexture>();
+    const tagMaterials: THREE.MeshStandardMaterial[] = [];
 
     items.forEach((item, index) => {
       const baseX = -totalWidth / 2 + index * spacing;
@@ -454,6 +464,7 @@ export function ThreeHangerRail({
           roughness: 0.5,
           metalness: 0.05,
         });
+        tagMaterials.push(tagMat);
         const tagMesh = new THREE.Mesh(sharedTagGeo, [
           sharedTagSideMat,
           sharedTagSideMat,
@@ -480,23 +491,11 @@ export function ThreeHangerRail({
         bumpMap: bumpTex,
         bumpScale: 0.012,
         side: THREE.DoubleSide,
-        transparent: true,
+        transparent: false,
         opacity: 1,
         depthWrite: true,
       });
       const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
-
-      const liningMat = new THREE.MeshPhysicalMaterial({
-        color: 0x1c1c1c,
-        roughness: 0.9,
-        metalness: 0.02,
-        bumpMap: bumpTex,
-        bumpScale: 0.012,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 1,
-        depthWrite: true,
-      });
 
       const frontPhotoMat = new THREE.MeshStandardMaterial({
         transparent: true,
@@ -533,26 +532,21 @@ export function ThreeHangerRail({
 
       garmentGroup.add(frontPhotoMesh, backPhotoMesh);
 
-      textureLoader.load(item.cutoutSrc, (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 4;
-        frontPhotoMat.map = texture;
-        frontPhotoMat.needsUpdate = true;
-        backPhotoMat.map = texture;
-        backPhotoMat.needsUpdate = true;
-      });
-
+      const rigIndex = rigs.length;
       getGarmentFabricTexture(item.cutoutSrc)
-        .then(({ frontMap, backMap, dominantColor, sheenColor }) => {
+        .then(({ frontMap, backMap, sheenColor, sourceImage }) => {
+          if (isDisposed) return;
           fabricMat.color.setHex(0xffffff);
           fabricMat.map = frontMap;
           shaderHandle.setBackMap(backMap);
           fabricMat.sheenColor.copy(sheenColor);
           fabricMat.needsUpdate = true;
 
-          liningMat.color.copy(dominantColor);
-          liningMat.sheenColor.copy(sheenColor);
-          liningMat.needsUpdate = true;
+          // Store decoded image reference; upload GPU hover texture strictly on first hover/select
+          const targetRig = rigs[rigIndex];
+          if (targetRig) {
+            targetRig.photoSourceImage = sourceImage;
+          }
         })
         .catch((error: unknown) => {
           console.warn(
@@ -579,10 +573,11 @@ export function ThreeHangerRail({
         hitMesh,
         wasSelected: false,
         fabricMat,
-        liningMat,
         shaderHandle,
         frontPhotoMat,
         backPhotoMat,
+        photoSourceImage: null,
+        photoTexture: null,
         volumeMeshes: [],
         photoMeshes: [frontPhotoMesh, backPhotoMesh],
         currentRotY: sideRotY,
@@ -599,12 +594,16 @@ export function ThreeHangerRail({
       });
     });
 
-    let isDisposed = false;
     let templateReady = false;
 
     getCachedGlbTemplate()
       .then((normalizedTemplate) => {
         if (isDisposed) return;
+
+        const localCenterZ =
+          typeof normalizedTemplate.userData.localCenterZ === "number"
+            ? (normalizedTemplate.userData.localCenterZ as number)
+            : 0;
 
         rigs.forEach((rig) => {
           const coloredClone = normalizedTemplate.clone(true);
@@ -616,14 +615,8 @@ export function ThreeHangerRail({
               rig.volumeMeshes.push(obj);
             }
           });
-          const localCenterZ = applyContinuousGarmentUvs(coloredClone);
           rig.shaderHandle.setCenterZ(localCenterZ);
           rig.garmentGroup.add(coloredClone);
-
-          const liningMesh = new THREE.Mesh(innerCoreGeo, rig.liningMat);
-          liningMesh.position.set(0, -1.04, 0);
-          rig.volumeMeshes.push(liningMesh);
-          rig.garmentGroup.add(liningMesh);
         });
       })
       .catch((error: unknown) => {
@@ -750,6 +743,19 @@ export function ThreeHangerRail({
       }
     };
 
+    const ensureRigPhotoTexture = (rig: GarmentRig) => {
+      if (rig.photoTexture || !rig.photoSourceImage) return;
+      const photoTex = new THREE.Texture(rig.photoSourceImage);
+      photoTex.colorSpace = THREE.SRGBColorSpace;
+      photoTex.anisotropy = 4;
+      photoTex.needsUpdate = true;
+      rig.photoTexture = photoTex;
+      rig.frontPhotoMat.map = photoTex;
+      rig.frontPhotoMat.needsUpdate = true;
+      rig.backPhotoMat.map = photoTex;
+      rig.backPhotoMat.needsUpdate = true;
+    };
+
     const animate = () => {
       if (isDisposed || !isInView || !isTabVisible) {
         rafId = 0;
@@ -789,6 +795,7 @@ export function ThreeHangerRail({
         (stateRef.current.targetPanX - stateRef.current.currentPanX) * 0.1;
 
       if (packDir !== null) {
+        ensureStorageBagBuilt();
         packingTime += dt;
         storageGroup.visible = true;
         storageGroup.position.y += (-1.38 - storageGroup.position.y) * 0.12;
@@ -874,6 +881,9 @@ export function ThreeHangerRail({
         rig.root.scale.setScalar(rig.currentScale);
 
         const showFront = isHovered || isSelected;
+        if (showFront) {
+          ensureRigPhotoTexture(rig);
+        }
         if (showFront && !rig.wasSelected) {
           rig.currentRotY = Math.max(rig.currentRotY, -0.42);
         }
@@ -906,7 +916,7 @@ export function ThreeHangerRail({
         isInView = entries[0]?.isIntersecting ?? true;
         syncLoop();
       },
-      { rootMargin: "120px" },
+      { rootMargin: "0px" },
     );
     observer.observe(container);
 
@@ -930,20 +940,56 @@ export function ThreeHangerRail({
       renderer.domElement.removeEventListener("wheel", handleWheel);
       railGeo.dispose();
       railMat.dispose();
+      sharedHookGeo.dispose();
+      sharedCollarGeo.dispose();
+      sharedShoulderGeo.dispose();
+      sharedCordGeo.dispose();
+      sharedTagGeo.dispose();
+      photoPlaneGeo.dispose();
+      sharedHitGeo.dispose();
+      chromeMat.dispose();
+      woodMat.dispose();
+      sharedCordMat.dispose();
+      sharedTagSideMat.dispose();
+      sharedHitMat.dispose();
+      const disposedMaterials = new Set<THREE.Material>();
+      storageGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            for (const m of obj.material) {
+              if (!disposedMaterials.has(m)) {
+                disposedMaterials.add(m);
+                m.dispose();
+              }
+            }
+          } else if (
+            obj.material instanceof THREE.Material &&
+            !disposedMaterials.has(obj.material)
+          ) {
+            disposedMaterials.add(obj.material);
+            obj.material.dispose();
+          }
+        }
+      });
+      for (const mat of tagMaterials) {
+        mat.dispose();
+      }
       bumpTex.dispose();
       fallbackTex.dispose();
-      storageTex.dispose();
+      storageTex?.dispose();
       envRenderTarget.dispose();
       for (const rig of rigs) {
         rig.fabricMat.dispose();
-        rig.liningMat.dispose();
         rig.frontPhotoMat.dispose();
         rig.backPhotoMat.dispose();
+        rig.photoTexture?.dispose();
       }
       for (const tex of tagTexCache.values()) {
         tex.dispose();
       }
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

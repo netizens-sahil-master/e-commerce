@@ -14,6 +14,7 @@ import {
 import {
   createLinenBumpTexture,
   DEFAULT_GARMENT_GLB_SRC,
+  getCachedGlbTemplate,
 } from "../lib/three-garment.utils";
 
 export interface ThreeInspectModelProps {
@@ -151,18 +152,6 @@ export function ThreeInspectModel({
     });
     const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
 
-    const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1c1c1c,
-      roughness: 0.9,
-      metalness: 0.02,
-      bumpMap: bumpTex,
-      bumpScale: 0.012,
-      side: THREE.DoubleSide,
-      transparent: false,
-      depthWrite: true,
-      opacity: 1,
-    });
-
     let isDisposed = false;
 
     const applyFabricTexture = (texResult: GarmentFabricTextureResult) => {
@@ -171,10 +160,6 @@ export function ThreeInspectModel({
       shaderHandle.setBackMap(texResult.backMap);
       fabricMat.sheenColor.copy(texResult.sheenColor);
       fabricMat.needsUpdate = true;
-
-      coreMat.color.copy(texResult.dominantColor);
-      coreMat.sheenColor.copy(texResult.sheenColor);
-      coreMat.needsUpdate = true;
     };
 
     getGarmentFabricTexture(stateRef.current.colorSrc)
@@ -190,12 +175,18 @@ export function ThreeInspectModel({
         );
       });
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(glbSrc || DEFAULT_GARMENT_GLB_SRC, (gltf) => {
-      if (isDisposed) return;
-      const model = gltf.scene;
-      const lights: THREE.Object3D[] = [];
+    const customGeometriesToDispose: THREE.BufferGeometry[] = [];
+    const resolvedGlbSrc = glbSrc || DEFAULT_GARMENT_GLB_SRC;
 
+    const mountModel = (
+      rawModel: THREE.Object3D,
+      precomputedCenterZ?: number,
+    ) => {
+      if (isDisposed) return;
+      const model = new THREE.Group();
+      model.add(rawModel);
+
+      const lights: THREE.Object3D[] = [];
       model.traverse((obj) => {
         if (obj instanceof THREE.Light) {
           obj.intensity = 0;
@@ -206,28 +197,70 @@ export function ThreeInspectModel({
       });
       for (const l of lights) l.removeFromParent();
 
+      model.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();
       box.getSize(size);
       const normScale = size.y > 0 ? 1.88 / size.y : 1;
       model.scale.setScalar(normScale);
 
+      model.updateMatrixWorld(true);
       const sBox = new THREE.Box3().setFromObject(model);
       const sCenter = new THREE.Vector3();
       sBox.getCenter(sCenter);
       model.position.sub(sCenter);
 
-      const localCenterZ = applyContinuousGarmentUvs(model);
+      const localCenterZ =
+        precomputedCenterZ !== undefined
+          ? precomputedCenterZ
+          : applyContinuousGarmentUvs(model, { cloneGeometry: false });
       shaderHandle.setCenterZ(localCenterZ);
       modelGroup.add(model);
+    };
 
-      // Solid inner lining core to guarantee zero holes
-      const coreGeo = new THREE.CylinderGeometry(0.21, 0.24, 1.48, 20, 8);
-      coreGeo.scale(1, 1, 0.34);
-      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.position.set(0, -0.02, 0);
-      modelGroup.add(coreMesh);
-    });
+    if (resolvedGlbSrc === DEFAULT_GARMENT_GLB_SRC) {
+      getCachedGlbTemplate()
+        .then((normalizedTemplate) => {
+          const clone = normalizedTemplate.clone(true);
+          const centerZ =
+            typeof normalizedTemplate.userData.localCenterZ === "number"
+              ? (normalizedTemplate.userData.localCenterZ as number)
+              : 0;
+          mountModel(clone, centerZ);
+        })
+        .catch((error: unknown) => {
+          console.warn(
+            "[ThreeInspectModel] Failed to load cached GLB template:",
+            error,
+          );
+        });
+    } else {
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.load(
+        resolvedGlbSrc,
+        (gltf) => {
+          gltf.scene.traverse((obj) => {
+            if (obj instanceof THREE.Mesh && obj.geometry) {
+              if (isDisposed) {
+                obj.geometry.dispose();
+              } else {
+                customGeometriesToDispose.push(obj.geometry);
+              }
+            }
+          });
+          if (isDisposed) return;
+          mountModel(gltf.scene);
+        },
+        undefined,
+        (error: unknown) => {
+          console.warn(
+            "[ThreeInspectModel] Failed to load custom GLB model:",
+            resolvedGlbSrc,
+            error,
+          );
+        },
+      );
+    }
 
     // Pointer 360° Drag-to-Orbit handlers
     const canvas = renderer.domElement;
@@ -368,12 +401,15 @@ export function ThreeInspectModel({
       canvas.removeEventListener("pointermove", handlePointerMove);
       canvas.removeEventListener("pointerup", handlePointerUp);
       canvas.removeEventListener("pointercancel", handlePointerUp);
+      for (const geo of customGeometriesToDispose) {
+        geo.dispose();
+      }
       bumpTex.dispose();
       fallbackTex.dispose();
       fabricMat.dispose();
-      coreMat.dispose();
       envRenderTarget.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
       }

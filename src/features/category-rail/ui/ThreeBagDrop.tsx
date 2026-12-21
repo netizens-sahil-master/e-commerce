@@ -2,16 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
-  applyContinuousGarmentUvs,
   attachFrontBackGarmentShader,
   createFallbackFabricTexture,
   getGarmentFabricTexture,
 } from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
-  DEFAULT_GARMENT_GLB_SRC,
+  getCachedGlbTemplate,
 } from "../lib/three-garment.utils";
 
 export type BagAnimPhase = "idle" | "open" | "dropping" | "added";
@@ -299,36 +297,40 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
         console.warn("[ThreeBagDrop] Failed to load garment texture:", error);
       });
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(DEFAULT_GARMENT_GLB_SRC, (gltf) => {
-      if (isDisposed) return;
-      const model = gltf.scene;
-      const lights: THREE.Object3D[] = [];
-      model.traverse((obj) => {
-        if (obj instanceof THREE.Light) {
-          obj.intensity = 0;
-          lights.push(obj);
-        } else if (obj instanceof THREE.Mesh) {
-          obj.material = garmentMat;
-        }
+    getCachedGlbTemplate()
+      .then((normalizedTemplate) => {
+        if (isDisposed) return;
+        const model = new THREE.Group();
+        model.add(normalizedTemplate.clone(true));
+        model.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.material = garmentMat;
+          }
+        });
+
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const scale = size.y > 0 ? 0.95 / size.y : 1;
+        model.scale.setScalar(scale);
+
+        model.updateMatrixWorld(true);
+        const sBox = new THREE.Box3().setFromObject(model);
+        const sCenter = new THREE.Vector3();
+        sBox.getCenter(sCenter);
+        model.position.sub(sCenter);
+
+        const localCenterZ =
+          typeof normalizedTemplate.userData.localCenterZ === "number"
+            ? (normalizedTemplate.userData.localCenterZ as number)
+            : 0;
+        shaderHandle.setCenterZ(localCenterZ);
+        dropGarmentGroup.add(model);
+      })
+      .catch((error: unknown) => {
+        console.warn("[ThreeBagDrop] Failed to load cached GLB template:", error);
       });
-      for (const l of lights) l.removeFromParent();
-
-      const box = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const scale = size.y > 0 ? 0.95 / size.y : 1;
-      model.scale.setScalar(scale);
-
-      const sBox = new THREE.Box3().setFromObject(model);
-      const sCenter = new THREE.Vector3();
-      sBox.getCenter(sCenter);
-      model.position.sub(sCenter);
-
-      const localCenterZ = applyContinuousGarmentUvs(model);
-      shaderHandle.setCenterZ(localCenterZ);
-      dropGarmentGroup.add(model);
-    });
 
     let rafId = 0;
     const clock = new THREE.Clock();
@@ -394,12 +396,22 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
     return () => {
       isDisposed = true;
       cancelAnimationFrame(rafId);
+      bagGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+        }
+      });
+      sideMat.dispose();
+      innerMat.dispose();
+      frontMat.dispose();
+      handleMat.dispose();
       bumpTex.dispose();
       fallbackTex.dispose();
       garmentMat.dispose();
       texDefault.dispose();
       texAdded.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

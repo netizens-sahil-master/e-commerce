@@ -6,12 +6,38 @@ export interface GarmentFabricTextureResult {
   backMap: THREE.CanvasTexture;
   dominantColor: THREE.Color;
   sheenColor: THREE.Color;
+  sourceImage: HTMLImageElement;
 }
+
+const MAX_FABRIC_TEXTURE_CACHE = 16;
 
 const fabricTextureCache = new Map<
   string,
   Promise<GarmentFabricTextureResult>
 >();
+
+function evictOldestFabricTextureIfNeeded(): void {
+  while (fabricTextureCache.size > MAX_FABRIC_TEXTURE_CACHE) {
+    const oldestKey = fabricTextureCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestPromise = fabricTextureCache.get(oldestKey);
+    fabricTextureCache.delete(oldestKey);
+    if (oldestPromise) {
+      oldestPromise
+        .then((res) => {
+          res.frontMap.dispose();
+          res.backMap.dispose();
+        })
+        .catch((error: unknown) => {
+          console.warn(
+            "[three-garment-texture] Evicted texture entry had failed to load:",
+            oldestKey,
+            error,
+          );
+        });
+    }
+  }
+}
 
 const TEXTURE_SIZE = 512;
 const EDGE_INSET_PX = 4;
@@ -176,15 +202,65 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
     const right = bounds?.right ?? size - 1;
     const span = Math.max(1, right - left);
 
+    // Precompute nearest valid garment pixel on this row to fill internal transparent gaps
+    // (e.g. open air between sleeves and torso) instead of painting solid black (0,0,0,255).
+    const rowValid = new Uint8Array(size);
+    const nearestLeft = new Int16Array(size).fill(-1);
+    const nearestRight = new Int16Array(size).fill(-1);
+    let lastValidX = -1;
+    for (let x = 0; x < size; x++) {
+      const idx = (resolvedY * size + x) * 4;
+      if (isGarmentPixel(idx)) {
+        rowValid[x] = 1;
+        lastValidX = x;
+      }
+      nearestLeft[x] = lastValidX;
+    }
+    lastValidX = -1;
+    for (let x = size - 1; x >= 0; x--) {
+      if (rowValid[x]) {
+        lastValidX = x;
+      }
+      nearestRight[x] = lastValidX;
+    }
+
     for (let x = 0; x < size; x++) {
       const srcX = Math.round(left + (x / (size - 1)) * span);
-      const sIdx = (resolvedY * size + srcX) * 4;
       const dIdx = (y * size + x) * 4;
 
-      fOut[dIdx] = srcData[sIdx];
-      fOut[dIdx + 1] = srcData[sIdx + 1];
-      fOut[dIdx + 2] = srcData[sIdx + 2];
-      fOut[dIdx + 3] = 255;
+      if (rowValid[srcX]) {
+        const sIdx = (resolvedY * size + srcX) * 4;
+        fOut[dIdx] = srcData[sIdx];
+        fOut[dIdx + 1] = srcData[sIdx + 1];
+        fOut[dIdx + 2] = srcData[sIdx + 2];
+        fOut[dIdx + 3] = 255;
+      } else {
+        const lx = nearestLeft[srcX];
+        const rx = nearestRight[srcX];
+        if (lx !== -1 && rx !== -1) {
+          const distL = srcX - lx;
+          const distR = rx - srcX;
+          const wR = distL / Math.max(1, distL + distR);
+          const wL = 1 - wR;
+          const lIdx = (resolvedY * size + lx) * 4;
+          const rIdx = (resolvedY * size + rx) * 4;
+          fOut[dIdx] = Math.round(srcData[lIdx] * wL + srcData[rIdx] * wR);
+          fOut[dIdx + 1] = Math.round(
+            srcData[lIdx + 1] * wL + srcData[rIdx + 1] * wR,
+          );
+          fOut[dIdx + 2] = Math.round(
+            srcData[lIdx + 2] * wL + srcData[rIdx + 2] * wR,
+          );
+          fOut[dIdx + 3] = 255;
+        } else {
+          const fallbackX = lx !== -1 ? lx : rx !== -1 ? rx : srcX;
+          const sIdx = (resolvedY * size + fallbackX) * 4;
+          fOut[dIdx] = srcData[sIdx];
+          fOut[dIdx + 1] = srcData[sIdx + 1];
+          fOut[dIdx + 2] = srcData[sIdx + 2];
+          fOut[dIdx + 3] = 255;
+        }
+      }
     }
   }
 
@@ -247,7 +323,11 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
  * Projects smooth, continuous planar UVs onto an unmodified indexed 3D garment mesh
  * and returns the mesh's object-space Z center for seamless fragment-shader Front/Back blending.
  */
-export function applyContinuousGarmentUvs(root: THREE.Object3D): number {
+export function applyContinuousGarmentUvs(
+  root: THREE.Object3D,
+  options?: { cloneGeometry?: boolean },
+): number {
+  const shouldClone = options?.cloneGeometry ?? false;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -262,7 +342,9 @@ export function applyContinuousGarmentUvs(root: THREE.Object3D): number {
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
 
-    const geo = obj.geometry.clone() as THREE.BufferGeometry;
+    const geo = (
+      shouldClone ? obj.geometry.clone() : obj.geometry
+    ) as THREE.BufferGeometry;
     if (!geo.attributes.normal) {
       geo.computeVertexNormals();
     }
@@ -372,7 +454,12 @@ export function getGarmentFabricTexture(
   imageUrl: string,
 ): Promise<GarmentFabricTextureResult> {
   const cached = fabricTextureCache.get(imageUrl);
-  if (cached) return cached;
+  if (cached) {
+    // Refresh LRU recency
+    fabricTextureCache.delete(imageUrl);
+    fabricTextureCache.set(imageUrl, cached);
+    return cached;
+  }
 
   const promise = loadCorsImage(imageUrl)
     .then((img) => {
@@ -401,7 +488,13 @@ export function getGarmentFabricTexture(
         .clone()
         .lerp(new THREE.Color(0xffffff), 0.28);
 
-      return { frontMap, backMap, dominantColor, sheenColor };
+      return {
+        frontMap,
+        backMap,
+        dominantColor,
+        sheenColor,
+        sourceImage: img,
+      };
     })
     .catch((err) => {
       fabricTextureCache.delete(imageUrl);
@@ -409,5 +502,6 @@ export function getGarmentFabricTexture(
     });
 
   fabricTextureCache.set(imageUrl, promise);
+  evictOldestFabricTextureIfNeeded();
   return promise;
 }

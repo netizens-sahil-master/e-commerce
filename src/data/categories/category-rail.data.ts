@@ -145,7 +145,6 @@ export const categoryRailCollections: CategoryRailCollection[] = [
         priceMinor: 499900,
         currency: "INR",
         cutoutSrc: "/media/studio/products/linen-overshirt/cutout.webp",
-        glbSrc: "/media/products/product1.glb",
         alt: "Structured Studio Jacket in Matte Black",
         productSlug: "linen-overshirt",
         variantId: "overshirt-m-black",
