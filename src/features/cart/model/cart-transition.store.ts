@@ -19,9 +19,13 @@ export interface RectSnapshot {
 export interface CartTransitionState {
   phase: BagJourneyPhase;
   journeyId: number;
+  fromPathname: string | null;
   originRect: RectSnapshot | null;
   dockRect: RectSnapshot | null;
-  startJourney: (originRect?: RectSnapshot | null) => void;
+  startJourney: (
+    originRect?: RectSnapshot | null,
+    fromPathname?: string | null,
+  ) => void;
   setPhase: (phase: BagJourneyPhase) => void;
   registerDockRect: (rect: RectSnapshot) => void;
   clearJourney: () => void;
@@ -33,13 +37,15 @@ export interface CartTransitionState {
 export const useCartTransitionStore = create<CartTransitionState>((set) => ({
   phase: "idle",
   journeyId: 0,
+  fromPathname: null,
   originRect: null,
   dockRect: null,
 
-  startJourney: (originRect = null) =>
+  startJourney: (originRect = null, fromPathname = null) =>
     set((state) => ({
       phase: "entering",
       journeyId: state.journeyId + 1,
+      fromPathname,
       originRect,
       dockRect: null,
     })),
@@ -51,6 +57,7 @@ export const useCartTransitionStore = create<CartTransitionState>((set) => ({
   clearJourney: () =>
     set({
       phase: "idle",
+      fromPathname: null,
       originRect: null,
       dockRect: null,
     }),

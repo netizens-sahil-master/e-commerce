@@ -50,6 +50,7 @@ export function StorefrontHeaderShell() {
             height: rect.height,
           }
         : null,
+      pathname,
     );
   }, [pathname, phase, startJourney]);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { buildAerialWaveKeyframes } from "../lib/aerial-wave.utils";
@@ -23,6 +23,17 @@ const BAG_HEIGHT = 116;
  * Portal-rendered OMNI shopping bag that flows along an aerial wave into the Header Bag pill.
  */
 export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
+  const cancelledRef = useRef(false);
+  const completedRef = useRef(false);
+
+  useEffect(() => {
+    cancelledRef.current = false;
+    completedRef.current = false;
+    return () => {
+      cancelledRef.current = true;
+    };
+  }, [flight.id]);
+
   const keyframes = useMemo(
     () =>
       buildAerialWaveKeyframes({
@@ -63,7 +74,11 @@ export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
           duration: 1.15,
           ease: "linear",
         }}
-        onAnimationComplete={() => onComplete(flight.id)}
+        onAnimationComplete={() => {
+          if (cancelledRef.current || completedRef.current) return;
+          completedRef.current = true;
+          onComplete(flight.id);
+        }}
         style={{ width: BAG_WIDTH, height: BAG_HEIGHT }}
         className="will-change-transform drop-shadow-[0_18px_28px_rgba(0,0,0,0.38)]"
       >

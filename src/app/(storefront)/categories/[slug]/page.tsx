@@ -7,7 +7,7 @@ import {
 } from "@/data/categories/category-rail.data";
 import { getAllProducts } from "@/data/products/product.repository";
 import { CategoryRailExperience } from "@/features/category-rail/ui/CategoryRailExperience";
-import { Container, LoadingState, Section } from "@/shared/ui";
+import { CategoryPageSkeleton } from "@/features/category-rail/ui/CategoryRailSkeleton";
 
 export interface CategoryRouteProps {
   params: Promise<{ slug: string }>;
@@ -55,15 +55,7 @@ async function CategoryRouteContent({ params }: CategoryRouteProps) {
 
 export default function CategoryPageRoute(props: CategoryRouteProps) {
   return (
-    <Suspense
-      fallback={
-        <Section>
-          <Container>
-            <LoadingState />
-          </Container>
-        </Section>
-      }
-    >
+    <Suspense fallback={<CategoryPageSkeleton />}>
       <CategoryRouteContent {...props} />
     </Suspense>
   );

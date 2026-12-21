@@ -19,6 +19,7 @@ export function CartBagOverlay() {
 
   const phase = useCartTransitionStore((state) => state.phase);
   const journeyId = useCartTransitionStore((state) => state.journeyId);
+  const fromPathname = useCartTransitionStore((state) => state.fromPathname);
   const originRect = useCartTransitionStore((state) => state.originRect);
   const setPhase = useCartTransitionStore((state) => state.setPhase);
   const clearJourney = useCartTransitionStore((state) => state.clearJourney);
@@ -82,12 +83,19 @@ export function CartBagOverlay() {
     setPhase("unpacking");
   }, [phase, centerHoldDone, pathname, setPhase]);
 
-  // Extreme safety net (15s) in case navigation fails completely.
+  // Cancel immediately if the user navigates away to any route other than origin or /cart.
+  useEffect(() => {
+    if (phase !== "entering" && phase !== "navigating") return;
+    if (fromPathname === null || pathname === "/cart" || pathname === fromPathname) return;
+    clearJourney();
+  }, [phase, pathname, fromPathname, clearJourney]);
+
+  // Safety net (8s) in case navigation fails completely.
   useEffect(() => {
     if (phase === "idle" || phase === "unpacking") return;
     const safetyTimer = window.setTimeout(() => {
       clearJourney();
-    }, 15000);
+    }, 8000);
 
     return () => window.clearTimeout(safetyTimer);
   }, [phase, clearJourney]);

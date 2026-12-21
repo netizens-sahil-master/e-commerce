@@ -6,31 +6,65 @@ export interface GarmentFabricTextureResult {
   backMap: THREE.CanvasTexture;
   dominantColor: THREE.Color;
   sheenColor: THREE.Color;
-  sourceImage: HTMLImageElement;
+  hoverCanvas: HTMLCanvasElement;
 }
 
-const MAX_FABRIC_TEXTURE_CACHE = 16;
+interface FabricCacheEntry {
+  promise: Promise<GarmentFabricTextureResult>;
+  refCount: number;
+  disposed: boolean;
+}
 
-const fabricTextureCache = new Map<
-  string,
-  Promise<GarmentFabricTextureResult>
->();
+const MAX_FABRIC_TEXTURE_CACHE = 8;
+const HOVER_MAX_SIZE = 512;
 
-function evictOldestFabricTextureIfNeeded(): void {
-  while (fabricTextureCache.size > MAX_FABRIC_TEXTURE_CACHE) {
-    const oldestKey = fabricTextureCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldestPromise = fabricTextureCache.get(oldestKey);
-    fabricTextureCache.delete(oldestKey);
-    if (oldestPromise) {
-      void Promise.allSettled([oldestPromise]).then(([outcome]) => {
-        if (outcome.status === "fulfilled") {
-          outcome.value.frontMap.dispose();
-          outcome.value.backMap.dispose();
-        }
-      });
+const fabricTextureCache = new Map<string, FabricCacheEntry>();
+
+function disposeCacheEntry(entry: FabricCacheEntry): void {
+  if (entry.disposed) return;
+  entry.disposed = true;
+  void Promise.allSettled([entry.promise]).then(([outcome]) => {
+    if (outcome.status === "fulfilled") {
+      outcome.value.frontMap.dispose();
+      outcome.value.backMap.dispose();
+      outcome.value.hoverCanvas.width = 0;
+      outcome.value.hoverCanvas.height = 0;
+    }
+  });
+}
+
+function evictUnreferencedFabricTexturesIfNeeded(): void {
+  if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) return;
+  for (const [key, entry] of fabricTextureCache) {
+    if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) break;
+    if (entry.refCount <= 0) {
+      fabricTextureCache.delete(key);
+      disposeCacheEntry(entry);
     }
   }
+}
+
+/**
+ * Downscales an image into a compact aspect-preserving canvas (<= 512px) for hover
+ * display so the full-resolution decoded HTMLImageElement can be garbage-collected.
+ */
+function buildHoverPhotoCanvas(img: HTMLImageElement): HTMLCanvasElement {
+  const natW = img.naturalWidth || img.width || HOVER_MAX_SIZE;
+  const natH = img.naturalHeight || img.height || HOVER_MAX_SIZE;
+  const scale = Math.min(1, HOVER_MAX_SIZE / Math.max(natW, natH));
+  const w = Math.max(1, Math.round(natW * scale));
+  const h = Math.max(1, Math.round(natH * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, w, h);
+  }
+  return canvas;
 }
 
 const TEXTURE_SIZE = 512;
@@ -74,6 +108,9 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
   sCtx.imageSmoothingQuality = "high";
   sCtx.drawImage(img, 0, 0, size, size);
   const srcData = sCtx.getImageData(0, 0, size, size).data;
+  // Release software canvas backing store immediately after extracting pixel data
+  sampleCanvas.width = 0;
+  sampleCanvas.height = 0;
 
   // Detect whether the image is a transparent cutout or an opaque studio photo
   const cornerCoords = [
@@ -170,6 +207,11 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
   const frontImg = fCtx.createImageData(size, size);
   const fOut = frontImg.data;
 
+  // Reuse scratch arrays across all rows to avoid per-row GC churn
+  const rowValid = new Uint8Array(size);
+  const nearestLeft = new Int16Array(size);
+  const nearestRight = new Int16Array(size);
+
   for (let y = 0; y < size; y++) {
     const srcY = Math.round(
       cropTop + (y / (size - 1)) * (cropBottom - cropTop),
@@ -198,9 +240,9 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
 
     // Precompute nearest valid garment pixel on this row to fill internal transparent gaps
     // (e.g. open air between sleeves and torso) instead of painting solid black (0,0,0,255).
-    const rowValid = new Uint8Array(size);
-    const nearestLeft = new Int16Array(size).fill(-1);
-    const nearestRight = new Int16Array(size).fill(-1);
+    rowValid.fill(0);
+    nearestLeft.fill(-1);
+    nearestRight.fill(-1);
     let lastValidX = -1;
     for (let x = 0; x < size; x++) {
       const idx = (resolvedY * size + x) * 4;
@@ -442,7 +484,8 @@ export function createFallbackFabricTexture(): THREE.DataTexture {
 }
 
 /**
- * Loads and caches crisp 1024px Front + Back CanvasTextures and sampled colors.
+ * Loads and caches crisp 512px Front + Back CanvasTextures, compact hover canvas,
+ * and sampled colors with safe LRU eviction.
  */
 export function getGarmentFabricTexture(
   imageUrl: string,
@@ -452,16 +495,23 @@ export function getGarmentFabricTexture(
     // Refresh LRU recency
     fabricTextureCache.delete(imageUrl);
     fabricTextureCache.set(imageUrl, cached);
-    return cached;
+    return cached.promise;
   }
+
+  const entry: FabricCacheEntry = {
+    promise: undefined as unknown as Promise<GarmentFabricTextureResult>,
+    refCount: 0,
+    disposed: false,
+  };
 
   const promise = loadCorsImage(imageUrl)
     .then((img) => {
       const { frontCanvas, backCanvas } = buildCrispFrontBackCanvases(img);
+      const hoverCanvas = buildHoverPhotoCanvas(img);
 
       const frontMap = new THREE.CanvasTexture(frontCanvas);
       frontMap.colorSpace = THREE.SRGBColorSpace;
-      frontMap.anisotropy = 8;
+      frontMap.anisotropy = 4;
       frontMap.minFilter = THREE.LinearMipmapLinearFilter;
       frontMap.magFilter = THREE.LinearFilter;
       frontMap.wrapS = THREE.ClampToEdgeWrapping;
@@ -470,7 +520,7 @@ export function getGarmentFabricTexture(
 
       const backMap = new THREE.CanvasTexture(backCanvas);
       backMap.colorSpace = THREE.SRGBColorSpace;
-      backMap.anisotropy = 8;
+      backMap.anisotropy = 4;
       backMap.minFilter = THREE.LinearMipmapLinearFilter;
       backMap.magFilter = THREE.LinearFilter;
       backMap.wrapS = THREE.ClampToEdgeWrapping;
@@ -487,15 +537,41 @@ export function getGarmentFabricTexture(
         backMap,
         dominantColor,
         sheenColor,
-        sourceImage: img,
+        hoverCanvas,
       };
     })
     .catch((err) => {
-      fabricTextureCache.delete(imageUrl);
+      if (fabricTextureCache.get(imageUrl) === entry) {
+        fabricTextureCache.delete(imageUrl);
+      }
       throw err;
     });
 
-  fabricTextureCache.set(imageUrl, promise);
-  evictOldestFabricTextureIfNeeded();
+  entry.promise = promise;
+  fabricTextureCache.set(imageUrl, entry);
+  evictUnreferencedFabricTexturesIfNeeded();
   return promise;
+}
+
+/**
+ * Marks a cached fabric texture as actively bound to a live rig so LRU eviction
+ * will never dispose it mid-render.
+ */
+export function retainFabricTexture(imageUrl: string): void {
+  const entry = fabricTextureCache.get(imageUrl);
+  if (entry) {
+    entry.refCount += 1;
+  }
+}
+
+/**
+ * Decrements the active reference count for a cached fabric texture and triggers
+ * safe eviction of unreferenced LRU entries when over capacity.
+ */
+export function releaseFabricTexture(imageUrl: string): void {
+  const entry = fabricTextureCache.get(imageUrl);
+  if (entry && entry.refCount > 0) {
+    entry.refCount -= 1;
+  }
+  evictUnreferencedFabricTexturesIfNeeded();
 }

@@ -66,12 +66,16 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       window.removeEventListener("omni:wishlist-landed", handleWishlistLanded);
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
+        bagPulseTimerRef.current = null;
       }
       if (wishlistPulseTimerRef.current !== null) {
         window.clearTimeout(wishlistPulseTimerRef.current);
+        wishlistPulseTimerRef.current = null;
       }
+      setBagJustLanded(false);
+      setWishlistJustLanded(false);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isHome) {

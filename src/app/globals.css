@@ -73,3 +73,58 @@
     cursor: not-allowed;
   }
 }
+
+/* Lightweight GPU-only animations for the studio hanger rail loader */
+@keyframes rail-garment-sway {
+  0%,
+  100% {
+    transform: rotate(-1.1deg);
+  }
+  50% {
+    transform: rotate(1.1deg);
+  }
+}
+
+@keyframes rail-shimmer-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  55% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rail-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail-garment-sway {
+    animation: rail-garment-sway 4.4s ease-in-out infinite;
+    transform-origin: 50% 6px;
+    will-change: transform;
+  }
+
+  .rail-shimmer-sweep {
+    animation: rail-shimmer-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  .rail-progress-slide {
+    animation: rail-progress-slide 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+}

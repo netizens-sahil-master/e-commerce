@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
 import { motion } from "motion/react";
@@ -70,6 +70,17 @@ export function FlyingHeartConstellation({
   flight,
   onComplete,
 }: FlyingHeartConstellationProps) {
+  const cancelledRef = useRef(false);
+  const completedRef = useRef(false);
+
+  useEffect(() => {
+    cancelledRef.current = false;
+    completedRef.current = false;
+    return () => {
+      cancelledRef.current = true;
+    };
+  }, [flight.id]);
+
   const constellationCenter = useMemo(
     () => ({
       x: flight.from.x - 16,
@@ -187,7 +198,11 @@ export function FlyingHeartConstellation({
           ],
           ease: "linear",
         }}
-        onAnimationComplete={() => onComplete(flight.id)}
+        onAnimationComplete={() => {
+          if (cancelledRef.current || completedRef.current) return;
+          completedRef.current = true;
+          onComplete(flight.id);
+        }}
         style={{ width: SINGLE_HEART_SIZE, height: SINGLE_HEART_SIZE }}
         className="fixed top-0 left-0 will-change-transform"
       >

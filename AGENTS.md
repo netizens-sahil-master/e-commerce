@@ -80,6 +80,7 @@ src/app/  ──▶  src/features/  ──▶  src/entities/  ──▶  src/sha
 | FSD boundaries & invariants | `.agents/rules/02-fsd-and-invariants.md` | Every architectural or component decision |
 | Context specification index | `.agents/rules/03-context-index.md` | To locate the right spec in `storefront-context/` |
 | UI, media & motion rules | `.agents/rules/04-ui-system.md` | Any UI, media, or animation work |
+| Memory, WebGL & lifecycle rules | `.agents/rules/05-memory-and-lifecycle.md` | Always for WebGL/3D, canvases, textures, portals, timers, loaders, or large media |
 | Design tokens & breakpoints | `DESIGN.md` | Styling, theming, responsive checks |
-| Domain skills | `.agents/skills/storefront-*/SKILL.md` | Activated per task domain |
+| Domain skills | `.agents/skills/storefront-*/SKILL.md` | Activated per task domain (includes `storefront-memory-and-performance`) |
 

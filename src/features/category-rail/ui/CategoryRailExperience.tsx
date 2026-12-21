@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import {
   Check,
   ChevronLeft,
@@ -27,6 +28,7 @@ import {
 } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
 import { useCartStore } from "@/features/cart/model/cart.store";
+import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import {
@@ -46,6 +48,7 @@ import {
   ImageMagnifier,
   MediaFrame,
 } from "@/shared/ui";
+import { HangerRailStageSkeleton } from "./CategoryRailSkeleton";
 import { CustomerReviewsShowcase } from "./CustomerReviewsShowcase";
 import {
   FlyingHeartConstellation,
@@ -57,7 +60,10 @@ import { buildShowcaseViews } from "../model/showcase-views";
 
 const ThreeHangerRail = dynamic(
   () => import("./ThreeHangerRail").then((mod) => mod.ThreeHangerRail),
-  { ssr: false },
+  {
+    ssr: false,
+    loading: () => <HangerRailStageSkeleton />,
+  },
 );
 
 const ThreeInspectModel = dynamic(
@@ -229,8 +235,12 @@ function QuickInspectShowcase({
   onClose,
 }: QuickInspectShowcaseProps) {
   const timersRef = useRef<number[]>([]);
+  const sessionIdRef = useRef(0);
+  const activeBagFlightIdRef = useRef<string | null>(null);
+  const activeHeartFlightIdRef = useRef<string | null>(null);
   const bagStageRef = useRef<HTMLDivElement>(null);
   const heartBtnRef = useRef<HTMLButtonElement>(null);
+  const pathname = usePathname();
 
   const initialSelection = useMemo(() => {
     if (!product) return {};
@@ -341,13 +351,38 @@ function QuickInspectShowcase({
 
   const cartQuantity = cartLine?.quantity ?? 0;
 
-  useEffect(() => {
-    return () => {
-      for (const id of timersRef.current) {
-        window.clearTimeout(id);
-      }
-    };
+  const resetTransientAnimations = useCallback(() => {
+    sessionIdRef.current += 1;
+    activeBagFlightIdRef.current = null;
+    activeHeartFlightIdRef.current = null;
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+    setBagPhase("idle");
+    setFlyingBag(null);
+    setFlyingHeart(null);
   }, []);
+
+  // Reset all ephemeral animations when leaving/hiding the route (React <Activity>),
+  // navigating via Header Bag, or entering bfcache.
+  useEffect(() => {
+    const unsubscribeCartTransition = useCartTransitionStore.subscribe(
+      (state) => {
+        if (state.phase !== "idle") {
+          resetTransientAnimations();
+        }
+      },
+    );
+    const handlePageHide = () => resetTransientAnimations();
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      unsubscribeCartTransition();
+      window.removeEventListener("pagehide", handlePageHide);
+      resetTransientAnimations();
+    };
+  }, [pathname, resetTransientAnimations]);
 
   const handleAddToBag = () => {
     if (!product || !activeVariant || !activeVariant.available) return;
@@ -355,6 +390,7 @@ function QuickInspectShowcase({
 
     useCartStore.getState().addItem(product.id, activeVariant.id, 1);
 
+    const currentSession = ++sessionIdRef.current;
     for (const id of timersRef.current) {
       window.clearTimeout(id);
     }
@@ -362,9 +398,16 @@ function QuickInspectShowcase({
 
     setBagPhase("open");
     timersRef.current.push(
-      window.setTimeout(() => setBagPhase("dropping"), 360),
-      window.setTimeout(() => setBagPhase("added"), 1180),
       window.setTimeout(() => {
+        if (sessionIdRef.current !== currentSession) return;
+        setBagPhase("dropping");
+      }, 360),
+      window.setTimeout(() => {
+        if (sessionIdRef.current !== currentSession) return;
+        setBagPhase("added");
+      }, 1180),
+      window.setTimeout(() => {
+        if (sessionIdRef.current !== currentSession) return;
         const prefersReducedMotion = window.matchMedia(
           "(prefers-reduced-motion: reduce)",
         ).matches;
@@ -376,8 +419,10 @@ function QuickInspectShowcase({
         if (!prefersReducedMotion && sourceEl && targetEl) {
           const srcRect = sourceEl.getBoundingClientRect();
           const dstRect = targetEl.getBoundingClientRect();
+          const flightId = `${product.id}-${Date.now()}`;
+          activeBagFlightIdRef.current = flightId;
           setFlyingBag({
-            id: `${product.id}-${Date.now()}`,
+            id: flightId,
             from: {
               x: srcRect.left + srcRect.width / 2,
               y: srcRect.top + srcRect.height / 2,
@@ -997,8 +1042,10 @@ function QuickInspectShowcase({
                     if (!prefersReducedMotion && sourceEl && targetEl) {
                       const srcRect = sourceEl.getBoundingClientRect();
                       const dstRect = targetEl.getBoundingClientRect();
+                      const flightId = `${wishlistItemId}-${Date.now()}`;
+                      activeHeartFlightIdRef.current = flightId;
                       setFlyingHeart({
-                        id: `${wishlistItemId}-${Date.now()}`,
+                        id: flightId,
                         from: {
                           x: srcRect.left + srcRect.width / 2,
                           y: srcRect.top + srcRect.height / 2,
@@ -1076,6 +1123,8 @@ function QuickInspectShowcase({
         <FlyingWaveBag
           flight={flyingBag}
           onComplete={(id) => {
+            if (activeBagFlightIdRef.current !== id) return;
+            activeBagFlightIdRef.current = null;
             setFlyingBag((current) => (current?.id === id ? null : current));
             window.dispatchEvent(new CustomEvent("omni:bag-landed"));
           }}
@@ -1086,6 +1135,8 @@ function QuickInspectShowcase({
         <FlyingHeartConstellation
           flight={flyingHeart}
           onComplete={(id) => {
+            if (activeHeartFlightIdRef.current !== id) return;
+            activeHeartFlightIdRef.current = null;
             setFlyingHeart((current) => (current?.id === id ? null : current));
             window.dispatchEvent(new CustomEvent("omni:wishlist-landed"));
           }}
@@ -1118,6 +1169,8 @@ export function CategoryRailExperience({
   const inspectSectionRef = useRef<HTMLDivElement>(null);
   const stageTargetRef = useRef<HTMLDivElement>(null);
   const batchTimerRef = useRef<number | null>(null);
+  const batchSessionRef = useRef(0);
+  const pathname = usePathname();
 
   const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
   const [batchIndex, setBatchIndex] = useState(0);
@@ -1140,13 +1193,33 @@ export function CategoryRailExperience({
     return allItems.slice(start, start + batchSize);
   }, [allItems, safeBatchIndex, batchSize]);
 
-  useEffect(() => {
-    return () => {
-      if (batchTimerRef.current !== null) {
-        window.clearTimeout(batchTimerRef.current);
-      }
-    };
+  const resetRailAnimations = useCallback(() => {
+    batchSessionRef.current += 1;
+    if (batchTimerRef.current !== null) {
+      window.clearTimeout(batchTimerRef.current);
+      batchTimerRef.current = null;
+    }
+    setPackingDirection(null);
+    setFlyingGarment(null);
   }, []);
+
+  useEffect(() => {
+    const unsubscribeCartTransition = useCartTransitionStore.subscribe(
+      (state) => {
+        if (state.phase !== "idle") {
+          resetRailAnimations();
+        }
+      },
+    );
+    const handlePageHide = () => resetRailAnimations();
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      unsubscribeCartTransition();
+      window.removeEventListener("pagehide", handlePageHide);
+      resetRailAnimations();
+    };
+  }, [pathname, resetRailAnimations]);
 
   const triggerBatchTransition = (
     direction: "next" | "prev",
@@ -1159,11 +1232,14 @@ export function CategoryRailExperience({
     setFlyingGarment(null);
     setPackingDirection(direction);
 
+    const currentBatchSession = ++batchSessionRef.current;
     if (batchTimerRef.current !== null) {
       window.clearTimeout(batchTimerRef.current);
     }
 
     batchTimerRef.current = window.setTimeout(() => {
+      if (batchSessionRef.current !== currentBatchSession) return;
+      batchTimerRef.current = null;
       if (nextSize !== undefined) {
         setBatchSize(nextSize);
       }
@@ -1443,7 +1519,12 @@ export function CategoryRailExperience({
               times: [0, 0.45, 1],
               ease: [0.22, 1, 0.36, 1],
             }}
-            onAnimationComplete={() => setFlyingGarment(null)}
+            onAnimationComplete={() => {
+              const completedId = flyingGarment.id;
+              setFlyingGarment((current) =>
+                current?.id === completedId ? null : current,
+              );
+            }}
             className="pointer-events-none absolute top-0 left-0 z-30 h-[370px] w-[310px]"
           >
             <AppImage
