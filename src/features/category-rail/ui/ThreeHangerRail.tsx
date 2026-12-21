@@ -80,6 +80,7 @@ interface PersistentRailContext {
   hitTargets: THREE.Object3D[];
   tagMaterials: THREE.MeshStandardMaterial[];
   itemCount: number;
+  spacing: number;
   templateReady: boolean;
   entranceTime: number;
   batchGeneration: number;
@@ -463,6 +464,7 @@ export function ThreeHangerRail({
       hitTargets: [],
       tagMaterials: [],
       itemCount: 0,
+      spacing: 0.76,
       templateReady: false,
       entranceTime: 0,
       batchGeneration: 0,
@@ -664,7 +666,13 @@ export function ThreeHangerRail({
         }
       }
 
-      ctx.rigs.forEach((rig, idx) => {
+      const activeFocusIdx = hov !== null ? hov : sel;
+      const partOffsetMag =
+        ctx.itemCount <= 6 ? 0.44 : ctx.itemCount <= 12 ? 0.5 : 0.54;
+
+      // Step 1: Integrate horizontal spring positions for each garment
+      for (let idx = 0; idx < ctx.rigs.length; idx++) {
+        const rig = ctx.rigs[idx];
         if (packDir !== null) {
           // Gather all garments gracefully into the open 3D Storage Bag
           const stagger = Math.min(idx, 18) * 0.028;
@@ -686,84 +694,148 @@ export function ThreeHangerRail({
           rig.root.scale.setScalar(Math.max(0.01, rig.currentScale));
           rig.root.visible = rig.currentScale > 0.22;
           rig.swivelGroup.rotation.y = rig.currentRotY;
-          return;
+          continue;
         }
 
         rig.root.visible =
           ctx.templateReady && ctx.entranceTime >= rig.entranceDelay;
         const isHovered = hov === idx;
         const isSelected = sel === idx;
-        const activeFocusIdx = hov !== null ? hov : sel;
-
-        const targetRotY = isHovered
-          ? pointerX * 0.08
-          : isSelected
-            ? pointerX * 0.08
-            : sideRotY;
 
         const partOffset =
           activeFocusIdx === null
             ? 0
             : idx < activeFocusIdx
-              ? -0.46
+              ? -partOffsetMag
               : idx > activeFocusIdx
-                ? 0.46
+                ? partOffsetMag
                 : 0;
 
         const targetX = rig.baseX - stateRef.current.currentPanX + partOffset;
-        const targetZOffset = isHovered || isSelected ? 0.48 : 0;
+        const targetZOffset = isHovered || isSelected ? 0.42 : 0;
         const targetScale =
-          isHovered || isSelected ? 1.12 : activeFocusIdx !== null ? 0.96 : 1;
+          isHovered || isSelected ? 1.1 : activeFocusIdx !== null ? 0.96 : 1;
 
         if (ctx.templateReady && ctx.entranceTime >= rig.entranceDelay) {
-          const forceX = (targetX - rig.currentX) * 28;
-          rig.velX = (rig.velX + forceX * dt) * Math.exp(-5.4 * dt);
+          const forceX = (targetX - rig.currentX) * 22;
+          rig.velX = (rig.velX + forceX * dt) * Math.exp(-6.2 * dt);
           rig.currentX += rig.velX * dt;
 
-          const swingTorque = -forceX * 0.0085 - rig.swingAngle * 18;
-          rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-2.8 * dt);
+          const swingTorque = -forceX * 0.0055 - rig.swingAngle * 16;
+          rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-3.4 * dt);
           rig.swingAngle += rig.velSwing * dt;
         }
 
-        const lerpFactor = 0.12;
+        const lerpFactor = 0.075;
+        const targetRotY = isHovered
+          ? pointerX * 0.08
+          : isSelected
+            ? pointerX * 0.08
+            : sideRotY;
         rig.currentRotY += (targetRotY - rig.currentRotY) * lerpFactor;
         rig.currentY += (0 - rig.currentY) * lerpFactor;
         rig.currentZ += (targetZOffset - rig.currentZ) * lerpFactor;
         rig.currentScale += (targetScale - rig.currentScale) * lerpFactor;
+      }
 
-        rig.root.position.x = rig.currentX;
-        rig.root.position.y = rig.currentY;
-        rig.root.position.z = getRailZ(rig.currentX) + rig.currentZ;
-        rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
-        rig.root.scale.setScalar(rig.currentScale);
+      // Step 2: Soft O(n) pairwise minimum-gap relaxation so hangers glide
+      // smoothly aside without snapping or passing through each other.
+      if (packDir === null && ctx.templateReady && ctx.rigs.length > 1) {
+        const anchorIdx = activeFocusIdx !== null ? activeFocusIdx : 0;
+        const sideGap = Math.max(ctx.spacing * 0.72, 0.3);
+        const focusGap = Math.max(ctx.spacing + 0.34, 0.96);
+        const softFactor = 0.28;
 
-        const showFront = isHovered || isSelected;
-        if (showFront) {
-          ensureRigPhotoTexture(rig);
+        // Gently guide right neighbors outward from anchor
+        for (let i = anchorIdx; i < ctx.rigs.length - 1; i++) {
+          const left = ctx.rigs[i];
+          const right = ctx.rigs[i + 1];
+          if (
+            ctx.entranceTime < left.entranceDelay ||
+            ctx.entranceTime < right.entranceDelay
+          ) {
+            continue;
+          }
+          const minGap =
+            i === activeFocusIdx || i + 1 === activeFocusIdx
+              ? focusGap
+              : sideGap;
+          const overlap = left.currentX + minGap - right.currentX;
+          if (overlap > 0) {
+            right.currentX += overlap * softFactor;
+            right.velSwing = Math.max(
+              -0.28,
+              right.velSwing - Math.min(overlap, 0.08) * 0.7,
+            );
+          }
         }
-        if (showFront && !rig.wasSelected) {
-          rig.currentRotY = Math.max(rig.currentRotY, -0.42);
-        }
-        rig.wasSelected = showFront;
 
-        rig.fabricMat.opacity = showFront ? 0 : 1;
-        rig.fabricMat.depthWrite = !showFront;
-        rig.frontPhotoMat.opacity = showFront ? 1 : 0;
-        rig.frontPhotoMat.depthWrite = showFront;
-        rig.backPhotoMat.opacity = showFront ? 1 : 0;
-        rig.backPhotoMat.depthWrite = showFront;
-
-        for (const m of rig.volumeMeshes) {
-          m.visible = !showFront;
+        // Gently guide left neighbors outward from anchor
+        for (let i = anchorIdx; i > 0; i--) {
+          const right = ctx.rigs[i];
+          const left = ctx.rigs[i - 1];
+          if (
+            ctx.entranceTime < left.entranceDelay ||
+            ctx.entranceTime < right.entranceDelay
+          ) {
+            continue;
+          }
+          const minGap =
+            i === activeFocusIdx || i - 1 === activeFocusIdx
+              ? focusGap
+              : sideGap;
+          const overlap = left.currentX + minGap - right.currentX;
+          if (overlap > 0) {
+            left.currentX -= overlap * softFactor;
+            left.velSwing = Math.min(
+              0.28,
+              left.velSwing + Math.min(overlap, 0.08) * 0.7,
+            );
+          }
         }
-        for (const m of rig.photoMeshes) {
-          m.visible = showFront;
-        }
+      }
 
-        const idleSway = Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.01;
-        rig.swivelGroup.rotation.y = rig.currentRotY;
-        rig.swivelGroup.rotation.z = rig.swingAngle + idleSway;
-      });
+      // Step 3: Commit resolved transforms & front/back visibility
+      if (packDir === null) {
+        for (let idx = 0; idx < ctx.rigs.length; idx++) {
+          const rig = ctx.rigs[idx];
+          const isHovered = hov === idx;
+          const isSelected = sel === idx;
+
+          rig.root.position.x = rig.currentX;
+          rig.root.position.y = rig.currentY;
+          rig.root.position.z = getRailZ(rig.currentX) + rig.currentZ;
+          rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
+          rig.root.scale.setScalar(rig.currentScale);
+
+          const showFront = isHovered || isSelected;
+          if (showFront) {
+            ensureRigPhotoTexture(rig);
+          }
+          if (showFront && !rig.wasSelected) {
+            rig.currentRotY = Math.max(rig.currentRotY, -0.88);
+          }
+          rig.wasSelected = showFront;
+
+          rig.fabricMat.opacity = showFront ? 0 : 1;
+          rig.fabricMat.depthWrite = !showFront;
+          rig.frontPhotoMat.opacity = showFront ? 1 : 0;
+          rig.frontPhotoMat.depthWrite = showFront;
+          rig.backPhotoMat.opacity = showFront ? 1 : 0;
+          rig.backPhotoMat.depthWrite = showFront;
+
+          for (const m of rig.volumeMeshes) {
+            m.visible = !showFront;
+          }
+          for (const m of rig.photoMeshes) {
+            m.visible = showFront;
+          }
+
+          const idleSway = Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.01;
+          rig.swivelGroup.rotation.y = rig.currentRotY;
+          rig.swivelGroup.rotation.z = rig.swingAngle + idleSway;
+        }
+      }
 
       renderer.render(scene, camera);
     };
@@ -870,6 +942,7 @@ export function ThreeHangerRail({
     ctx.camera.updateProjectionMatrix();
 
     const spacing = getDynamicSpacing(items.length, width);
+    ctx.spacing = spacing;
     const totalWidth = Math.max(0, (items.length - 1) * spacing);
     const visibleSpan = width < 640 ? 2.4 : width < 1024 ? 3.4 : 4.6;
     const maxPan = Math.max(0, (totalWidth - visibleSpan) / 2);
