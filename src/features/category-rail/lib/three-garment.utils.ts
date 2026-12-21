@@ -108,11 +108,7 @@ export function sampleGarmentColor(img: HTMLImageElement): THREE.Color {
       THREE.SRGBColorSpace,
     );
     return color;
-  } catch (error: unknown) {
-    console.warn(
-      "[three-garment.utils] Failed to sample garment color; using fallback:",
-      error,
-    );
+  } catch {
     return new THREE.Color(0x1c1c1c);
   }
 }

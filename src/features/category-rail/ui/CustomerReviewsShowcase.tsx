@@ -373,7 +373,7 @@ function CustomerReviewsContent({
                         width: `${row.percentage}%`,
                         transformOrigin: "left center",
                       }}
-                      className="h-full rounded-full bg-neutral-950 will-change-transform"
+                      className="h-full rounded-full bg-neutral-950"
                     />
                   </div>
                   <span className="text-right font-mono text-[11px] text-fg-muted tabular-nums">
@@ -438,7 +438,7 @@ function CustomerReviewsContent({
                         ? 0
                         : cardBaseDelay + idx * cardStagger,
                     }}
-                    className="flex h-full flex-col justify-between rounded-2xl border border-border/80 bg-surface-elevated/95 p-5 shadow-[0_12px_32px_rgba(15,15,14,0.04)] will-change-transform"
+                    className="flex h-full flex-col justify-between rounded-2xl border border-border/80 bg-surface-elevated/95 p-5 shadow-[0_12px_32px_rgba(15,15,14,0.04)]"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">

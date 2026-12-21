@@ -284,53 +284,49 @@ export function ThreeBagDrop({ phase, productSrc }: ThreeBagDropProps) {
 
     let isDisposed = false;
 
-    getGarmentFabricTexture(productSrc)
-      .then(({ frontMap, backMap, sheenColor }) => {
-        if (isDisposed) return;
+    void Promise.allSettled([getGarmentFabricTexture(productSrc)]).then(
+      ([outcome]) => {
+        if (isDisposed || outcome.status !== "fulfilled") return;
+        const { frontMap, backMap, sheenColor } = outcome.value;
         garmentMat.color.setHex(0xffffff);
         garmentMat.map = frontMap;
         shaderHandle.setBackMap(backMap);
         garmentMat.sheenColor.copy(sheenColor);
         garmentMat.needsUpdate = true;
-      })
-      .catch((error: unknown) => {
-        console.warn("[ThreeBagDrop] Failed to load garment texture:", error);
+      },
+    );
+
+    void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+      if (isDisposed || outcome.status !== "fulfilled") return;
+      const normalizedTemplate = outcome.value;
+      const model = new THREE.Group();
+      model.add(normalizedTemplate.clone(true));
+      model.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.material = garmentMat;
+        }
       });
 
-    getCachedGlbTemplate()
-      .then((normalizedTemplate) => {
-        if (isDisposed) return;
-        const model = new THREE.Group();
-        model.add(normalizedTemplate.clone(true));
-        model.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.material = garmentMat;
-          }
-        });
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const scale = size.y > 0 ? 0.95 / size.y : 1;
+      model.scale.setScalar(scale);
 
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const scale = size.y > 0 ? 0.95 / size.y : 1;
-        model.scale.setScalar(scale);
+      model.updateMatrixWorld(true);
+      const sBox = new THREE.Box3().setFromObject(model);
+      const sCenter = new THREE.Vector3();
+      sBox.getCenter(sCenter);
+      model.position.sub(sCenter);
 
-        model.updateMatrixWorld(true);
-        const sBox = new THREE.Box3().setFromObject(model);
-        const sCenter = new THREE.Vector3();
-        sBox.getCenter(sCenter);
-        model.position.sub(sCenter);
-
-        const localCenterZ =
-          typeof normalizedTemplate.userData.localCenterZ === "number"
-            ? (normalizedTemplate.userData.localCenterZ as number)
-            : 0;
-        shaderHandle.setCenterZ(localCenterZ);
-        dropGarmentGroup.add(model);
-      })
-      .catch((error: unknown) => {
-        console.warn("[ThreeBagDrop] Failed to load cached GLB template:", error);
-      });
+      const localCenterZ =
+        typeof normalizedTemplate.userData.localCenterZ === "number"
+          ? (normalizedTemplate.userData.localCenterZ as number)
+          : 0;
+      shaderHandle.setCenterZ(localCenterZ);
+      dropGarmentGroup.add(model);
+    });
 
     let rafId = 0;
     const clock = new THREE.Clock();

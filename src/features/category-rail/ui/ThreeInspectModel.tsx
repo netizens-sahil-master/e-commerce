@@ -62,18 +62,13 @@ export function ThreeInspectModel({
     stateRef.current.pendingTexture = null;
 
     let cancelled = false;
-    getGarmentFabricTexture(colorSrc)
-      .then((result) => {
-        if (!cancelled) {
-          stateRef.current.pendingTexture = result;
+    void Promise.allSettled([getGarmentFabricTexture(colorSrc)]).then(
+      ([outcome]) => {
+        if (!cancelled && outcome.status === "fulfilled") {
+          stateRef.current.pendingTexture = outcome.value;
         }
-      })
-      .catch((error: unknown) => {
-        console.warn(
-          "[ThreeInspectModel] Failed to preload variant texture:",
-          error,
-        );
-      });
+      },
+    );
 
     if (prevVariantRef.current !== variantKey) {
       prevVariantRef.current = variantKey;
@@ -162,18 +157,13 @@ export function ThreeInspectModel({
       fabricMat.needsUpdate = true;
     };
 
-    getGarmentFabricTexture(stateRef.current.colorSrc)
-      .then((result) => {
-        if (!isDisposed) {
-          applyFabricTexture(result);
-        }
-      })
-      .catch((error: unknown) => {
-        console.warn(
-          "[ThreeInspectModel] Failed to load initial garment texture:",
-          error,
-        );
-      });
+    void Promise.allSettled([
+      getGarmentFabricTexture(stateRef.current.colorSrc),
+    ]).then(([outcome]) => {
+      if (!isDisposed && outcome.status === "fulfilled") {
+        applyFabricTexture(outcome.value);
+      }
+    });
 
     const customGeometriesToDispose: THREE.BufferGeometry[] = [];
     const resolvedGlbSrc = glbSrc || DEFAULT_GARMENT_GLB_SRC;
@@ -219,47 +209,31 @@ export function ThreeInspectModel({
     };
 
     if (resolvedGlbSrc === DEFAULT_GARMENT_GLB_SRC) {
-      getCachedGlbTemplate()
-        .then((normalizedTemplate) => {
-          const clone = normalizedTemplate.clone(true);
-          const centerZ =
-            typeof normalizedTemplate.userData.localCenterZ === "number"
-              ? (normalizedTemplate.userData.localCenterZ as number)
-              : 0;
-          mountModel(clone, centerZ);
-        })
-        .catch((error: unknown) => {
-          console.warn(
-            "[ThreeInspectModel] Failed to load cached GLB template:",
-            error,
-          );
-        });
+      void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+        if (isDisposed || outcome.status !== "fulfilled") return;
+        const normalizedTemplate = outcome.value;
+        const clone = normalizedTemplate.clone(true);
+        const centerZ =
+          typeof normalizedTemplate.userData.localCenterZ === "number"
+            ? (normalizedTemplate.userData.localCenterZ as number)
+            : 0;
+        mountModel(clone, centerZ);
+      });
     } else {
       const gltfLoader = new GLTFLoader();
-      gltfLoader.load(
-        resolvedGlbSrc,
-        (gltf) => {
-          gltf.scene.traverse((obj) => {
-            if (obj instanceof THREE.Mesh && obj.geometry) {
-              if (isDisposed) {
-                obj.geometry.dispose();
-              } else {
-                customGeometriesToDispose.push(obj.geometry);
-              }
+      gltfLoader.load(resolvedGlbSrc, (gltf) => {
+        gltf.scene.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.geometry) {
+            if (isDisposed) {
+              obj.geometry.dispose();
+            } else {
+              customGeometriesToDispose.push(obj.geometry);
             }
-          });
-          if (isDisposed) return;
-          mountModel(gltf.scene);
-        },
-        undefined,
-        (error: unknown) => {
-          console.warn(
-            "[ThreeInspectModel] Failed to load custom GLB model:",
-            resolvedGlbSrc,
-            error,
-          );
-        },
-      );
+          }
+        });
+        if (isDisposed) return;
+        mountModel(gltf.scene);
+      });
     }
 
     // Pointer 360° Drag-to-Orbit handlers

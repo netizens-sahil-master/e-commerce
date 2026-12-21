@@ -533,9 +533,10 @@ export function ThreeHangerRail({
       garmentGroup.add(frontPhotoMesh, backPhotoMesh);
 
       const rigIndex = rigs.length;
-      getGarmentFabricTexture(item.cutoutSrc)
-        .then(({ frontMap, backMap, sheenColor, sourceImage }) => {
-          if (isDisposed) return;
+      void Promise.allSettled([getGarmentFabricTexture(item.cutoutSrc)]).then(
+        ([outcome]) => {
+          if (isDisposed || outcome.status !== "fulfilled") return;
+          const { frontMap, backMap, sheenColor, sourceImage } = outcome.value;
           fabricMat.color.setHex(0xffffff);
           fabricMat.map = frontMap;
           shaderHandle.setBackMap(backMap);
@@ -547,13 +548,8 @@ export function ThreeHangerRail({
           if (targetRig) {
             targetRig.photoSourceImage = sourceImage;
           }
-        })
-        .catch((error: unknown) => {
-          console.warn(
-            "[ThreeHangerRail] Failed to load garment texture:",
-            error,
-          );
-        });
+        },
+      );
 
       const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
       hitMesh.position.set(0, -1.02, 0);
@@ -596,10 +592,10 @@ export function ThreeHangerRail({
 
     let templateReady = false;
 
-    getCachedGlbTemplate()
-      .then((normalizedTemplate) => {
-        if (isDisposed) return;
-
+    void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+      if (isDisposed) return;
+      if (outcome.status === "fulfilled") {
+        const normalizedTemplate = outcome.value;
         const localCenterZ =
           typeof normalizedTemplate.userData.localCenterZ === "number"
             ? (normalizedTemplate.userData.localCenterZ as number)
@@ -618,16 +614,10 @@ export function ThreeHangerRail({
           rig.shaderHandle.setCenterZ(localCenterZ);
           rig.garmentGroup.add(coloredClone);
         });
-      })
-      .catch((error: unknown) => {
-        console.warn("[ThreeHangerRail] Failed to load GLB template:", error);
-      })
-      .finally(() => {
-        if (!isDisposed) {
-          templateReady = true;
-          setIsReady(true);
-        }
-      });
+      }
+      templateReady = true;
+      setIsReady(true);
+    });
 
     // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();

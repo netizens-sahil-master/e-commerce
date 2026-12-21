@@ -23,18 +23,12 @@ function evictOldestFabricTextureIfNeeded(): void {
     const oldestPromise = fabricTextureCache.get(oldestKey);
     fabricTextureCache.delete(oldestKey);
     if (oldestPromise) {
-      oldestPromise
-        .then((res) => {
-          res.frontMap.dispose();
-          res.backMap.dispose();
-        })
-        .catch((error: unknown) => {
-          console.warn(
-            "[three-garment-texture] Evicted texture entry had failed to load:",
-            oldestKey,
-            error,
-          );
-        });
+      void Promise.allSettled([oldestPromise]).then(([outcome]) => {
+        if (outcome.status === "fulfilled") {
+          outcome.value.frontMap.dispose();
+          outcome.value.backMap.dispose();
+        }
+      });
     }
   }
 }
