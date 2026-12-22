@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CATEGORY_RAIL_ITEMS_PER_BATCH } from "@/data/categories/category-rail.data";
 import { sampleGarmentColor } from "./three-garment.utils";
 
 export interface GarmentFabricTextureResult {
@@ -15,7 +16,7 @@ interface FabricCacheEntry {
   disposed: boolean;
 }
 
-const MAX_FABRIC_TEXTURE_CACHE = 8;
+const MAX_FABRIC_TEXTURE_CACHE = CATEGORY_RAIL_ITEMS_PER_BATCH;
 const HOVER_MAX_SIZE = 512;
 
 const fabricTextureCache = new Map<string, FabricCacheEntry>();
