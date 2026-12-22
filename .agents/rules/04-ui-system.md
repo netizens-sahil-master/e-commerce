@@ -11,7 +11,7 @@
 - Videos: compressed `.mp4` (H.264, `1–4 MB` max) + `.webp` `poster`. Below-the-fold videos use `preload="none"` and `IntersectionObserver` to play only near the viewport. Render the `poster` image when `prefers-reduced-motion: reduce` is active.
 
 ## 3. Motion Rules
-- Centralize all timing, easing, stagger, and springs in `src/shared/animations/animation.config.ts`.
+- Centralize all timing, easing, stagger, and springs in `src/shared/animations/animation.config.ts` (see `01-clean-code.md` for the no-inline-timers rule).
 - Animate **only `transform`, `opacity`, and Motion `layoutId`**.
 - Never animate the same DOM property with both Motion (`motion/react`) and GSAP.
 - Wrap root layout in `<MotionConfig reducedMotion="user">`.

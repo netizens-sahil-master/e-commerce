@@ -551,7 +551,6 @@ export function CategoryPageSkeleton() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <Skeleton className="h-9 w-40 rounded-pill" />
               <Skeleton className="h-9 w-44 rounded-pill" />
             </div>
           </div>

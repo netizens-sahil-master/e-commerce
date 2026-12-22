@@ -1,3 +1,5 @@
+export const CATEGORY_RAIL_ITEMS_PER_BATCH = 5;
+
 export type CategoryGarmentType =
   | "shirt"
   | "kurta"

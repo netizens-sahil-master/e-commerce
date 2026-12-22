@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -16,9 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import type {
-  CategoryRailCollection,
-  CategoryRailItem,
+import {
+  CATEGORY_RAIL_ITEMS_PER_BATCH,
+  type CategoryRailCollection,
+  type CategoryRailItem,
 } from "@/data/categories/category-rail.data";
 import {
   findMatchingVariant,
@@ -264,21 +264,16 @@ function QuickInspectShowcase({
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
   const [inspectMode, setInspectMode] = useState<"image" | "3d">("image");
-  const [showReviews, setShowReviews] = useState(false);
+  const [eagerReviews, setEagerReviews] = useState(false);
   const reviewsAnchorRef = useRef<HTMLDivElement>(null);
 
-  const handleToggleReviews = () => {
-    setShowReviews((prev) => {
-      const next = !prev;
-      if (next) {
-        requestAnimationFrame(() => {
-          reviewsAnchorRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        });
-      }
-      return next;
+  const handleScrollToReviews = () => {
+    setEagerReviews(true);
+    requestAnimationFrame(() => {
+      reviewsAnchorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   };
 
@@ -550,7 +545,7 @@ function QuickInspectShowcase({
     >
       <Container>
         {/* Main Quick-Inspect Layout: 360° 3D / Real Fabric Magnifier | Dark Editorial Card | 3D OMNI Bag */}
-        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="relative grid grid-cols-1 items-center gap-8 lg:min-h-[calc(100svh-7.5rem)] lg:grid-cols-12 lg:gap-10">
           {/* Left: Clean Studio Image (like classic view) OR 3D Model + Creative Showcase Strip */}
           <div className="flex flex-col items-center justify-center lg:col-span-6">
             {/* Heading shown ONLY when 3D option is active */}
@@ -815,8 +810,7 @@ function QuickInspectShowcase({
                   {product?.rating != null && (
                     <button
                       type="button"
-                      onClick={handleToggleReviews}
-                      aria-expanded={showReviews}
+                      onClick={handleScrollToReviews}
                       className="group inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 font-sans text-xs font-medium text-white/95 tabular-nums transition-colors hover:bg-white/10"
                     >
                       <Star
@@ -1132,22 +1126,6 @@ function QuickInspectShowcase({
                   />
                 </button>
               </div>
-
-              {/* Assurance Footer */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-white/10 pt-3.5 font-sans text-[11px] text-white/50">
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Authentic Craft
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Free Shipping &amp; Easy Exchanges
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Secure Checkout
-                </span>
-              </div>
             </div>
 
             {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & flows to Header Bag) */}
@@ -1163,16 +1141,14 @@ function QuickInspectShowcase({
           </div>
         </div>
 
-        {/* SECTION 2B: Dedicated Customer Reviews Showcase (mounted on demand from details card) */}
+        {/* SECTION 2B: Dedicated Customer Reviews Showcase (lazy-mounted on scroll or CTA click) */}
         <div ref={reviewsAnchorRef} className="scroll-mt-24">
-          {showReviews && (
-            <CustomerReviewsShowcase
-              item={item}
-              product={product}
-              collectionTitle={collectionTitle}
-              eagerReveal
-            />
-          )}
+          <CustomerReviewsShowcase
+            item={item}
+            product={product}
+            collectionTitle={collectionTitle}
+            eagerReveal={eagerReviews}
+          />
         </div>
       </Container>
 
@@ -1232,12 +1208,12 @@ export function CategoryRailExperience({
   const activeGarmentFlightIdRef = useRef<string | null>(null);
   const pathname = usePathname();
 
-  const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
   const [batchIndex, setBatchIndex] = useState(0);
   const [enterFrom, setEnterFrom] = useState<"right" | "left">("right");
-  const [packingDirection, setPackingDirection] = useState<
+  const [exitDirection, setExitDirection] = useState<
     "next" | "prev" | null
   >(null);
+  const [isRailSettled, setIsRailSettled] = useState(false);
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -1245,13 +1221,16 @@ export function CategoryRailExperience({
     useState<FlyingGarmentState | null>(null);
 
   const allItems = collection.items;
-  const totalBatches = Math.max(1, Math.ceil(allItems.length / batchSize));
+  const totalBatches = Math.max(
+    1,
+    Math.ceil(allItems.length / CATEGORY_RAIL_ITEMS_PER_BATCH),
+  );
   const safeBatchIndex = Math.min(batchIndex, totalBatches - 1);
 
   const items = useMemo(() => {
-    const start = safeBatchIndex * batchSize;
-    return allItems.slice(start, start + batchSize);
-  }, [allItems, safeBatchIndex, batchSize]);
+    const start = safeBatchIndex * CATEGORY_RAIL_ITEMS_PER_BATCH;
+    return allItems.slice(start, start + CATEGORY_RAIL_ITEMS_PER_BATCH);
+  }, [allItems, safeBatchIndex]);
 
   const cancelPendingSelect = useCallback(() => {
     selectSeqRef.current += 1;
@@ -1277,7 +1256,8 @@ export function CategoryRailExperience({
       window.clearTimeout(batchTimerRef.current);
       batchTimerRef.current = null;
     }
-    setPackingDirection(null);
+    setExitDirection(null);
+    setIsRailSettled(true);
     setFlyingGarment(null);
   }, [cancelPendingSelect]);
 
@@ -1302,14 +1282,14 @@ export function CategoryRailExperience({
   const triggerBatchTransition = (
     direction: "next" | "prev",
     nextPage: number,
-    nextSize?: 5 | 10 | 15,
   ) => {
-    if (packingDirection !== null) return;
+    if (exitDirection !== null || !isRailSettled) return;
     cancelPendingSelect();
     setSelectedIndex(null);
     setHoveredIndex(null);
     setFlyingGarment(null);
-    setPackingDirection(direction);
+    setIsRailSettled(false);
+    setExitDirection(direction);
 
     const currentBatchSession = ++batchSessionRef.current;
     if (batchTimerRef.current !== null) {
@@ -1319,13 +1299,10 @@ export function CategoryRailExperience({
     batchTimerRef.current = window.setTimeout(() => {
       if (batchSessionRef.current !== currentBatchSession) return;
       batchTimerRef.current = null;
-      if (nextSize !== undefined) {
-        setBatchSize(nextSize);
-      }
       setEnterFrom(direction === "next" ? "right" : "left");
       setBatchIndex(nextPage);
-      setPackingDirection(null);
-    }, 950);
+      setExitDirection(null);
+    }, animationConfig.categoryRail.batchExitMs);
   };
 
   const productBySlug = useMemo(() => {
@@ -1429,9 +1406,9 @@ export function CategoryRailExperience({
           if (selectSeqRef.current !== currentSelectSeq) return;
           inspectSectionRef.current?.scrollIntoView({
             behavior: "smooth",
-            block: "center",
+            block: "start",
           });
-        }, 120);
+        }, animationConfig.categoryRail.inspectScrollDelayMs);
       });
     });
   };
@@ -1462,38 +1439,16 @@ export function CategoryRailExperience({
               </p>
             </div>
 
-            {/* Side Batch Size Selector (10 / 20 / 30) & Prev/Next Batch Navigation */}
+            {/* Prev / Next Batch Navigation */}
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
-                <span className="px-2 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                  Show
-                </span>
-                {([5, 10, 15] as const).map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={packingDirection !== null}
-                    onClick={() => {
-                      if (size !== batchSize) {
-                        triggerBatchTransition("next", 0, size);
-                      }
-                    }}
-                    className={cn(
-                      "rounded-pill px-2.5 py-1 font-mono text-[11px] font-medium transition-all",
-                      batchSize === size
-                        ? "bg-accent text-accent-fg shadow-sm"
-                        : "text-fg-muted hover:text-fg",
-                    )}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-
               <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
                 <button
                   type="button"
-                  disabled={safeBatchIndex === 0 || packingDirection !== null}
+                  disabled={
+                    safeBatchIndex === 0 ||
+                    exitDirection !== null ||
+                    !isRailSettled
+                  }
                   onClick={() =>
                     triggerBatchTransition(
                       "prev",
@@ -1514,7 +1469,8 @@ export function CategoryRailExperience({
                   type="button"
                   disabled={
                     safeBatchIndex >= totalBatches - 1 ||
-                    packingDirection !== null
+                    exitDirection !== null ||
+                    !isRailSettled
                   }
                   onClick={() =>
                     triggerBatchTransition(
@@ -1538,7 +1494,8 @@ export function CategoryRailExperience({
           selectedIndex={selectedIndex}
           hoveredIndex={hoveredIndex}
           enterFrom={enterFrom}
-          packingDirection={packingDirection}
+          exitDirection={exitDirection}
+          onSettledChange={setIsRailSettled}
           onHoverChange={setHoveredIndex}
           onSelect={handleSelectGarment}
         />
@@ -1646,7 +1603,7 @@ export function CategoryRailExperience({
       {/* SECTION 2: Dedicated Quick-Inspect Section Below the Rail */}
       <div
         ref={inspectSectionRef}
-        className="mt-6 border-t border-border/70 pt-6"
+        className="mt-6 scroll-mt-20 border-t border-border/70 pt-6"
       >
         {selectedItem && selectedIndex !== null ? (
           <QuickInspectShowcase

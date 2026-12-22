@@ -16,6 +16,12 @@ export { Checkbox, type CheckboxProps } from "./primitives/Checkbox";
 export { Dialog, type DialogProps } from "./primitives/Dialog";
 export { Drawer, type DrawerProps } from "./primitives/Drawer";
 export { Skeleton, type SkeletonProps } from "./primitives/Skeleton";
+export {
+  StarRating,
+  STAR_SCALE,
+  type StarRatingProps,
+  type StarRatingSize,
+} from "./primitives/StarRating";
 
 export { AppImage, type AppImageProps } from "./media/AppImage";
 export { AppVideo, type AppVideoProps } from "./media/AppVideo";
