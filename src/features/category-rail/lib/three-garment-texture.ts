@@ -6,31 +6,66 @@ export interface GarmentFabricTextureResult {
   backMap: THREE.CanvasTexture;
   dominantColor: THREE.Color;
   sheenColor: THREE.Color;
-  sourceImage: HTMLImageElement;
+  hoverCanvas: HTMLCanvasElement;
 }
 
-const MAX_FABRIC_TEXTURE_CACHE = 16;
+interface FabricCacheEntry {
+  promise: Promise<GarmentFabricTextureResult>;
+  refCount: number;
+  disposed: boolean;
+}
 
-const fabricTextureCache = new Map<
-  string,
-  Promise<GarmentFabricTextureResult>
->();
+const MAX_FABRIC_TEXTURE_CACHE = 8;
+const HOVER_MAX_SIZE = 512;
 
-function evictOldestFabricTextureIfNeeded(): void {
-  while (fabricTextureCache.size > MAX_FABRIC_TEXTURE_CACHE) {
-    const oldestKey = fabricTextureCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldestPromise = fabricTextureCache.get(oldestKey);
-    fabricTextureCache.delete(oldestKey);
-    if (oldestPromise) {
-      void Promise.allSettled([oldestPromise]).then(([outcome]) => {
-        if (outcome.status === "fulfilled") {
-          outcome.value.frontMap.dispose();
-          outcome.value.backMap.dispose();
-        }
-      });
+const fabricTextureCache = new Map<string, FabricCacheEntry>();
+
+function disposeCacheEntry(entry: FabricCacheEntry): void {
+  if (entry.disposed) return;
+  entry.disposed = true;
+  void Promise.allSettled([entry.promise]).then(([outcome]) => {
+    if (outcome.status === "fulfilled") {
+      outcome.value.frontMap.dispose();
+      outcome.value.backMap.dispose();
+      outcome.value.hoverCanvas.width = 0;
+      outcome.value.hoverCanvas.height = 0;
+    }
+  });
+}
+
+function evictUnreferencedFabricTexturesIfNeeded(excludeKey?: string): void {
+  if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) return;
+  for (const [key, entry] of fabricTextureCache) {
+    if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) break;
+    if (key === excludeKey) continue;
+    if (entry.refCount <= 0) {
+      fabricTextureCache.delete(key);
+      disposeCacheEntry(entry);
     }
   }
+}
+
+/**
+ * Downscales an image into a compact aspect-preserving canvas (<= 512px) for hover
+ * display so the full-resolution decoded HTMLImageElement can be garbage-collected.
+ */
+function buildHoverPhotoCanvas(img: HTMLImageElement): HTMLCanvasElement {
+  const natW = img.naturalWidth || img.width || HOVER_MAX_SIZE;
+  const natH = img.naturalHeight || img.height || HOVER_MAX_SIZE;
+  const scale = Math.min(1, HOVER_MAX_SIZE / Math.max(natW, natH));
+  const w = Math.max(1, Math.round(natW * scale));
+  const h = Math.max(1, Math.round(natH * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, w, h);
+  }
+  return canvas;
 }
 
 const TEXTURE_SIZE = 512;
@@ -74,6 +109,9 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
   sCtx.imageSmoothingQuality = "high";
   sCtx.drawImage(img, 0, 0, size, size);
   const srcData = sCtx.getImageData(0, 0, size, size).data;
+  // Release software canvas backing store immediately after extracting pixel data
+  sampleCanvas.width = 0;
+  sampleCanvas.height = 0;
 
   // Detect whether the image is a transparent cutout or an opaque studio photo
   const cornerCoords = [
@@ -170,6 +208,11 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
   const frontImg = fCtx.createImageData(size, size);
   const fOut = frontImg.data;
 
+  // Reuse scratch arrays across all rows to avoid per-row GC churn
+  const rowValid = new Uint8Array(size);
+  const nearestLeft = new Int16Array(size);
+  const nearestRight = new Int16Array(size);
+
   for (let y = 0; y < size; y++) {
     const srcY = Math.round(
       cropTop + (y / (size - 1)) * (cropBottom - cropTop),
@@ -198,9 +241,9 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
 
     // Precompute nearest valid garment pixel on this row to fill internal transparent gaps
     // (e.g. open air between sleeves and torso) instead of painting solid black (0,0,0,255).
-    const rowValid = new Uint8Array(size);
-    const nearestLeft = new Int16Array(size).fill(-1);
-    const nearestRight = new Int16Array(size).fill(-1);
+    rowValid.fill(0);
+    nearestLeft.fill(-1);
+    nearestRight.fill(-1);
     let lastValidX = -1;
     for (let x = 0; x < size; x++) {
       const idx = (resolvedY * size + x) * 4;
@@ -370,9 +413,139 @@ export function applyContinuousGarmentUvs(
   return localCenterZ;
 }
 
+interface ClothFlutterUniforms {
+  uMinY: { value: number };
+  uMaxY: { value: number };
+  uTime: { value: number };
+  uWind: { value: number };
+  uWindStrength: { value: number };
+  uPhase: { value: number };
+}
+
+interface ClothFlutterConfig {
+  hemExponent: string;
+  waveAFreqX: string;
+  waveAFreqY: string;
+  waveASpeed: string;
+  waveBFreqX: string;
+  waveBFreqY: string;
+  waveBSpeed: string;
+  waveBAmp: string;
+  gustBase: string;
+  gustAmp: string;
+  gustSpeed: string;
+  gustPhase: string;
+  maxWind: string;
+  zGustSpeed: string;
+  zGustFreqX: string;
+  zGustAmp: string;
+  zFlutterAmp: string;
+  xWindAmp: string;
+  xSwaySpeed: string;
+  xSwayFreqY: string;
+  xSwayAmp: string;
+  yLiftAmp: string;
+}
+
+const CLOTH_FLUTTER_UNIFORM_DECLS = `uniform float uMinY;
+uniform float uMaxY;
+uniform float uTime;
+uniform float uWind;
+uniform float uWindStrength;
+uniform float uPhase;`;
+
+function createClothFlutterUniforms(
+  minY: number,
+  maxY: number,
+): ClothFlutterUniforms {
+  return {
+    uMinY: { value: minY },
+    uMaxY: { value: maxY },
+    uTime: { value: 0 },
+    uWind: { value: 0 },
+    uWindStrength: { value: 0 },
+    uPhase: { value: 0 },
+  };
+}
+
+function buildClothFlutterGlsl(cfg: ClothFlutterConfig): string {
+  return `if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
+  float spanY = max(0.001, uMaxY - uMinY);
+  // 0.0 pinned at hanger shoulders, 1.0 flowing freely at the bottom hem
+  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
+  float hemWeight = pow(hangT, ${cfg.hemExponent});
+  float normX = transformed.x / spanY;
+
+  float waveA = sin(uTime * ${cfg.waveASpeed} + uPhase + normX * ${cfg.waveAFreqX} + hangT * ${cfg.waveAFreqY});
+  float waveB = sin(uTime * ${cfg.waveBSpeed} - uPhase * 0.68 + normX * ${cfg.waveBFreqX} - hangT * ${cfg.waveBFreqY}) * ${cfg.waveBAmp};
+  float gust = ${cfg.gustBase} + ${cfg.gustAmp} * sin(uTime * ${cfg.gustSpeed} + uPhase * ${cfg.gustPhase});
+  float flutter = (waveA + waveB) * gust * uWindStrength;
+
+  float windClamped = clamp(uWind, -${cfg.maxWind}, ${cfg.maxWind});
+  float zGust = sin(uTime * ${cfg.zGustSpeed} + normX * ${cfg.zGustFreqX} + uPhase) * abs(windClamped) * ${cfg.zGustAmp};
+  float zDisp = (flutter * ${cfg.zFlutterAmp} + zGust) * spanY * hemWeight;
+  float xDisp = (windClamped * ${cfg.xWindAmp} + cos(uTime * ${cfg.xSwaySpeed} + uPhase + hangT * ${cfg.xSwayFreqY}) * ${cfg.xSwayAmp} * uWindStrength) * spanY * hemWeight;
+
+  transformed.z += zDisp;
+  transformed.x += xDisp;
+  transformed.y += abs(zDisp) * ${cfg.yLiftAmp};
+}`;
+}
+
+const VOLUME_FLUTTER_CONFIG: ClothFlutterConfig = {
+  hemExponent: "1.85",
+  waveASpeed: "1.85",
+  waveAFreqX: "4.2",
+  waveAFreqY: "2.4",
+  waveBSpeed: "3.15",
+  waveBFreqX: "7.4",
+  waveBFreqY: "3.2",
+  waveBAmp: "0.42",
+  gustBase: "0.62",
+  gustAmp: "0.38",
+  gustSpeed: "0.72",
+  gustPhase: "0.55",
+  maxWind: "1.8",
+  zGustSpeed: "4.4",
+  zGustFreqX: "5.2",
+  zGustAmp: "0.048",
+  zFlutterAmp: "0.036",
+  xWindAmp: "0.055",
+  xSwaySpeed: "1.42",
+  xSwayFreqY: "2.0",
+  xSwayAmp: "0.015",
+  yLiftAmp: "0.14",
+};
+
+const PHOTO_FLUTTER_CONFIG: ClothFlutterConfig = {
+  hemExponent: "1.9",
+  waveASpeed: "1.9",
+  waveAFreqX: "4.0",
+  waveAFreqY: "2.3",
+  waveBSpeed: "3.2",
+  waveBFreqX: "6.8",
+  waveBFreqY: "3.0",
+  waveBAmp: "0.38",
+  gustBase: "0.65",
+  gustAmp: "0.35",
+  gustSpeed: "0.78",
+  gustPhase: "0.5",
+  maxWind: "1.6",
+  zGustSpeed: "4.3",
+  zGustFreqX: "5.0",
+  zGustAmp: "0.04",
+  zFlutterAmp: "0.032",
+  xWindAmp: "0.042",
+  xSwaySpeed: "1.48",
+  xSwayFreqY: "1.9",
+  xSwayAmp: "0.012",
+  yLiftAmp: "0.12",
+};
+
 /**
  * Configures a MeshPhysicalMaterial to smoothly blend Front and Back textures per-pixel
- * across the side seams without any UV-cut or triangle-splitting artifacts.
+ * across the side seams without any UV-cut or triangle-splitting artifacts,
+ * with optional GPU-only bottom-hem breeze/wind flutter.
  */
 export function attachFrontBackGarmentShader(
   material: THREE.MeshPhysicalMaterial,
@@ -381,23 +554,31 @@ export function attachFrontBackGarmentShader(
 ): {
   setBackMap: (tex: THREE.Texture) => void;
   setCenterZ: (z: number) => void;
+  setBounds: (minY: number, maxY: number) => void;
+  setWindParams: (time: number, wind: number, strength: number, phase: number) => void;
 } {
   const backMapUniform = { value: initialBackMap };
   const centerZUniform = { value: centerZ };
+  const flutterUniforms = createClothFlutterUniforms(-0.8, 0.8);
 
-  material.customProgramCacheKey = () => "omni-garment-front-back-v1";
+  material.customProgramCacheKey = () => "omni-garment-front-back-v2";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBackMap = backMapUniform;
     shader.uniforms.uCenterZ = centerZUniform;
+    Object.assign(shader.uniforms, flutterUniforms);
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vGarmentLocalPos;",
+        `#include <common>
+${CLOTH_FLUTTER_UNIFORM_DECLS}
+varying vec3 vGarmentLocalPos;`,
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvGarmentLocalPos = position;",
+        `#include <begin_vertex>
+vGarmentLocalPos = position;
+${buildClothFlutterGlsl(VOLUME_FLUTTER_CONFIG)}`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -423,6 +604,66 @@ export function attachFrontBackGarmentShader(
     setCenterZ: (z: number) => {
       centerZUniform.value = z;
     },
+    setBounds: (minY: number, maxY: number) => {
+      flutterUniforms.uMinY.value = minY;
+      flutterUniforms.uMaxY.value = maxY;
+    },
+    setWindParams: (
+      time: number,
+      wind: number,
+      strength: number,
+      phase: number,
+    ) => {
+      flutterUniforms.uTime.value = time;
+      flutterUniforms.uWind.value = wind;
+      flutterUniforms.uWindStrength.value = strength;
+      flutterUniforms.uPhase.value = phase;
+    },
+  };
+}
+
+/**
+ * Attaches a lightweight GPU vertex-shader cloth flutter to a hanging photo plane
+ * so hovered/selected garments flow naturally at the bottom hem without CPU vertex loops.
+ */
+export function attachClothFlutterShader(
+  material: THREE.MeshStandardMaterial,
+  minY = -0.89,
+  maxY = 0.89,
+): {
+  setWindParams: (time: number, wind: number, strength: number, phase: number) => void;
+} {
+  const flutterUniforms = createClothFlutterUniforms(minY, maxY);
+
+  material.customProgramCacheKey = () => "omni-cloth-flutter-v1";
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, flutterUniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+${CLOTH_FLUTTER_UNIFORM_DECLS}`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+${buildClothFlutterGlsl(PHOTO_FLUTTER_CONFIG)}`,
+      );
+  };
+
+  return {
+    setWindParams: (
+      time: number,
+      wind: number,
+      strength: number,
+      phase: number,
+    ) => {
+      flutterUniforms.uTime.value = time;
+      flutterUniforms.uWind.value = wind;
+      flutterUniforms.uWindStrength.value = strength;
+      flutterUniforms.uPhase.value = phase;
+    },
   };
 }
 
@@ -442,7 +683,8 @@ export function createFallbackFabricTexture(): THREE.DataTexture {
 }
 
 /**
- * Loads and caches crisp 1024px Front + Back CanvasTextures and sampled colors.
+ * Loads and caches crisp 512px Front + Back CanvasTextures, compact hover canvas,
+ * and sampled colors with safe LRU eviction.
  */
 export function getGarmentFabricTexture(
   imageUrl: string,
@@ -452,16 +694,23 @@ export function getGarmentFabricTexture(
     // Refresh LRU recency
     fabricTextureCache.delete(imageUrl);
     fabricTextureCache.set(imageUrl, cached);
-    return cached;
+    return cached.promise;
   }
+
+  const entry: FabricCacheEntry = {
+    promise: undefined as unknown as Promise<GarmentFabricTextureResult>,
+    refCount: 0,
+    disposed: false,
+  };
 
   const promise = loadCorsImage(imageUrl)
     .then((img) => {
       const { frontCanvas, backCanvas } = buildCrispFrontBackCanvases(img);
+      const hoverCanvas = buildHoverPhotoCanvas(img);
 
       const frontMap = new THREE.CanvasTexture(frontCanvas);
       frontMap.colorSpace = THREE.SRGBColorSpace;
-      frontMap.anisotropy = 8;
+      frontMap.anisotropy = 4;
       frontMap.minFilter = THREE.LinearMipmapLinearFilter;
       frontMap.magFilter = THREE.LinearFilter;
       frontMap.wrapS = THREE.ClampToEdgeWrapping;
@@ -470,7 +719,7 @@ export function getGarmentFabricTexture(
 
       const backMap = new THREE.CanvasTexture(backCanvas);
       backMap.colorSpace = THREE.SRGBColorSpace;
-      backMap.anisotropy = 8;
+      backMap.anisotropy = 4;
       backMap.minFilter = THREE.LinearMipmapLinearFilter;
       backMap.magFilter = THREE.LinearFilter;
       backMap.wrapS = THREE.ClampToEdgeWrapping;
@@ -487,15 +736,41 @@ export function getGarmentFabricTexture(
         backMap,
         dominantColor,
         sheenColor,
-        sourceImage: img,
+        hoverCanvas,
       };
     })
     .catch((err) => {
-      fabricTextureCache.delete(imageUrl);
+      if (fabricTextureCache.get(imageUrl) === entry) {
+        fabricTextureCache.delete(imageUrl);
+      }
       throw err;
     });
 
-  fabricTextureCache.set(imageUrl, promise);
-  evictOldestFabricTextureIfNeeded();
+  entry.promise = promise;
+  fabricTextureCache.set(imageUrl, entry);
+  evictUnreferencedFabricTexturesIfNeeded(imageUrl);
   return promise;
+}
+
+/**
+ * Marks a cached fabric texture as actively bound to a live rig so LRU eviction
+ * will never dispose it mid-render.
+ */
+export function retainFabricTexture(imageUrl: string): void {
+  const entry = fabricTextureCache.get(imageUrl);
+  if (entry) {
+    entry.refCount += 1;
+  }
+}
+
+/**
+ * Decrements the active reference count for a cached fabric texture and triggers
+ * safe eviction of unreferenced LRU entries when over capacity.
+ */
+export function releaseFabricTexture(imageUrl: string): void {
+  const entry = fabricTextureCache.get(imageUrl);
+  if (entry && entry.refCount > 0) {
+    entry.refCount -= 1;
+  }
+  evictUnreferencedFabricTexturesIfNeeded();
 }

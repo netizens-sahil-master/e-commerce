@@ -5,10 +5,14 @@ import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
+import { HangerRailStageSkeleton } from "./CategoryRailSkeleton";
 import {
+  attachClothFlutterShader,
   attachFrontBackGarmentShader,
   createFallbackFabricTexture,
   getGarmentFabricTexture,
+  releaseFabricTexture,
+  retainFabricTexture,
 } from "../lib/three-garment-texture";
 import {
   createLinenBumpTexture,
@@ -27,6 +31,7 @@ export interface ThreeHangerRailProps {
 }
 
 interface GarmentRig {
+  textureKey: string;
   root: THREE.Group;
   swivelGroup: THREE.Group;
   garmentGroup: THREE.Group;
@@ -36,7 +41,9 @@ interface GarmentRig {
   shaderHandle: ReturnType<typeof attachFrontBackGarmentShader>;
   frontPhotoMat: THREE.MeshStandardMaterial;
   backPhotoMat: THREE.MeshStandardMaterial;
-  photoSourceImage: HTMLImageElement | null;
+  frontFlutterHandle: ReturnType<typeof attachClothFlutterShader>;
+  backFlutterHandle: ReturnType<typeof attachClothFlutterShader>;
+  hoverCanvas: HTMLCanvasElement | null;
   photoTexture: THREE.Texture | null;
   volumeMeshes: THREE.Mesh[];
   photoMeshes: THREE.Mesh[];
@@ -46,11 +53,43 @@ interface GarmentRig {
   velX: number;
   swingAngle: number;
   velSwing: number;
+  windImpulse: number;
+  velWind: number;
   entranceDelay: number;
   currentZ: number;
   currentScale: number;
   baseX: number;
   swayPhase: number;
+}
+
+interface PersistentRailContext {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  chromeMat: THREE.MeshStandardMaterial;
+  woodMat: THREE.MeshStandardMaterial;
+  sharedHookGeo: THREE.TubeGeometry;
+  sharedCollarGeo: THREE.CylinderGeometry;
+  sharedShoulderGeo: THREE.TubeGeometry;
+  sharedCordGeo: THREE.CylinderGeometry;
+  sharedCordMat: THREE.MeshBasicMaterial;
+  sharedTagGeo: THREE.BoxGeometry;
+  sharedTagSideMat: THREE.MeshStandardMaterial;
+  photoPlaneGeo: THREE.PlaneGeometry;
+  sharedHitGeo: THREE.BoxGeometry;
+  sharedHitMat: THREE.MeshBasicMaterial;
+  bumpTex: THREE.CanvasTexture;
+  fallbackTex: THREE.DataTexture;
+  tagTexCache: Map<string, THREE.CanvasTexture>;
+  rigs: GarmentRig[];
+  hitTargets: THREE.Object3D[];
+  tagMaterials: THREE.MeshStandardMaterial[];
+  itemCount: number;
+  spacing: number;
+  templateReady: boolean;
+  entranceTime: number;
+  batchGeneration: number;
+  disposeCurrentRigs: () => void;
 }
 
 /**
@@ -148,6 +187,7 @@ export function ThreeHangerRail({
   onSelect,
 }: ThreeHangerRailProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const sceneCtxRef = useRef<PersistentRailContext | null>(null);
   const [isReady, setIsReady] = useState(false);
 
   const stateRef = useRef({
@@ -190,14 +230,7 @@ export function ThreeHangerRail({
 
     const scene = new THREE.Scene();
 
-    const cameraZ =
-      width < 640
-        ? 6.4
-        : width < 1024
-          ? 5.3
-          : items.length > 10
-            ? 5.1
-            : 4.55;
+    const cameraZ = width < 640 ? 6.4 : width < 1024 ? 5.3 : 4.55;
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
     camera.position.set(0, -0.78, cameraZ);
     camera.lookAt(0, -0.96, 0);
@@ -234,7 +267,7 @@ export function ThreeHangerRail({
     const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.72);
     keyLight.position.set(2.5, 4.5, 5.2);
     keyLight.castShadow = deviceTier.enableShadows;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(512, 512);
     scene.add(keyLight);
 
     const rimLight = new THREE.DirectionalLight(0xe2e8f0, 0.32);
@@ -409,215 +442,56 @@ export function ThreeHangerRail({
 
     const bumpTex = createLinenBumpTexture();
     const fallbackTex = createFallbackFabricTexture();
-    let isDisposed = false;
-
-    const spacing = getDynamicSpacing(items.length, width);
-    const totalWidth = Math.max(0, (items.length - 1) * spacing);
-    const visibleSpan = width < 640 ? 2.4 : width < 1024 ? 3.4 : 4.6;
-    const maxPan = Math.max(0, (totalWidth - visibleSpan) / 2);
-
-    stateRef.current.maxPanX = maxPan;
-    stateRef.current.targetPanX = 0;
-    stateRef.current.currentPanX = 0;
-
-    const rigs: GarmentRig[] = [];
-    const hitTargets: THREE.Object3D[] = [];
-    const sideRotY = -1.18;
-    const dirSign = enterFrom === "left" ? -1 : 1;
-
-    // Cache tag textures by badge string
     const tagTexCache = new Map<string, THREE.CanvasTexture>();
-    const tagMaterials: THREE.MeshStandardMaterial[] = [];
+    let isDisposed = false;
+    const sideRotY = -1.18;
 
-    items.forEach((item, index) => {
-      const baseX = -totalWidth / 2 + index * spacing;
-      const startX = baseX + dirSign * (7.2 + Math.min(index, 12) * 0.32);
-
-      const root = new THREE.Group();
-      root.position.set(startX, 0, getRailZ(startX));
-      root.visible = false;
-
-      // Fixed chrome hook
-      const hookMesh = new THREE.Mesh(sharedHookGeo, chromeMat);
-      const collarMesh = new THREE.Mesh(sharedCollarGeo, chromeMat);
-      collarMesh.position.set(0, -0.16, 0);
-      root.add(hookMesh, collarMesh);
-
-      const swivelGroup = new THREE.Group();
-      const shoulderMesh = new THREE.Mesh(sharedShoulderGeo, woodMat);
-      shoulderMesh.castShadow = true;
-      swivelGroup.add(shoulderMesh);
-
-      if (item.badge) {
-        const cord = new THREE.Mesh(sharedCordGeo, sharedCordMat);
-        cord.position.set(0.03, -0.24, 0.05);
-        cord.rotation.z = -0.12;
-        swivelGroup.add(cord);
-
-        let tagTex = tagTexCache.get(item.badge);
-        if (!tagTex) {
-          tagTex = createTagTexture(item.badge);
-          tagTexCache.set(item.badge, tagTex);
+    const ctx: PersistentRailContext = {
+      scene,
+      camera,
+      renderer,
+      chromeMat,
+      woodMat,
+      sharedHookGeo,
+      sharedCollarGeo,
+      sharedShoulderGeo,
+      sharedCordGeo,
+      sharedCordMat,
+      sharedTagGeo,
+      sharedTagSideMat,
+      photoPlaneGeo,
+      sharedHitGeo,
+      sharedHitMat,
+      bumpTex,
+      fallbackTex,
+      tagTexCache,
+      rigs: [],
+      hitTargets: [],
+      tagMaterials: [],
+      itemCount: 0,
+      spacing: 0.76,
+      templateReady: false,
+      entranceTime: 0,
+      batchGeneration: 0,
+      disposeCurrentRigs: () => {
+        for (const rig of ctx.rigs) {
+          ctx.scene.remove(rig.root);
+          rig.fabricMat.dispose();
+          rig.frontPhotoMat.dispose();
+          rig.backPhotoMat.dispose();
+          rig.photoTexture?.dispose();
+          rig.hoverCanvas = null;
+          releaseFabricTexture(rig.textureKey);
         }
-        const tagMat = new THREE.MeshStandardMaterial({
-          map: tagTex,
-          roughness: 0.5,
-          metalness: 0.05,
-        });
-        tagMaterials.push(tagMat);
-        const tagMesh = new THREE.Mesh(sharedTagGeo, [
-          sharedTagSideMat,
-          sharedTagSideMat,
-          sharedTagSideMat,
-          sharedTagSideMat,
-          tagMat,
-          tagMat,
-        ]);
-        tagMesh.position.set(0.04, -0.32, 0.06);
-        tagMesh.rotation.z = -0.08;
-        swivelGroup.add(tagMesh);
-      }
-
-      const garmentGroup = new THREE.Group();
-
-      const fabricMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        map: fallbackTex,
-        roughness: 0.86,
-        metalness: 0.02,
-        sheen: 0.65,
-        sheenRoughness: 0.5,
-        sheenColor: new THREE.Color(0x525252),
-        bumpMap: bumpTex,
-        bumpScale: 0.012,
-        side: THREE.DoubleSide,
-        transparent: false,
-        opacity: 1,
-        depthWrite: true,
-      });
-      const shaderHandle = attachFrontBackGarmentShader(fabricMat, fallbackTex);
-
-      const frontPhotoMat = new THREE.MeshStandardMaterial({
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        alphaTest: 0.18,
-        roughness: 0.94,
-        metalness: 0.0,
-        envMapIntensity: 0.0,
-        side: THREE.FrontSide,
-      });
-
-      const backPhotoMat = new THREE.MeshStandardMaterial({
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        alphaTest: 0.18,
-        roughness: 0.94,
-        metalness: 0.0,
-        envMapIntensity: 0.0,
-        side: THREE.FrontSide,
-      });
-
-      const frontPhotoMesh = new THREE.Mesh(photoPlaneGeo, frontPhotoMat);
-      frontPhotoMesh.position.set(0, -1.07, 0.14);
-      frontPhotoMesh.renderOrder = 2;
-      frontPhotoMesh.visible = false;
-
-      const backPhotoMesh = new THREE.Mesh(photoPlaneGeo, backPhotoMat);
-      backPhotoMesh.position.set(0, -1.07, -0.14);
-      backPhotoMesh.rotation.y = Math.PI;
-      backPhotoMesh.renderOrder = 2;
-      backPhotoMesh.visible = false;
-
-      garmentGroup.add(frontPhotoMesh, backPhotoMesh);
-
-      const rigIndex = rigs.length;
-      void Promise.allSettled([getGarmentFabricTexture(item.cutoutSrc)]).then(
-        ([outcome]) => {
-          if (isDisposed || outcome.status !== "fulfilled") return;
-          const { frontMap, backMap, sheenColor, sourceImage } = outcome.value;
-          fabricMat.color.setHex(0xffffff);
-          fabricMat.map = frontMap;
-          shaderHandle.setBackMap(backMap);
-          fabricMat.sheenColor.copy(sheenColor);
-          fabricMat.needsUpdate = true;
-
-          // Store decoded image reference; upload GPU hover texture strictly on first hover/select
-          const targetRig = rigs[rigIndex];
-          if (targetRig) {
-            targetRig.photoSourceImage = sourceImage;
-          }
-        },
-      );
-
-      const hitMesh = new THREE.Mesh(sharedHitGeo, sharedHitMat);
-      hitMesh.position.set(0, -1.02, 0);
-      hitMesh.userData.index = index;
-      garmentGroup.add(hitMesh);
-
-      swivelGroup.add(garmentGroup);
-      swivelGroup.rotation.y = sideRotY;
-      root.add(swivelGroup);
-      scene.add(root);
-
-      hitTargets.push(hitMesh);
-      rigs.push({
-        root,
-        swivelGroup,
-        garmentGroup,
-        hitMesh,
-        wasSelected: false,
-        fabricMat,
-        shaderHandle,
-        frontPhotoMat,
-        backPhotoMat,
-        photoSourceImage: null,
-        photoTexture: null,
-        volumeMeshes: [],
-        photoMeshes: [frontPhotoMesh, backPhotoMesh],
-        currentRotY: sideRotY,
-        currentX: startX,
-        currentY: 0,
-        velX: 0,
-        swingAngle: -0.16 * dirSign,
-        velSwing: 0,
-        entranceDelay: 0.1 + Math.min(index, 14) * 0.09,
-        currentZ: 0,
-        currentScale: 1,
-        baseX,
-        swayPhase: index * 1.15,
-      });
-    });
-
-    let templateReady = false;
-
-    void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
-      if (isDisposed) return;
-      if (outcome.status === "fulfilled") {
-        const normalizedTemplate = outcome.value;
-        const localCenterZ =
-          typeof normalizedTemplate.userData.localCenterZ === "number"
-            ? (normalizedTemplate.userData.localCenterZ as number)
-            : 0;
-
-        rigs.forEach((rig) => {
-          const coloredClone = normalizedTemplate.clone(true);
-          coloredClone.traverse((obj) => {
-            if (obj instanceof THREE.Mesh) {
-              obj.material = rig.fabricMat;
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-              rig.volumeMeshes.push(obj);
-            }
-          });
-          rig.shaderHandle.setCenterZ(localCenterZ);
-          rig.garmentGroup.add(coloredClone);
-        });
-      }
-      templateReady = true;
-      setIsReady(true);
-    });
+        for (const mat of ctx.tagMaterials) {
+          mat.dispose();
+        }
+        ctx.rigs = [];
+        ctx.hitTargets = [];
+        ctx.tagMaterials = [];
+      },
+    };
+    sceneCtxRef.current = ctx;
 
     // Raycaster & Pan/Wheel handlers
     const raycaster = new THREE.Raycaster();
@@ -651,10 +525,10 @@ export function ThreeHangerRail({
       if (stateRef.current.packingDirection) return;
       updatePointer(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(hitTargets, false);
+      const hits = raycaster.intersectObjects(ctx.hitTargets, false);
       if (hits.length > 0 && typeof hits[0].object.userData.index === "number") {
         const idx = hits[0].object.userData.index as number;
-        const rig = rigs[idx];
+        const rig = ctx.rigs[idx];
         let origin: { x: number; y: number } | undefined;
         if (rig) {
           const worldPos = new THREE.Vector3(
@@ -688,6 +562,15 @@ export function ThreeHangerRail({
       passive: false,
     });
 
+    const reducedMotionQuery = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    );
+    let prefersReducedMotion = reducedMotionQuery.matches;
+    const handleReducedMotionChange = (e: MediaQueryListEvent) => {
+      prefersReducedMotion = e.matches;
+    };
+    reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
+
     const handleResize = () => {
       if (!container) return;
       const nextW = container.clientWidth || window.innerWidth;
@@ -698,7 +581,7 @@ export function ThreeHangerRail({
           ? 6.4
           : nextW < 1024
             ? 5.3
-            : items.length > 10
+            : ctx.itemCount > 10
               ? 5.1
               : 4.55;
       camera.updateProjectionMatrix();
@@ -711,7 +594,6 @@ export function ThreeHangerRail({
     let isTabVisible = !document.hidden;
     const clock = new THREE.Clock();
     let elapsed = 0;
-    let entranceTime = 0;
     let packingTime = 0;
 
     const stopLoop = () => {
@@ -734,8 +616,8 @@ export function ThreeHangerRail({
     };
 
     const ensureRigPhotoTexture = (rig: GarmentRig) => {
-      if (rig.photoTexture || !rig.photoSourceImage) return;
-      const photoTex = new THREE.Texture(rig.photoSourceImage);
+      if (rig.photoTexture || !rig.hoverCanvas) return;
+      const photoTex = new THREE.CanvasTexture(rig.hoverCanvas);
       photoTex.colorSpace = THREE.SRGBColorSpace;
       photoTex.anisotropy = 4;
       photoTex.needsUpdate = true;
@@ -756,7 +638,7 @@ export function ThreeHangerRail({
       if (needsRaycast) {
         needsRaycast = false;
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(hitTargets, false);
+        const hits = raycaster.intersectObjects(ctx.hitTargets, false);
         const hitIndex =
           hits.length > 0 && typeof hits[0].object.userData.index === "number"
             ? (hits[0].object.userData.index as number)
@@ -769,8 +651,8 @@ export function ThreeHangerRail({
       }
       const dt = Math.min(clock.getDelta(), 0.024);
       elapsed += dt;
-      if (templateReady) {
-        entranceTime += dt;
+      if (ctx.templateReady) {
+        ctx.entranceTime += dt;
       }
 
       const {
@@ -798,7 +680,13 @@ export function ThreeHangerRail({
         }
       }
 
-      rigs.forEach((rig, idx) => {
+      const activeFocusIdx = hov !== null ? hov : sel;
+      const partOffsetMag =
+        ctx.itemCount <= 6 ? 0.44 : ctx.itemCount <= 12 ? 0.5 : 0.54;
+
+      // Step 1: Integrate horizontal spring positions for each garment
+      for (let idx = 0; idx < ctx.rigs.length; idx++) {
+        const rig = ctx.rigs[idx];
         if (packDir !== null) {
           // Gather all garments gracefully into the open 3D Storage Bag
           const stagger = Math.min(idx, 18) * 0.028;
@@ -820,83 +708,197 @@ export function ThreeHangerRail({
           rig.root.scale.setScalar(Math.max(0.01, rig.currentScale));
           rig.root.visible = rig.currentScale > 0.22;
           rig.swivelGroup.rotation.y = rig.currentRotY;
-          return;
+          continue;
         }
 
-        rig.root.visible = templateReady && entranceTime >= rig.entranceDelay;
+        rig.root.visible =
+          ctx.templateReady && ctx.entranceTime >= rig.entranceDelay;
         const isHovered = hov === idx;
         const isSelected = sel === idx;
-        const activeFocusIdx = hov !== null ? hov : sel;
-
-        const targetRotY = isHovered
-          ? pointerX * 0.08
-          : isSelected
-            ? pointerX * 0.08
-            : sideRotY;
 
         const partOffset =
           activeFocusIdx === null
             ? 0
             : idx < activeFocusIdx
-              ? -0.46
+              ? -partOffsetMag
               : idx > activeFocusIdx
-                ? 0.46
+                ? partOffsetMag
                 : 0;
 
         const targetX = rig.baseX - stateRef.current.currentPanX + partOffset;
-        const targetZOffset = isHovered || isSelected ? 0.48 : 0;
+        const targetZOffset = isHovered || isSelected ? 0.42 : 0;
         const targetScale =
-          isHovered || isSelected ? 1.12 : activeFocusIdx !== null ? 0.96 : 1;
+          isHovered || isSelected ? 1.1 : activeFocusIdx !== null ? 0.96 : 1;
 
-        if (templateReady && entranceTime >= rig.entranceDelay) {
-          const forceX = (targetX - rig.currentX) * 28;
-          rig.velX = (rig.velX + forceX * dt) * Math.exp(-5.4 * dt);
+        if (ctx.templateReady && ctx.entranceTime >= rig.entranceDelay) {
+          const forceX = (targetX - rig.currentX) * 22;
+          rig.velX = (rig.velX + forceX * dt) * Math.exp(-6.2 * dt);
           rig.currentX += rig.velX * dt;
 
-          const swingTorque = -forceX * 0.0085 - rig.swingAngle * 18;
-          rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-2.8 * dt);
+          const swingTorque = -forceX * 0.0055 - rig.swingAngle * 16;
+          rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-3.4 * dt);
           rig.swingAngle += rig.velSwing * dt;
+
+          if (prefersReducedMotion) {
+            rig.windImpulse = 0;
+            rig.velWind = 0;
+          } else {
+            // Spring-damped wind impulse for bottom-hem cloth lag & billowing
+            const windForce = -forceX * 0.032 - rig.windImpulse * 9.5;
+            rig.velWind = (rig.velWind + windForce * dt) * Math.exp(-3.6 * dt);
+            rig.windImpulse = Math.max(
+              -1.8,
+              Math.min(1.8, rig.windImpulse + rig.velWind * dt),
+            );
+          }
         }
 
-        const lerpFactor = 0.12;
+        const lerpFactor = 0.075;
+        const targetRotY = isHovered
+          ? pointerX * 0.08
+          : isSelected
+            ? pointerX * 0.08
+            : sideRotY;
         rig.currentRotY += (targetRotY - rig.currentRotY) * lerpFactor;
         rig.currentY += (0 - rig.currentY) * lerpFactor;
         rig.currentZ += (targetZOffset - rig.currentZ) * lerpFactor;
         rig.currentScale += (targetScale - rig.currentScale) * lerpFactor;
+      }
 
-        rig.root.position.x = rig.currentX;
-        rig.root.position.y = rig.currentY;
-        rig.root.position.z = getRailZ(rig.currentX) + rig.currentZ;
-        rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
-        rig.root.scale.setScalar(rig.currentScale);
+      // Step 2: Soft O(n) pairwise minimum-gap relaxation so hangers glide
+      // smoothly aside without snapping or passing through each other.
+      if (packDir === null && ctx.templateReady && ctx.rigs.length > 1) {
+        const anchorIdx = activeFocusIdx !== null ? activeFocusIdx : 0;
+        const sideGap = Math.max(ctx.spacing * 0.72, 0.3);
+        const focusGap = Math.max(ctx.spacing + 0.34, 0.96);
+        const softFactor = 0.28;
 
-        const showFront = isHovered || isSelected;
-        if (showFront) {
-          ensureRigPhotoTexture(rig);
+        // Gently guide right neighbors outward from anchor
+        for (let i = anchorIdx; i < ctx.rigs.length - 1; i++) {
+          const left = ctx.rigs[i];
+          const right = ctx.rigs[i + 1];
+          if (
+            ctx.entranceTime < left.entranceDelay ||
+            ctx.entranceTime < right.entranceDelay
+          ) {
+            continue;
+          }
+          const minGap =
+            i === activeFocusIdx || i + 1 === activeFocusIdx
+              ? focusGap
+              : sideGap;
+          const overlap = left.currentX + minGap - right.currentX;
+          if (overlap > 0) {
+            right.currentX += overlap * softFactor;
+            right.velSwing = Math.max(
+              -0.28,
+              right.velSwing - Math.min(overlap, 0.08) * 0.7,
+            );
+          }
         }
-        if (showFront && !rig.wasSelected) {
-          rig.currentRotY = Math.max(rig.currentRotY, -0.42);
-        }
-        rig.wasSelected = showFront;
 
-        rig.fabricMat.opacity = showFront ? 0 : 1;
-        rig.fabricMat.depthWrite = !showFront;
-        rig.frontPhotoMat.opacity = showFront ? 1 : 0;
-        rig.frontPhotoMat.depthWrite = showFront;
-        rig.backPhotoMat.opacity = showFront ? 1 : 0;
-        rig.backPhotoMat.depthWrite = showFront;
-
-        for (const m of rig.volumeMeshes) {
-          m.visible = !showFront;
+        // Gently guide left neighbors outward from anchor
+        for (let i = anchorIdx; i > 0; i--) {
+          const right = ctx.rigs[i];
+          const left = ctx.rigs[i - 1];
+          if (
+            ctx.entranceTime < left.entranceDelay ||
+            ctx.entranceTime < right.entranceDelay
+          ) {
+            continue;
+          }
+          const minGap =
+            i === activeFocusIdx || i - 1 === activeFocusIdx
+              ? focusGap
+              : sideGap;
+          const overlap = left.currentX + minGap - right.currentX;
+          if (overlap > 0) {
+            left.currentX -= overlap * softFactor;
+            left.velSwing = Math.min(
+              0.28,
+              left.velSwing + Math.min(overlap, 0.08) * 0.7,
+            );
+          }
         }
-        for (const m of rig.photoMeshes) {
-          m.visible = showFront;
-        }
+      }
 
-        const idleSway = Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.01;
-        rig.swivelGroup.rotation.y = rig.currentRotY;
-        rig.swivelGroup.rotation.z = rig.swingAngle + idleSway;
-      });
+      // Step 3: Commit resolved transforms & front/back visibility
+      if (packDir === null) {
+        for (let idx = 0; idx < ctx.rigs.length; idx++) {
+          const rig = ctx.rigs[idx];
+          const isHovered = hov === idx;
+          const isSelected = sel === idx;
+
+          rig.root.position.x = rig.currentX;
+          rig.root.position.y = rig.currentY;
+          rig.root.position.z = getRailZ(rig.currentX) + rig.currentZ;
+          rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
+          rig.root.scale.setScalar(rig.currentScale);
+
+          const showFront = isHovered || isSelected;
+          if (showFront) {
+            ensureRigPhotoTexture(rig);
+          }
+          if (showFront && !rig.wasSelected) {
+            rig.currentRotY = Math.max(rig.currentRotY, -0.88);
+          }
+          rig.wasSelected = showFront;
+
+          rig.fabricMat.opacity = showFront ? 0 : 1;
+          rig.fabricMat.depthWrite = !showFront;
+          rig.frontPhotoMat.opacity = showFront ? 1 : 0;
+          rig.frontPhotoMat.depthWrite = showFront;
+          rig.backPhotoMat.opacity = showFront ? 1 : 0;
+          rig.backPhotoMat.depthWrite = showFront;
+
+          for (const m of rig.volumeMeshes) {
+            m.visible = !showFront;
+          }
+          for (const m of rig.photoMeshes) {
+            m.visible = showFront;
+          }
+
+          const ambientStrength = prefersReducedMotion ? 0 : 1.0;
+          const draftWave =
+            ambientStrength > 0
+              ? Math.sin(elapsed * 0.85 - idx * 0.42) * 0.22 +
+                Math.sin(elapsed * 1.45 + rig.swayPhase) * 0.1
+              : 0;
+          const totalWind = prefersReducedMotion
+            ? 0
+            : rig.windImpulse + draftWave;
+
+          rig.shaderHandle.setWindParams(
+            elapsed,
+            totalWind,
+            ambientStrength,
+            rig.swayPhase,
+          );
+          if (showFront || prefersReducedMotion) {
+            rig.frontFlutterHandle.setWindParams(
+              elapsed,
+              totalWind * 0.65,
+              ambientStrength * 0.72,
+              rig.swayPhase,
+            );
+            rig.backFlutterHandle.setWindParams(
+              elapsed,
+              totalWind * 0.65,
+              ambientStrength * 0.72,
+              rig.swayPhase,
+            );
+          }
+
+          const idleSway =
+            ambientStrength > 0
+              ? Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.016 +
+                draftWave * 0.024
+              : 0;
+          const windSway = prefersReducedMotion ? 0 : rig.windImpulse * 0.028;
+          rig.swivelGroup.rotation.y = rig.currentRotY;
+          rig.swivelGroup.rotation.z = rig.swingAngle + idleSway + windSway;
+        }
+      }
 
       renderer.render(scene, camera);
     };
@@ -920,14 +922,20 @@ export function ThreeHangerRail({
 
     return () => {
       isDisposed = true;
+      sceneCtxRef.current = null;
       stopLoop();
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
+      reducedMotionQuery.removeEventListener(
+        "change",
+        handleReducedMotionChange,
+      );
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerleave", handlePointerLeave);
       renderer.domElement.removeEventListener("click", handleClick);
       renderer.domElement.removeEventListener("wheel", handleWheel);
+      ctx.disposeCurrentRigs();
       railGeo.dispose();
       railMat.dispose();
       sharedHookGeo.dispose();
@@ -962,19 +970,10 @@ export function ThreeHangerRail({
           }
         }
       });
-      for (const mat of tagMaterials) {
-        mat.dispose();
-      }
       bumpTex.dispose();
       fallbackTex.dispose();
       storageTex?.dispose();
       envRenderTarget.dispose();
-      for (const rig of rigs) {
-        rig.fabricMat.dispose();
-        rig.frontPhotoMat.dispose();
-        rig.backPhotoMat.dispose();
-        rig.photoTexture?.dispose();
-      }
       for (const tex of tagTexCache.values()) {
         tex.dispose();
       }
@@ -984,11 +983,270 @@ export function ThreeHangerRail({
         container.removeChild(renderer.domElement);
       }
     };
+  }, []);
+
+  // Swap only garment rigs inside the persistent WebGLRenderer on batch/size changes
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    const container = mountRef.current;
+    if (!ctx || !container) return;
+
+    const currentGen = ++ctx.batchGeneration;
+    ctx.disposeCurrentRigs();
+    ctx.itemCount = items.length;
+    ctx.templateReady = false;
+    ctx.entranceTime = 0;
+
+    const width = container.clientWidth || window.innerWidth;
+    ctx.camera.position.z =
+      width < 640
+        ? 6.4
+        : width < 1024
+          ? 5.3
+          : items.length > 10
+            ? 5.1
+            : 4.55;
+    ctx.camera.updateProjectionMatrix();
+
+    const spacing = getDynamicSpacing(items.length, width);
+    ctx.spacing = spacing;
+    const totalWidth = Math.max(0, (items.length - 1) * spacing);
+    const visibleSpan = width < 640 ? 2.4 : width < 1024 ? 3.4 : 4.6;
+    const maxPan = Math.max(0, (totalWidth - visibleSpan) / 2);
+
+    stateRef.current.maxPanX = maxPan;
+    stateRef.current.targetPanX = 0;
+    stateRef.current.currentPanX = 0;
+
+    const sideRotY = -1.18;
+    const dirSign = enterFrom === "left" ? -1 : 1;
+
+    items.forEach((item, index) => {
+      const baseX = -totalWidth / 2 + index * spacing;
+      const startX = baseX + dirSign * (7.2 + Math.min(index, 12) * 0.32);
+
+      const root = new THREE.Group();
+      root.position.set(startX, 0, getRailZ(startX));
+      root.visible = false;
+
+      // Fixed chrome hook
+      const hookMesh = new THREE.Mesh(ctx.sharedHookGeo, ctx.chromeMat);
+      const collarMesh = new THREE.Mesh(ctx.sharedCollarGeo, ctx.chromeMat);
+      collarMesh.position.set(0, -0.16, 0);
+      root.add(hookMesh, collarMesh);
+
+      const swivelGroup = new THREE.Group();
+      const shoulderMesh = new THREE.Mesh(ctx.sharedShoulderGeo, ctx.woodMat);
+      shoulderMesh.castShadow = true;
+      swivelGroup.add(shoulderMesh);
+
+      if (item.badge) {
+        const cord = new THREE.Mesh(ctx.sharedCordGeo, ctx.sharedCordMat);
+        cord.position.set(0.03, -0.24, 0.05);
+        cord.rotation.z = -0.12;
+        swivelGroup.add(cord);
+
+        let tagTex = ctx.tagTexCache.get(item.badge);
+        if (!tagTex) {
+          tagTex = createTagTexture(item.badge);
+          ctx.tagTexCache.set(item.badge, tagTex);
+        }
+        const tagMat = new THREE.MeshStandardMaterial({
+          map: tagTex,
+          roughness: 0.5,
+          metalness: 0.05,
+        });
+        ctx.tagMaterials.push(tagMat);
+        const tagMesh = new THREE.Mesh(ctx.sharedTagGeo, [
+          ctx.sharedTagSideMat,
+          ctx.sharedTagSideMat,
+          ctx.sharedTagSideMat,
+          ctx.sharedTagSideMat,
+          tagMat,
+          tagMat,
+        ]);
+        tagMesh.position.set(0.04, -0.32, 0.06);
+        tagMesh.rotation.z = -0.08;
+        swivelGroup.add(tagMesh);
+      }
+
+      const garmentGroup = new THREE.Group();
+
+      const fabricMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        map: ctx.fallbackTex,
+        roughness: 0.86,
+        metalness: 0.02,
+        sheen: 0.65,
+        sheenRoughness: 0.5,
+        sheenColor: new THREE.Color(0x525252),
+        bumpMap: ctx.bumpTex,
+        bumpScale: 0.012,
+        side: THREE.DoubleSide,
+        transparent: false,
+        opacity: 1,
+        depthWrite: true,
+      });
+      const shaderHandle = attachFrontBackGarmentShader(
+        fabricMat,
+        ctx.fallbackTex,
+      );
+
+      const frontPhotoMat = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        alphaTest: 0.18,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
+        side: THREE.FrontSide,
+      });
+
+      const backPhotoMat = new THREE.MeshStandardMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        alphaTest: 0.18,
+        roughness: 0.94,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
+        side: THREE.FrontSide,
+      });
+
+      const frontFlutterHandle = attachClothFlutterShader(
+        frontPhotoMat,
+        -0.89,
+        0.89,
+      );
+      const backFlutterHandle = attachClothFlutterShader(
+        backPhotoMat,
+        -0.89,
+        0.89,
+      );
+
+      const frontPhotoMesh = new THREE.Mesh(ctx.photoPlaneGeo, frontPhotoMat);
+      frontPhotoMesh.position.set(0, -1.07, 0.14);
+      frontPhotoMesh.renderOrder = 2;
+      frontPhotoMesh.visible = false;
+
+      const backPhotoMesh = new THREE.Mesh(ctx.photoPlaneGeo, backPhotoMat);
+      backPhotoMesh.position.set(0, -1.07, -0.14);
+      backPhotoMesh.rotation.y = Math.PI;
+      backPhotoMesh.renderOrder = 2;
+      backPhotoMesh.visible = false;
+
+      garmentGroup.add(frontPhotoMesh, backPhotoMesh);
+
+      const rigIndex = ctx.rigs.length;
+      const texturePromise = getGarmentFabricTexture(item.cutoutSrc);
+      retainFabricTexture(item.cutoutSrc);
+      void Promise.allSettled([texturePromise]).then(([outcome]) => {
+        if (ctx.batchGeneration !== currentGen || outcome.status !== "fulfilled") {
+          return;
+        }
+        const { frontMap, backMap, sheenColor, hoverCanvas } = outcome.value;
+        fabricMat.color.setHex(0xffffff);
+        fabricMat.map = frontMap;
+        shaderHandle.setBackMap(backMap);
+        fabricMat.sheenColor.copy(sheenColor);
+        fabricMat.needsUpdate = true;
+
+        const targetRig = ctx.rigs[rigIndex];
+        if (targetRig) {
+          targetRig.hoverCanvas = hoverCanvas;
+        }
+      });
+
+      const hitMesh = new THREE.Mesh(ctx.sharedHitGeo, ctx.sharedHitMat);
+      hitMesh.position.set(0, -1.02, 0);
+      hitMesh.userData.index = index;
+      garmentGroup.add(hitMesh);
+
+      swivelGroup.add(garmentGroup);
+      swivelGroup.rotation.y = sideRotY;
+      root.add(swivelGroup);
+      ctx.scene.add(root);
+
+      ctx.hitTargets.push(hitMesh);
+      ctx.rigs.push({
+        textureKey: item.cutoutSrc,
+        root,
+        swivelGroup,
+        garmentGroup,
+        hitMesh,
+        wasSelected: false,
+        fabricMat,
+        shaderHandle,
+        frontPhotoMat,
+        backPhotoMat,
+        frontFlutterHandle,
+        backFlutterHandle,
+        hoverCanvas: null,
+        photoTexture: null,
+        volumeMeshes: [],
+        photoMeshes: [frontPhotoMesh, backPhotoMesh],
+        currentRotY: sideRotY,
+        currentX: startX,
+        currentY: 0,
+        velX: 0,
+        swingAngle: -0.16 * dirSign,
+        velSwing: 0,
+        windImpulse: -0.22 * dirSign,
+        velWind: 0,
+        entranceDelay: 0.1 + Math.min(index, 14) * 0.09,
+        currentZ: 0,
+        currentScale: 1,
+        baseX,
+        swayPhase: index * 1.15,
+      });
+    });
+
+    void Promise.allSettled([getCachedGlbTemplate()]).then(([outcome]) => {
+      if (ctx.batchGeneration !== currentGen) return;
+      if (outcome.status === "fulfilled") {
+        const normalizedTemplate = outcome.value;
+        const localCenterZ =
+          typeof normalizedTemplate.userData.localCenterZ === "number"
+            ? (normalizedTemplate.userData.localCenterZ as number)
+            : 0;
+        const localMinY =
+          typeof normalizedTemplate.userData.localMinY === "number"
+            ? (normalizedTemplate.userData.localMinY as number)
+            : -0.8;
+        const localMaxY =
+          typeof normalizedTemplate.userData.localMaxY === "number"
+            ? (normalizedTemplate.userData.localMaxY as number)
+            : 0.8;
+
+        ctx.rigs.forEach((rig) => {
+          const coloredClone = normalizedTemplate.clone(true);
+          coloredClone.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.material = rig.fabricMat;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+              rig.volumeMeshes.push(obj);
+            }
+          });
+          rig.shaderHandle.setCenterZ(localCenterZ);
+          rig.shaderHandle.setBounds(localMinY, localMaxY);
+          rig.garmentGroup.add(coloredClone);
+        });
+      }
+      ctx.templateReady = true;
+      setIsReady(true);
+    });
+
+    return () => {
+      ctx.batchGeneration += 1;
+      ctx.disposeCurrentRigs();
+    };
   }, [items, enterFrom]);
 
   return (
     <div className="relative w-full">
-      {/* Minimal Garment Skeleton Loader while 3D garments initialize */}
+      {/* Studio Garment Skeleton Loader while 3D garments initialize */}
       <AnimatePresence>
         {!isReady && (
           <motion.div
@@ -996,21 +1254,9 @@ export function ThreeHangerRail({
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-bg/95"
+            className="pointer-events-none absolute inset-0 z-30"
           >
-            <div
-              aria-hidden="true"
-              className="absolute top-[112px] right-0 left-0 h-[3px] bg-gradient-to-r from-transparent via-border-strong to-transparent"
-            />
-            <div className="flex items-center gap-4 sm:gap-6">
-              {[0, 1, 2, 3, 4].map((slot) => (
-                <div
-                  key={slot}
-                  style={{ animationDelay: `${slot * 110}ms` }}
-                  className="h-52 w-14 animate-pulse rounded-2xl bg-gradient-to-b from-border-strong/45 via-border/30 to-transparent sm:h-64 sm:w-18"
-                />
-              ))}
-            </div>
+            <HangerRailStageSkeleton />
           </motion.div>
         )}
       </AnimatePresence>

@@ -36,8 +36,20 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const wishlistCount = useWishlistStore((state) => state.productIds.length);
   const safeWishlistCount = hasHydrated ? wishlistCount : 0;
 
+  const cartCountRef = useRef(cartCount);
+  const wishlistCountRef = useRef(safeWishlistCount);
+
+  useEffect(() => {
+    cartCountRef.current = cartCount;
+  }, [cartCount]);
+
+  useEffect(() => {
+    wishlistCountRef.current = safeWishlistCount;
+  }, [safeWishlistCount]);
+
   useEffect(() => {
     const handleBagLanded = () => {
+      if (cartCountRef.current <= 0) return;
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
       }
@@ -49,6 +61,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
     };
 
     const handleWishlistLanded = () => {
+      if (wishlistCountRef.current <= 0) return;
       if (wishlistPulseTimerRef.current !== null) {
         window.clearTimeout(wishlistPulseTimerRef.current);
       }
@@ -66,12 +79,16 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       window.removeEventListener("omni:wishlist-landed", handleWishlistLanded);
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
+        bagPulseTimerRef.current = null;
       }
       if (wishlistPulseTimerRef.current !== null) {
         window.clearTimeout(wishlistPulseTimerRef.current);
+        wishlistPulseTimerRef.current = null;
       }
+      setBagJustLanded(false);
+      setWishlistJustLanded(false);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!isHome) {
