@@ -27,17 +27,6 @@ export const homepageData: HomeSectionConfig[] = [
     subtitle: "Browse our core departments — spin to explore or click to open.",
   },
   {
-    type: "material-craft",
-    id: "material-craft",
-    eyebrow: "05 // MATERIALITY & CRAFT",
-  },
-  {
-    type: "testimonials-3d",
-    id: "community",
-    eyebrow: "SECTION 05 // COMMUNITY VOICES",
-    title: "EXPERIENCE IN THREE DIMENSIONS.",
-  },
-  {
     type: "featured-products",
     id: "featured",
     eyebrow: "Curated Index",

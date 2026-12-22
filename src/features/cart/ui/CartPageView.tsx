@@ -5,7 +5,6 @@ import { ArrowRight, ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   getCartGroupsSubtotalMinor,
-  resolveCartLines,
   resolveCartProductGroups,
 } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
@@ -52,11 +51,6 @@ export function CartPageView() {
     beat: UnpackBeat;
   }>({ journeyId: 0, beat: "closed" });
 
-  const lines = useMemo(
-    () =>
-      hasHydrated && phase === "unpacking" ? resolveCartLines(items) : [],
-    [hasHydrated, phase, items],
-  );
   const productGroups = useMemo(
     () => (hasHydrated ? resolveCartProductGroups(items) : []),
     [hasHydrated, items],
@@ -165,7 +159,7 @@ export function CartPageView() {
             >
               <EditorialBagIllustration
                 stage={briefcaseStage}
-                lines={lines}
+                groups={productGroups}
                 className="w-full"
               />
             </motion.div>

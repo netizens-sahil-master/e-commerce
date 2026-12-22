@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getCartItemCount } from "@/features/cart/model/cart.selectors";
+import { getCartProductCount } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { CartBagOverlay } from "@/features/cart/ui/CartBagOverlay";
@@ -27,7 +27,7 @@ export function StorefrontHeaderShell() {
     router.prefetch("/cart");
   }, [router]);
 
-  const cartCount = hasHydrated ? getCartItemCount(items) : 0;
+  const cartCount = hasHydrated ? getCartProductCount(items) : 0;
 
   const handleOpenCart = useCallback(() => {
     if (phase !== "idle") return;

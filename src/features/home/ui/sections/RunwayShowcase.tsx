@@ -17,7 +17,8 @@ import { animationConfig, HairlineRule } from "@/shared/animations";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink, Grid, MediaFrame, Section } from "@/shared/ui";
+import { AppImage, Section } from "@/shared/ui";
+import { CategoryExpandableCarousel } from "./CategoryExpandableCarousel";
 
 export interface RunwayShowcaseProps {
   config: RunwayShowcaseConfig;
@@ -240,7 +241,10 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
                       key={mode}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setViewMode(mode)}
+                      onClick={() => {
+                        setHoveredIndex(null);
+                        setViewMode(mode);
+                      }}
                       className={cn(
                         "relative rounded-pill px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition-colors",
                         active
@@ -272,207 +276,105 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
               : "mt-8 w-full px-4 sm:px-8 lg:px-12",
           )}
         >
-            {prefersReducedMotion ? (
-              <Grid cols={3}>
-                {looks.map((category) => (
-                  <AppLink
-                    key={category.id}
-                    href={category.href}
-                    className="group block"
-                  >
-                    <MediaFrame ratio="4/5" className="rounded-2xl bg-surface">
-                      <AppImage
-                        src={category.image.src}
-                        alt={category.image.alt}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                      />
-                    </MediaFrame>
-                    <div className="pt-3">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-fg-muted">
-                        {category.departmentTag}
-                      </p>
-                      <h3 className="mt-1 font-serif text-lg font-medium text-fg">
-                        {category.title}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-fg-muted">
-                        {category.caption}
-                      </p>
-                    </div>
-                  </AppLink>
-                ))}
-              </Grid>
-            ) : isDesktop && viewMode === "orbital" ? (
+          {isOrbitalDesktop ? (
+            <div
+              ref={orbitalStageRef}
+              className="relative h-[680px] w-full overflow-x-clip overflow-y-visible rounded-3xl bg-bg/60 xl:h-[760px]"
+            >
               <div
-                ref={orbitalStageRef}
-                className="relative h-[680px] w-full overflow-x-clip overflow-y-visible rounded-3xl bg-bg/60 xl:h-[760px]"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
               >
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
-                >
-                  <span className="font-sans text-[12rem] font-extrabold uppercase leading-none tracking-tighter text-fg/[0.025] xl:text-[16rem]">
-                    OMNI
-                  </span>
-                </div>
-
-                {/* Full-scale circular hairline ring driven by GPU spring */}
-                <motion.div
-                  aria-hidden="true"
-                  style={{
-                    rotate: smoothWheelDeg,
-                    width: ringDiameter,
-                    height: ringDiameter,
-                  }}
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border-strong/55"
-                />
-
-                {(() => {
-                  const hoveredCategory =
-                    hoveredIndex !== null ? looks[hoveredIndex] : undefined;
-                  return (
-                    <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 w-64 -translate-x-1/2 -translate-y-1/2 text-center">
-                      <AnimatePresence mode="wait">
-                        {hoveredCategory ? (
-                          <motion.div
-                            key={hoveredCategory.id}
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{
-                              duration: 0.35,
-                              ease: animationConfig.ease.editorial,
-                            }}
-                          >
-                            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
-                              {hoveredCategory.departmentTag}
-                            </p>
-                            <p className="mt-1.5 font-sans text-xl font-semibold tracking-tight text-fg">
-                              {hoveredCategory.title}
-                            </p>
-                            <p className="mt-1 text-xs text-fg-muted">
-                              {hoveredCategory.tagline} · Click to open rail →
-                            </p>
-                          </motion.div>
-                        ) : (
-                          <motion.div
-                            key="orbital-idle"
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{
-                              duration: 0.35,
-                              ease: animationConfig.ease.editorial,
-                            }}
-                          >
-                            <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
-                              Category Wheel · {looks.length} Departments
-                            </p>
-                            <p className="mt-1.5 font-sans text-lg font-medium tracking-tight text-fg">
-                              Scroll to spin · Click to open
-                            </p>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })()}
-
-                {looks.map((category, index) => {
-                  const baseAngleDeg = index * (360 / looks.length);
-                  return (
-                    <OrbitalCategoryItem
-                      key={category.id}
-                      category={category}
-                      baseAngleDeg={baseAngleDeg}
-                      orbitRadius={orbitRadius}
-                      ringItemSize={ringItemSize}
-                      smoothWheelDeg={smoothWheelDeg}
-                      isHovered={hoveredIndex === index}
-                      onHoverStart={() => setHoveredIndex(index)}
-                      onHoverEnd={() => setHoveredIndex(null)}
-                      onClick={() => router.push(category.href)}
-                    />
-                  );
-                })}
+                <span className="font-sans text-[12rem] font-extrabold uppercase leading-none tracking-tighter text-fg/[0.025] xl:text-[16rem]">
+                  OMNI
+                </span>
               </div>
-            ) : isDesktop && viewMode === "grid" ? (
-              <Grid cols={3}>
-                {looks.map((category) => (
-                  <AppLink
+
+              {/* Full-scale circular hairline ring driven by GPU spring */}
+              <motion.div
+                aria-hidden="true"
+                style={{
+                  rotate: smoothWheelDeg,
+                  width: ringDiameter,
+                  height: ringDiameter,
+                }}
+                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-pill border border-border-strong/55"
+              />
+
+              {(() => {
+                const hoveredCategory =
+                  hoveredIndex !== null ? looks[hoveredIndex] : undefined;
+                return (
+                  <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 w-64 -translate-x-1/2 -translate-y-1/2 text-center">
+                    <AnimatePresence mode="wait">
+                      {hoveredCategory ? (
+                        <motion.div
+                          key={hoveredCategory.id}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{
+                            duration: 0.35,
+                            ease: animationConfig.ease.editorial,
+                          }}
+                        >
+                          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                            {hoveredCategory.departmentTag}
+                          </p>
+                          <p className="mt-1.5 font-sans text-xl font-semibold tracking-tight text-fg">
+                            {hoveredCategory.title}
+                          </p>
+                          <p className="mt-1 text-xs text-fg-muted">
+                            {hoveredCategory.tagline} · Click to open rail →
+                          </p>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="orbital-idle"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{
+                            duration: 0.35,
+                            ease: animationConfig.ease.editorial,
+                          }}
+                        >
+                          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                            Category Wheel · {looks.length} Departments
+                          </p>
+                          <p className="mt-1.5 font-sans text-lg font-medium tracking-tight text-fg">
+                            Scroll to spin · Click to open
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })()}
+
+              {looks.map((category, index) => {
+                const baseAngleDeg = index * (360 / looks.length);
+                return (
+                  <OrbitalCategoryItem
                     key={category.id}
-                    href={category.href}
-                    className="group block"
-                  >
-                    <MediaFrame
-                      ratio="4/5"
-                      className="overflow-hidden rounded-2xl bg-surface"
-                    >
-                      <AppImage
-                        src={category.image.src}
-                        alt={category.image.alt}
-                        fill
-                        sizes="33vw"
-                        className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                      />
-                    </MediaFrame>
-                    <div className="flex items-end justify-between gap-2 pt-3">
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted">
-                          {category.departmentTag}
-                        </p>
-                        <h3 className="mt-0.5 truncate font-serif text-lg font-medium text-fg">
-                          {category.title}
-                        </h3>
-                        <p className="mt-1 line-clamp-1 text-xs text-fg-muted">
-                          {category.caption}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-fg underline-offset-4 group-hover:underline">
-                        Open Rail
-                      </span>
-                    </div>
-                  </AppLink>
-                ))}
-              </Grid>
-            ) : (
-              /* Mobile / Tablet Touch-Swipeable Category Rail */
-              <div
-                role="region"
-                aria-label="Category swipe gallery"
-                className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
-              >
-                {looks.map((category) => (
-                  <AppLink
-                    key={category.id}
-                    href={category.href}
-                    className="w-[72%] shrink-0 snap-center overflow-hidden rounded-2xl border border-border/70 bg-surface-elevated text-left transition-colors hover:border-accent sm:w-[44%]"
-                  >
-                    <MediaFrame ratio="4/5" className="bg-surface">
-                      <AppImage
-                        src={category.image.src}
-                        alt={category.image.alt}
-                        fill
-                        sizes="(max-width: 640px) 75vw, 45vw"
-                      />
-                    </MediaFrame>
-                    <div className="p-3">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
-                        {category.departmentTag}
-                      </p>
-                      <h3 className="mt-0.5 truncate font-serif text-base font-medium text-fg">
-                        {category.title}
-                      </h3>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
-                        {category.tagline}
-                      </p>
-                    </div>
-                  </AppLink>
-                ))}
-              </div>
-            )}
-          </div>
+                    category={category}
+                    baseAngleDeg={baseAngleDeg}
+                    orbitRadius={orbitRadius}
+                    ringItemSize={ringItemSize}
+                    smoothWheelDeg={smoothWheelDeg}
+                    isHovered={hoveredIndex === index}
+                    onHoverStart={() => setHoveredIndex(index)}
+                    onHoverEnd={() => setHoveredIndex(null)}
+                    onClick={() => router.push(category.href)}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <CategoryExpandableCarousel categories={looks} />
+          )}
         </div>
+      </div>
     </Section>
   );
 }

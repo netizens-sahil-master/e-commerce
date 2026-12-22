@@ -61,7 +61,7 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
   {
     title: "STORE",
     links: [
-      { label: "About", href: "/#material-craft" },
+      { label: "About", href: "/#lookbook" },
       { label: "Shipping", href: "/#featured" },
       { label: "Returns", href: "/#featured" },
       { label: "Contact", href: "/checkout" },
@@ -85,28 +85,10 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-[#0e0e0e] pt-10 pb-8 text-white">
+    <footer className="bg-[#0e0e0e] pt-12 pb-8 text-white">
       <div className="w-full px-6 sm:px-10 lg:px-14 xl:px-20">
-        {/* Top Eyebrow & Hairline */}
-        <motion.div
-          initial={
-            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }
-          }
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.12 }}
-          transition={{
-            duration: prefersReducedMotion ? 0.15 : 0.45,
-            ease: animationConfig.ease.editorial,
-          }}
-          className="border-b border-white/12 pb-4"
-        >
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-white/50">
-            06 / GENERAL STORE FOOTER
-          </p>
-        </motion.div>
-
         {/* Main Newsletter + 6-Column Directory */}
-        <div className="mt-12 grid gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="grid gap-12 lg:grid-cols-12 lg:gap-10">
           <motion.div
             initial={
               prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }
@@ -218,8 +200,10 @@ export function Footer() {
           }}
           className="mt-16 overflow-hidden border-b border-white/10 pb-6 select-none sm:mt-20"
         >
-          <p className="text-center font-sans text-[clamp(2.25rem,8.8vw,8.25rem)] leading-none font-extrabold uppercase tracking-[-0.03em] text-white/25 whitespace-nowrap">
-            OMNI / GENERAL STORE
+          <p className="text-center font-sans text-[clamp(1.75rem,9.2vw,3.25rem)] leading-[0.98] font-extrabold uppercase tracking-[-0.03em] text-white/25 sm:text-[clamp(1.95rem,6.5vw,7.5rem)] sm:leading-none sm:whitespace-nowrap">
+            <span>OMNI</span>
+            <br className="sm:hidden" />{" "}
+            <span>GENERAL STORE</span>
           </p>
         </motion.div>
 
@@ -247,7 +231,7 @@ export function Footer() {
               TERMS
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href="/#material-craft" className="hover:text-white/80">
+            <AppLink href="/#lookbook" className="hover:text-white/80">
               STORES & LOCATIONS
             </AppLink>
           </div>

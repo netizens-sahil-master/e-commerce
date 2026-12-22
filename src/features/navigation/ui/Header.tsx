@@ -114,6 +114,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
 
   const hideNavbar = isHome && isOrbitalFocused;
 
+  const bagCountLabel = `${cartCount} ${cartCount === 1 ? "product" : "products"}`;
+
   return (
     <>
       {/* Floating Dark Glassmorphic Pill Navbar */}
@@ -241,7 +243,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
               {onOpenCart ? (
                 <button
                   type="button"
-                  aria-label={`Open shopping bag (${cartCount} items)`}
+                  aria-label={`Open shopping bag (${bagCountLabel})`}
                   data-bag-target="true"
                   onClick={onOpenCart}
                   className={cn(
@@ -255,7 +257,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
               ) : (
                 <AppLink
                   href="/checkout"
-                  aria-label={`Go to checkout (${cartCount} items)`}
+                  aria-label={`Go to checkout (${bagCountLabel})`}
                   data-bag-target="true"
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:scale-[1.02]",

@@ -29,50 +29,49 @@ interface ServiceFaqItem {
   category: string;
   question: string;
   answer: string;
-  timeframe: string;
 }
 
 const SERVICE_STAGES: ServiceStage[] = [
   {
     id: "stage-dispatch",
-    code: "01 / DISPATCH",
-    title: "Express Dispatch",
-    subtitle: "Courier delivery station",
-    activeLabel: "24–48H CARBON-NEUTRAL DISPATCH",
-    badge: "24–48 hrs",
+    code: "01 / SHIPPING",
+    title: "Fast Delivery",
+    subtitle: "Quick & safe delivery",
+    activeLabel: "FAST 24–48 HOUR DELIVERY",
+    badge: "Shipping",
     imageSrc: "/media/faqs/service1-cutout.webp?v=2",
     imageAlt:
       "3D architectural diorama of OMNI express dispatch van and parcel on travertine plinth",
   },
   {
     id: "stage-returns",
-    code: "02 / RETURNS & EXCHANGES",
-    title: "Home Return Pickup",
-    subtitle: "Interactive doorstep courier",
-    activeLabel: "DOORSTEP RETURN & EXCHANGE",
-    badge: "30 Days",
+    code: "02 / RETURNS",
+    title: "Easy Home Pickup",
+    subtitle: "Free doorstep returns",
+    activeLabel: "30-DAY FREE DOORSTEP PICKUP",
+    badge: "Returns",
     imageSrc: "/media/faqs/service2-cutout.webp?v=2",
     imageAlt:
       "3D architectural diorama of 30-day doorstep return and exchange pickup service",
   },
   {
     id: "stage-care",
-    code: "03 / CARE JOURNAL",
-    title: "Material Care Desk",
-    subtitle: "Multi-category advisory",
-    activeLabel: "TECH, WOOD, LINEN & PANTRY CARE",
-    badge: "Care Guide",
+    code: "03 / CARE TIPS",
+    title: "Product Care Guide",
+    subtitle: "Simple care advice",
+    activeLabel: "EASY CARE FOR EVERY ITEM",
+    badge: "Care Tips",
     imageSrc: "/media/faqs/service3-cutout.webp?v=2",
     imageAlt:
       "3D architectural diorama of atelier care desk with linen, ceramic, and cleaning guide",
   },
   {
     id: "stage-editions",
-    code: "04 / STUDIO EDITIONS",
-    title: "Traceable Batching",
-    subtitle: "Quality assurance ledger",
-    activeLabel: "NUMBERED BATCH INSPECTION",
-    badge: "Batch 01",
+    code: "04 / QUALITY",
+    title: "Small Batch Quality",
+    subtitle: "Checked for lasting quality",
+    activeLabel: "MADE IN SMALL, CHECKED BATCHES",
+    badge: "Quality",
     imageSrc: "/media/faqs/service4-cutout.webp?v=2",
     imageAlt:
       "3D architectural diorama of quality assurance seal and small-batch inspection ledger",
@@ -82,38 +81,34 @@ const SERVICE_STAGES: ServiceStage[] = [
 const SERVICE_FAQS: ServiceFaqItem[] = [
   {
     id: "faq-dispatch",
-    category: "Dispatch",
+    category: "Shipping",
     question:
-      "How does complimentary expedited shipping work across Electronics, Masalas & Furniture?",
+      "How fast do you deliver electronics, spices, and furniture?",
     answer:
-      "Every order is inspected at our studio, sealed in plastic-free archival packaging (with shock-safe cushioning for audio electronics and airtight protection for pantry masalas), and dispatched within 24 hours via express courier.",
-    timeframe: "24–48 hrs",
+      "We check every order before packing it in safe, plastic-free boxes—with extra padding for electronics and sealed jars for spices. Most orders ship within 24 hours and arrive in 24–48 hours.",
   },
   {
     id: "faq-returns",
     category: "Returns & Exchanges",
     question:
-      "Can I exchange Apparel sizes or return Furniture & Home Goods from home?",
+      "Can I exchange clothes or return home items from my doorstep?",
     answer:
-      "Yes. All Apparel, Home Goods, Electronics, and Furniture include a 30-day home trial. Schedule a complimentary doorstep courier pickup from your account for instant size exchanges or full refunds.",
-    timeframe: "30 Days",
+      "Yes. Every order comes with a 30-day home trial. Just book a free doorstep pickup from your account for an easy size exchange or a full refund.",
   },
   {
     id: "faq-care",
-    category: "Care Journal",
+    category: "Care Tips",
     question:
-      "How should I care for Tech Audio, Cold-Milled Spices, Solid Oak & Stoneware?",
+      "How do I take care of my electronics, spices, wood, and ceramics?",
     answer:
-      "Store masalas in cool, dark airtight jars; wipe matte audio hardware with a dry microfiber cloth; nourish solid oak annually with food-safe beeswax; and hand-rinse high-fired stoneware with mild soap.",
-    timeframe: "Care Guide",
+      "Keep spices in cool, airtight jars away from sunlight. Wipe audio gear with a dry soft cloth, polish solid wood once a year with beeswax, and wash ceramics by hand with mild soap.",
   },
   {
     id: "faq-editions",
-    category: "Studio Editions",
-    question: "Why are OMNI releases produced in small traceable batches?",
+    category: "Small Batches",
+    question: "Why do we make our products in small batches?",
     answer:
-      "Small-batch production ensures every textile mill, ceramic kiln, furniture workshop, and spice harvest is individually verified for longevity—eliminating mass-market waste.",
-    timeframe: "Batch 01",
+      "Making smaller batches lets us check the quality of every fabric, spice harvest, ceramic piece, and wood item—so everything lasts longer and nothing goes to waste.",
   },
 ];
 
@@ -157,7 +152,7 @@ export function FeaturedIndexShowcase({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex max-w-full items-center rounded-full border border-[#171614]/15 bg-white/85 px-2.5 py-1 font-mono text-[9px] font-medium uppercase tracking-[0.14em] text-[#171614] shadow-2xs backdrop-blur-sm sm:px-3 sm:text-[10px] sm:tracking-[0.18em]">
               <span className="truncate">
-                OMNI SERVICE ECOSYSTEM · LIVE WORKFLOW
+                Our Service · Step by Step
               </span>
             </span>
             <span className="font-mono text-[10px] font-medium tabular-nums text-[#171614]/65">
@@ -301,7 +296,7 @@ export function FeaturedIndexShowcase({
               })}
             </div>
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#171614]/65">
-              {activeStage ? activeStage.title : "4-Stage Ecosystem"}
+              {activeStage ? activeStage.title : "4 Easy Steps"}
             </span>
           </div>
         </div>
@@ -323,14 +318,14 @@ export function FeaturedIndexShowcase({
         >
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-              Service & Client Care
+              Help &amp; Support
             </p>
             <h2 className="mt-1 font-sans text-2xl font-extrabold uppercase tracking-tight text-fg sm:text-3xl">
               HOW OMNI WORKS.
             </h2>
           </div>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted/75 lg:inline">
-            Click any topic to explore
+            Click any question to view
           </span>
         </motion.div>
         <HairlineRule className="mb-2" />
@@ -417,7 +412,7 @@ export function FeaturedIndexShowcase({
 
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="hidden rounded-full border border-border bg-bg px-2.5 py-0.5 font-mono text-[10px] font-medium text-fg-muted tabular-nums sm:inline-block">
-                        {item.timeframe}
+                        {SERVICE_STAGES[index]?.badge}
                       </span>
                       <span
                         className={cn(

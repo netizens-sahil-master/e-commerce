@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   getCartGroupsSubtotalMinor,
-  getCartItemCount,
+  getCartProductCount,
   getCartSubtotalMinor,
   getProductCartQuantity,
   resolveCartLines,
@@ -22,7 +22,7 @@ describe("cart.store & cart.selectors", () => {
 
     const items = useCartStore.getState().items;
     expect(items).toHaveLength(2);
-    expect(getCartItemCount(items)).toBe(4);
+    expect(getCartProductCount(items)).toBe(1);
     expect(getProductCartQuantity(items, "prod-kashmiri-chili")).toBe(4);
 
     const lines = resolveCartLines(items);
@@ -69,6 +69,7 @@ describe("cart.store & cart.selectors", () => {
     // Remove entire product entry
     store.removeProduct("prod-kashmiri-chili");
     expect(useCartStore.getState().items).toHaveLength(0);
+    expect(getCartProductCount(useCartStore.getState().items)).toBe(0);
   });
 
   it("updates quantity and removes items cleanly", () => {
@@ -79,6 +80,24 @@ describe("cart.store & cart.selectors", () => {
 
     store.updateQuantity("prod-ceramic-kettle", "default", 0);
     expect(useCartStore.getState().items).toHaveLength(0);
+    expect(getCartProductCount(useCartStore.getState().items)).toBe(0);
+  });
+
+  it("counts only unique products with positive quantity for header bag count", () => {
+    const store = useCartStore.getState();
+    store.addItem("prod-kashmiri-chili", "chili-100g", 3);
+    store.addItem("prod-kashmiri-chili", "chili-1kg", 2);
+    expect(getCartProductCount(useCartStore.getState().items)).toBe(1);
+
+    store.addItem("prod-ceramic-kettle", "default", 4);
+    expect(getCartProductCount(useCartStore.getState().items)).toBe(2);
+
+    expect(
+      getCartProductCount([
+        { productId: "prod-kashmiri-chili", variantId: "chili-100g", quantity: 0 },
+        { productId: "prod-ceramic-kettle", variantId: "default", quantity: 1 },
+      ]),
+    ).toBe(1);
   });
 
   it("ignores non-finite quantities without corrupting cart state", () => {

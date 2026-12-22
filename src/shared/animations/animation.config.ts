@@ -37,6 +37,14 @@ export const animationConfig = {
     batchExitMs: 820,
     inspectScrollDelayMs: 120,
   },
+  categoryCarousel: {
+    reducedDuration: 0.1,
+    labelDuration: 0.22,
+    activeBadgeDuration: 0.28,
+    revealDuration: 0.45,
+    layoutDuration: 0.65,
+    staggerStep: 0.04,
+  },
   viewport: {
     once: true,
     amount: 0.08,

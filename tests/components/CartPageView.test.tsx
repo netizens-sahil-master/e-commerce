@@ -143,4 +143,37 @@ describe("CartPageView", () => {
       screen.getByText("1 product · 1 piece ready for checkout."),
     ).toBeInTheDocument();
   });
+
+  it("shows one briefcase thumbnail per main product during unpack even with multiple variants", () => {
+    useCartStore.setState({
+      items: [
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-100g",
+          quantity: 2,
+        },
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-250g",
+          quantity: 1,
+        },
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-1kg",
+          quantity: 3,
+        },
+      ],
+      isDrawerOpen: false,
+    });
+    useCartTransitionStore.setState({
+      phase: "unpacking",
+      journeyId: 1,
+      originRect: null,
+      dockRect: null,
+    });
+
+    render(<CartPageView />);
+
+    expect(screen.getAllByTestId("briefcase-product-preview")).toHaveLength(1);
+  });
 });

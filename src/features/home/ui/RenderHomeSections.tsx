@@ -7,9 +7,7 @@ import { CategoryShowcase } from "./sections/CategoryShowcase";
 import { EditorialSection } from "./sections/EditorialSection";
 import { FeaturedProducts } from "./sections/FeaturedProducts";
 import { HeroSection } from "./sections/HeroSection";
-import { MaterialCraftSection } from "./sections/MaterialCraftSection";
 import { RunwayShowcase } from "./sections/RunwayShowcase";
-import { Testimonials3DSection } from "./sections/Testimonials3DSection";
 
 export interface RenderHomeSectionsProps {
   sections: HomeSectionConfig[];
@@ -66,10 +64,6 @@ export function RenderHomeSections({
             );
           case "brand-story":
             return <BrandStory key={section.id} config={section} />;
-          case "material-craft":
-            return <MaterialCraftSection key={section.id} config={section} />;
-          case "testimonials-3d":
-            return <Testimonials3DSection key={section.id} config={section} />;
         }
       })}
     </>
