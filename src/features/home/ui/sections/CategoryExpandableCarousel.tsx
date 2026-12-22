@@ -13,6 +13,34 @@ export interface CategoryExpandableCarouselProps {
   categories: EditorialLook[];
 }
 
+interface CarouselProgressBarProps {
+  progressScale: number;
+  prefersReducedMotion: boolean;
+  className?: string;
+}
+
+function CarouselProgressBar({
+  progressScale,
+  prefersReducedMotion,
+  className,
+}: CarouselProgressBarProps) {
+  return (
+    <div className={cn("overflow-hidden", className)}>
+      <motion.div
+        className="h-full w-full origin-left bg-fg"
+        initial={false}
+        animate={{ scaleX: progressScale }}
+        transition={{
+          duration: prefersReducedMotion
+            ? animationConfig.categoryCarousel.reducedDuration
+            : animationConfig.categoryCarousel.revealDuration,
+          ease: animationConfig.ease.editorial,
+        }}
+      />
+    </div>
+  );
+}
+
 /**
  * Editorial Expandable Focus Carousel for categories:
  * The focused category expands smoothly on desktop while adjacent cards compress.
@@ -64,7 +92,12 @@ export function CategoryExpandableCarousel({
     setActiveIndex(approxIndex);
   };
 
+  const markUserScrolling = () => {
+    isUserScrollingRef.current = true;
+  };
+
   const progressScale = (safeActiveIndex + 1) / categories.length;
+  const { categoryCarousel } = animationConfig;
 
   return (
     <div className="w-full">
@@ -75,17 +108,11 @@ export function CategoryExpandableCarousel({
           {String(categories.length).padStart(2, "0")}
         </span>
 
-        <div className="hidden h-px w-24 overflow-hidden bg-border sm:block">
-          <motion.div
-            className="h-full w-full origin-left bg-fg"
-            initial={false}
-            animate={{ scaleX: progressScale }}
-            transition={{
-              duration: prefersReducedMotion ? 0.1 : 0.45,
-              ease: animationConfig.ease.editorial,
-            }}
-          />
-        </div>
+        <CarouselProgressBar
+          progressScale={progressScale}
+          prefersReducedMotion={prefersReducedMotion}
+          className="hidden h-px w-24 bg-border sm:block"
+        />
 
         <div className="inline-flex items-center gap-1">
           <button
@@ -111,15 +138,9 @@ export function CategoryExpandableCarousel({
       <div
         ref={trackRef}
         onScroll={handleScroll}
-        onTouchStart={() => {
-          isUserScrollingRef.current = true;
-        }}
-        onPointerDown={() => {
-          isUserScrollingRef.current = true;
-        }}
-        onWheel={() => {
-          isUserScrollingRef.current = true;
-        }}
+        onTouchStart={markUserScrolling}
+        onPointerDown={markUserScrolling}
+        onWheel={markUserScrolling}
         role="region"
         aria-label="Expandable categories carousel"
         className="mt-5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] sm:gap-4 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden"
@@ -141,16 +162,26 @@ export function CategoryExpandableCarousel({
               animate={{ opacity: 1, y: 0 }}
               transition={{
                 layout: {
-                  duration: prefersReducedMotion ? 0 : 0.65,
+                  duration: prefersReducedMotion
+                    ? 0
+                    : categoryCarousel.layoutDuration,
                   ease: animationConfig.ease.editorial,
                 },
                 opacity: {
-                  duration: prefersReducedMotion ? 0.15 : 0.45,
-                  delay: prefersReducedMotion ? 0 : index * 0.04,
+                  duration: prefersReducedMotion
+                    ? categoryCarousel.reducedDuration
+                    : categoryCarousel.revealDuration,
+                  delay: prefersReducedMotion
+                    ? 0
+                    : index * categoryCarousel.staggerStep,
                 },
                 y: {
-                  duration: prefersReducedMotion ? 0.15 : 0.45,
-                  delay: prefersReducedMotion ? 0 : index * 0.04,
+                  duration: prefersReducedMotion
+                    ? categoryCarousel.reducedDuration
+                    : categoryCarousel.revealDuration,
+                  delay: prefersReducedMotion
+                    ? 0
+                    : index * categoryCarousel.staggerStep,
                   ease: animationConfig.ease.editorial,
                 },
               }}
@@ -212,7 +243,9 @@ export function CategoryExpandableCarousel({
                           : { opacity: 0, y: 6 }
                       }
                       transition={{
-                        duration: prefersReducedMotion ? 0.1 : 0.28,
+                        duration: prefersReducedMotion
+                          ? categoryCarousel.reducedDuration
+                          : categoryCarousel.activeBadgeDuration,
                         ease: animationConfig.ease.editorial,
                       }}
                       className="absolute right-4 bottom-4 left-4 max-w-[290px] rounded-xl border border-white/30 bg-white/80 px-4 py-3 text-[#141414] shadow-sm backdrop-blur-md sm:bottom-5 sm:left-5 sm:px-5 sm:py-3.5"
@@ -237,7 +270,9 @@ export function CategoryExpandableCarousel({
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
                       transition={{
-                        duration: prefersReducedMotion ? 0.1 : 0.22,
+                        duration: prefersReducedMotion
+                          ? categoryCarousel.reducedDuration
+                          : categoryCarousel.labelDuration,
                       }}
                       className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-4 sm:p-5"
                     >
@@ -260,17 +295,11 @@ export function CategoryExpandableCarousel({
       {/* Bottom Progress Indicator + Interactive Dots + Drag Hint */}
       <div className="mt-6">
         <div className="flex items-center gap-3">
-          <div className="h-[2px] flex-1 overflow-hidden bg-border/80">
-            <motion.div
-              className="h-full w-full origin-left bg-fg"
-              initial={false}
-              animate={{ scaleX: progressScale }}
-              transition={{
-                duration: prefersReducedMotion ? 0.1 : 0.45,
-                ease: animationConfig.ease.editorial,
-              }}
-            />
-          </div>
+          <CarouselProgressBar
+            progressScale={progressScale}
+            prefersReducedMotion={prefersReducedMotion}
+            className="h-[2px] flex-1 bg-border/80"
+          />
 
           <div className="flex items-center gap-1.5">
             {categories.map((category, index) => (

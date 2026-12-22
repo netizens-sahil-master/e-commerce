@@ -29,7 +29,6 @@ interface ServiceFaqItem {
   category: string;
   question: string;
   answer: string;
-  timeframe: string;
 }
 
 const SERVICE_STAGES: ServiceStage[] = [
@@ -87,7 +86,6 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
       "How fast do you deliver electronics, spices, and furniture?",
     answer:
       "We check every order before packing it in safe, plastic-free boxes—with extra padding for electronics and sealed jars for spices. Most orders ship within 24 hours and arrive in 24–48 hours.",
-    timeframe: "Shipping",
   },
   {
     id: "faq-returns",
@@ -96,7 +94,6 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
       "Can I exchange clothes or return home items from my doorstep?",
     answer:
       "Yes. Every order comes with a 30-day home trial. Just book a free doorstep pickup from your account for an easy size exchange or a full refund.",
-    timeframe: "Returns",
   },
   {
     id: "faq-care",
@@ -105,7 +102,6 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
       "How do I take care of my electronics, spices, wood, and ceramics?",
     answer:
       "Keep spices in cool, airtight jars away from sunlight. Wipe audio gear with a dry soft cloth, polish solid wood once a year with beeswax, and wash ceramics by hand with mild soap.",
-    timeframe: "Care Tips",
   },
   {
     id: "faq-editions",
@@ -113,7 +109,6 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
     question: "Why do we make our products in small batches?",
     answer:
       "Making smaller batches lets us check the quality of every fabric, spice harvest, ceramic piece, and wood item—so everything lasts longer and nothing goes to waste.",
-    timeframe: "Quality",
   },
 ];
 
@@ -417,7 +412,7 @@ export function FeaturedIndexShowcase({
 
                     <div className="flex shrink-0 items-center gap-3">
                       <span className="hidden rounded-full border border-border bg-bg px-2.5 py-0.5 font-mono text-[10px] font-medium text-fg-muted tabular-nums sm:inline-block">
-                        {item.timeframe}
+                        {SERVICE_STAGES[index]?.badge}
                       </span>
                       <span
                         className={cn(

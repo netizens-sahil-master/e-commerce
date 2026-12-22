@@ -146,8 +146,14 @@ export function getProductCartQuantity(
   );
 }
 
-export function getCartItemCount(items: CartLineItem[]): number {
-  return items.reduce((sum, item) => sum + item.quantity, 0);
+export function getCartProductCount(items: CartLineItem[]): number {
+  const productIds = new Set<string>();
+  for (const item of items) {
+    if (item.quantity > 0) {
+      productIds.add(item.productId);
+    }
+  }
+  return productIds.size;
 }
 
 export function getCartSubtotalMinor(lines: HydratedCartLine[]): number {
