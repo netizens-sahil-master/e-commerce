@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  getCartGroupsSubtotalMinor,
   getCartItemCount,
-  getCartSubtotalMinor,
   resolveCartLines,
+  resolveCartProductGroups,
 } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
@@ -22,7 +23,7 @@ import {
   LoadingState,
   Section,
 } from "@/shared/ui";
-import { CartLineRow } from "./CartLineRow";
+import { CartProductGroupCard } from "./CartProductGroupCard";
 import { EditorialBagIllustration } from "./EditorialBagIllustration";
 
 type UnpackBeat = "closed" | "open" | "emerge" | "closing" | "settle";
@@ -39,8 +40,8 @@ export function CartPageView() {
   const prefersReducedMotion = useReducedMotion();
 
   const items = useCartStore((state) => state.items);
-  const updateQuantity = useCartStore((state) => state.updateQuantity);
-  const removeItem = useCartStore((state) => state.removeItem);
+  const setVariantQuantity = useCartStore((state) => state.setVariantQuantity);
+  const removeProduct = useCartStore((state) => state.removeProduct);
   const clearCart = useCartStore((state) => state.clearCart);
 
   const phase = useCartTransitionStore((state) => state.phase);
@@ -53,15 +54,23 @@ export function CartPageView() {
   }>({ journeyId: 0, beat: "closed" });
 
   const lines = useMemo(
-    () => (hasHydrated ? resolveCartLines(items) : []),
+    () =>
+      hasHydrated && phase === "unpacking" ? resolveCartLines(items) : [],
+    [hasHydrated, phase, items],
+  );
+  const productGroups = useMemo(
+    () => (hasHydrated ? resolveCartProductGroups(items) : []),
     [hasHydrated, items],
   );
   const itemCount = useMemo(
     () => (hasHydrated ? getCartItemCount(items) : 0),
     [hasHydrated, items],
   );
-  const subtotalMinor = useMemo(() => getCartSubtotalMinor(lines), [lines]);
-  const currency = lines[0]?.unitPrice.currency;
+  const subtotalMinor = useMemo(
+    () => getCartGroupsSubtotalMinor(productGroups),
+    [productGroups],
+  );
+  const currency = productGroups[0]?.currency;
 
   // Unhurried, deliberate 5-beat centered briefcase timeline:
   // 0–350ms:     "closed"  -> Closed briefcase rests calmly in center on /cart.
@@ -191,7 +200,7 @@ export function CartPageView() {
               <p className="mt-1.5 text-sm text-fg-muted">
                 {itemCount === 0
                   ? "Nothing packed yet."
-                  : `${itemCount} ${itemCount === 1 ? "piece" : "pieces"} ready for checkout.`}
+                  : `${productGroups.length} ${productGroups.length === 1 ? "product" : "products"} · ${itemCount} ${itemCount === 1 ? "piece" : "pieces"} ready for checkout.`}
               </p>
             )}
           </div>
@@ -202,7 +211,7 @@ export function CartPageView() {
               <div className="mx-auto max-w-2xl py-10">
                 <LoadingState label="Preparing your bag..." />
               </div>
-            ) : lines.length === 0 ? (
+            ) : productGroups.length === 0 ? (
               <motion.div
                 initial={
                   shouldAnimateItemsFromCenter
@@ -228,10 +237,10 @@ export function CartPageView() {
             ) : (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
                 {/* Left Column: Products arriving from the center briefcase */}
-                <div className="lg:col-span-7 xl:col-span-8">
+                <div className="space-y-4 lg:col-span-7 xl:col-span-8">
                   <div className="flex items-center justify-between border-b border-border pb-3">
                     <span className="font-mono text-xs tracking-widest text-fg-muted uppercase">
-                      Unpacked Items ({itemCount})
+                      Items ({productGroups.length})
                     </span>
                     <button
                       type="button"
@@ -242,41 +251,31 @@ export function CartPageView() {
                     </button>
                   </div>
 
-                  <AnimatePresence initial={false}>
-                    {lines.map((line, index) => (
-                      <motion.div
-                        key={`${line.product.id}-${line.variant.id}`}
-                        layout={!prefersReducedMotion}
-                        initial={
-                          shouldAnimateItemsFromCenter
-                            ? { opacity: 0, x: 160, y: -14, scale: 0.93 }
-                            : { opacity: 0, y: 10 }
+                  {productGroups.map((group, index) => (
+                    <motion.div
+                      key={group.product.id}
+                      initial={
+                        shouldAnimateItemsFromCenter
+                          ? { opacity: 0, x: 160, y: -14, scale: 0.93 }
+                          : false
+                      }
+                      animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                      transition={{
+                        ...animationConfig.spring.bagUnpack,
+                        delay: shouldAnimateItemsFromCenter
+                          ? index * animationConfig.bagJourney.unpackStagger
+                          : 0,
+                      }}
+                    >
+                      <CartProductGroupCard
+                        group={group}
+                        onSetVariantQuantity={(variantId, qty) =>
+                          setVariantQuantity(group.product.id, variantId, qty)
                         }
-                        animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-                        exit={
-                          prefersReducedMotion
-                            ? { opacity: 0 }
-                            : { opacity: 0, x: -16, scale: 0.97 }
-                        }
-                        transition={{
-                          ...animationConfig.spring.bagUnpack,
-                          delay: shouldAnimateItemsFromCenter
-                            ? index * animationConfig.bagJourney.unpackStagger
-                            : 0,
-                        }}
-                      >
-                        <CartLineRow
-                          line={line}
-                          onUpdateQuantity={(qty) =>
-                            updateQuantity(line.product.id, line.variant.id, qty)
-                          }
-                          onRemove={() =>
-                            removeItem(line.product.id, line.variant.id)
-                          }
-                        />
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
+                        onRemoveProduct={() => removeProduct(group.product.id)}
+                      />
+                    </motion.div>
+                  ))}
                 </div>
 
                 {/* Right Column: Order Summary Card */}
@@ -302,6 +301,12 @@ export function CartPageView() {
                   </div>
 
                   <dl className="mt-5 space-y-3 text-sm">
+                    <div className="flex items-center justify-between text-fg-muted">
+                      <dt>Products</dt>
+                      <dd className="font-mono tabular-nums">
+                        {productGroups.length}
+                      </dd>
+                    </div>
                     <div className="flex items-center justify-between text-fg-muted">
                       <dt>Pieces</dt>
                       <dd className="font-mono tabular-nums">{itemCount}</dd>
