@@ -20,13 +20,9 @@ import {
   type CategoryRailCollection,
   type CategoryRailItem,
 } from "@/data/categories/category-rail.data";
-import {
-  findMatchingVariant,
-  getDefaultSelection,
-  isOptionValueAvailable,
-  resolveVariantPrice,
-} from "@/entities/product/model/product.selectors";
+import { resolveVariantPrice } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
+import { getProductCartQuantity } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
@@ -43,6 +39,7 @@ import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import {
   AppImage,
+  AppLink,
   Container,
   Grid,
   ImageMagnifier,
@@ -248,18 +245,7 @@ function QuickInspectShowcase({
   const heartBtnRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
-  const initialSelection = useMemo(() => {
-    if (!product) return {};
-    if (item.variantId) {
-      const matched = product.variants.find((v) => v.id === item.variantId);
-      if (matched) return matched.optionValueIds;
-    }
-    return getDefaultSelection(product);
-  }, [product, item.variantId]);
-
   const cartItems = useCartStore((state) => state.items);
-  const [selectedOptions, setSelectedOptions] =
-    useState<Record<string, string>>(initialSelection);
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
@@ -302,17 +288,17 @@ function QuickInspectShowcase({
   const activeVariant = useMemo(() => {
     if (!product) return undefined;
     return (
-      findMatchingVariant(product, selectedOptions) ??
       (item.variantId
         ? product.variants.find((v) => v.id === item.variantId)
         : undefined) ??
+      product.variants.find((v) => v.available) ??
       product.variants[0]
     );
-  }, [product, selectedOptions, item.variantId]);
+  }, [product, item.variantId]);
 
-  // Resolve real studio image matching the currently selected colour/variant
+  // Resolve real studio image matching the product's active gallery slide
   const variantRealImage = useMemo(() => {
-    if (product && activeVariant?.mediaId) {
+    if (product && activeVariant?.mediaId && activeImageIdx === 0) {
       const matchedMedia = product.media.find(
         (m) => m.id === activeVariant.mediaId && m.type === "image",
       );
@@ -329,28 +315,18 @@ function QuickInspectShowcase({
 
   const activeColorSrc = variantRealImage?.src ?? item.cutoutSrc;
 
-  const sizeScale =
-    selectedOptions.size === "m"
-      ? 0.96
-      : selectedOptions.size === "xl"
-        ? 1.05
-        : 1;
+  const sizeScale = 1;
 
-  const variantKey = `${activeVariant?.id ?? item.id}-${JSON.stringify(selectedOptions)}`;
+  const variantKey = activeVariant?.id ?? item.id;
 
   const resolvedPrice = product
     ? resolveVariantPrice(product, activeVariant)
     : undefined;
 
-  const cartLine = useMemo(() => {
-    if (!product || !activeVariant) return undefined;
-    return cartItems.find(
-      (line) =>
-        line.productId === product.id && line.variantId === activeVariant.id,
-    );
-  }, [cartItems, product, activeVariant]);
-
-  const cartQuantity = cartLine?.quantity ?? 0;
+  const cartQuantity = useMemo(
+    () => getProductCartQuantity(cartItems, product?.id),
+    [cartItems, product?.id],
+  );
 
   const cancelCartAnimation = useCallback(() => {
     bagSessionRef.current += 1;
@@ -390,10 +366,7 @@ function QuickInspectShowcase({
       const target = activeCartAnimKeyRef.current;
       if (!target) return;
       const stillInCart = state.items.some(
-        (line) =>
-          line.productId === target.productId &&
-          line.variantId === target.variantId &&
-          line.quantity > 0,
+        (line) => line.productId === target.productId && line.quantity > 0,
       );
       if (!stillInCart) {
         cancelCartAnimation();
@@ -492,25 +465,29 @@ function QuickInspectShowcase({
     if (!product || !activeVariant) return;
     useCartStore
       .getState()
-      .updateQuantity(product.id, activeVariant.id, cartQuantity + 1);
+      .setProductTotalQuantity(product.id, activeVariant.id, cartQuantity + 1);
   };
 
   const handleDecrementQty = () => {
     if (!product || !activeVariant) return;
     if (cartQuantity <= 1) {
       cancelCartAnimation();
-      useCartStore.getState().removeItem(product.id, activeVariant.id);
+      useCartStore.getState().removeProduct(product.id);
     } else {
       useCartStore
         .getState()
-        .updateQuantity(product.id, activeVariant.id, cartQuantity - 1);
+        .setProductTotalQuantity(
+          product.id,
+          activeVariant.id,
+          cartQuantity - 1,
+        );
     }
   };
 
   const handleRemoveFromBag = () => {
-    if (!product || !activeVariant) return;
+    if (!product) return;
     cancelCartAnimation();
-    useCartStore.getState().removeItem(product.id, activeVariant.id);
+    useCartStore.getState().removeProduct(product.id);
   };
 
   const specRows = product?.attributes ?? [];
@@ -864,151 +841,80 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Category-Agnostic Variant Selector (pills, swatch, select) */}
+              {/* Read-only Available Options (variant quantities are allocated on /cart) */}
               {product && product.optionGroups.length > 0 && (
                 <div className="mt-4 space-y-3.5">
                   {product.optionGroups.map((group) => {
-                    const selectedVal = group.values.find(
-                      (v) => v.id === selectedOptions[group.id],
-                    );
                     const isSwatchGroup =
                       group.displayType === "swatch" ||
                       group.values.some((v) => Boolean(v.swatch));
-                    const isSelectGroup = group.displayType === "select";
 
                     return (
                       <div key={group.id}>
                         <div className="mb-2 flex items-center justify-between">
                           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">
-                            {group.id === "size" ? "Select Size" : group.name}
-                            {isSwatchGroup && selectedVal ? (
-                              <span className="ml-1.5 font-sans text-xs font-medium normal-case tracking-normal text-white/90">
-                                : {selectedVal.label}
-                              </span>
-                            ) : null}
+                            Available {group.name}
                           </span>
                         </div>
 
-                        {isSelectGroup ? (
-                          <select
-                            aria-label={group.name}
-                            value={selectedOptions[group.id] ?? ""}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              setSelectedOptions((prev) => ({
-                                ...prev,
-                                [group.id]: nextVal,
-                              }));
-                            }}
-                            className="h-9 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 font-mono text-xs text-white outline-none transition-colors focus:border-white"
-                          >
-                            {group.values.map((val) => {
-                              const isAvail = isOptionValueAvailable(
-                                product,
-                                selectedOptions,
-                                group.id,
-                                val.id,
-                              );
+                        <div className="flex flex-wrap items-center gap-2">
+                          {group.values.map((val) => {
+                            const isAvail = product.variants.some(
+                              (v) =>
+                                v.available &&
+                                v.optionValueIds[group.id] === val.id,
+                            );
+
+                            if (isSwatchGroup && val.swatch) {
                               return (
-                                <option
+                                <span
                                   key={val.id}
-                                  value={val.id}
-                                  disabled={!isAvail}
-                                  className="bg-[#0a0a0a] text-white"
+                                  className={cn(
+                                    "inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-2.5 font-sans text-[11px] text-white/85",
+                                    !isAvail && "opacity-35 line-through",
+                                  )}
                                 >
-                                  {val.label}
-                                  {!isAvail ? " (Unavailable)" : ""}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {group.values.map((val) => {
-                              const isSel =
-                                selectedOptions[group.id] === val.id;
-                              const isAvail = isOptionValueAvailable(
-                                product,
-                                selectedOptions,
-                                group.id,
-                                val.id,
-                              );
-
-                              if (isSwatchGroup && val.swatch) {
-                                return (
-                                  <button
-                                    key={val.id}
-                                    type="button"
-                                    disabled={!isAvail}
-                                    aria-label={`${group.name}: ${val.label}${
-                                      !isAvail ? " (Unavailable)" : ""
-                                    }`}
-                                    aria-pressed={isSel}
-                                    onClick={() => {
-                                      setSelectedOptions((prev) => ({
-                                        ...prev,
-                                        [group.id]: val.id,
-                                      }));
-                                    }}
-                                    className={cn(
-                                      "relative h-7 w-7 rounded-full border border-white/25 transition-transform",
-                                      isSel &&
-                                        "scale-105 ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0a]",
-                                      !isAvail
-                                        ? "cursor-not-allowed opacity-30"
-                                        : !isSel &&
-                                          "opacity-75 hover:opacity-100",
-                                    )}
+                                  <span
+                                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
                                     style={{ background: val.swatch }}
+                                    aria-hidden="true"
                                   />
-                                );
-                              }
+                                  <span>{val.label}</span>
+                                </span>
+                              );
+                            }
 
-                              const chestInches =
-                                group.id === "size"
-                                  ? ({
+                            const chestInches =
+                              group.id === "size"
+                                ? (
+                                    {
                                       xs: "36",
                                       s: "38",
                                       m: "40",
                                       l: "42",
                                       xl: "44",
                                       xxl: "46",
-                                    } as Record<string, string>)[
-                                      val.id.toLowerCase()
-                                    ]
-                                  : undefined;
+                                    } as Record<string, string>
+                                  )[val.id.toLowerCase()]
+                                : undefined;
 
-                              return (
-                                <button
-                                  key={val.id}
-                                  type="button"
-                                  disabled={!isAvail}
-                                  aria-pressed={isSel}
-                                  onClick={() => {
-                                    setSelectedOptions((prev) => ({
-                                      ...prev,
-                                      [group.id]: val.id,
-                                    }));
-                                  }}
-                                  className={cn(
-                                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-mono text-[11px] font-medium transition-all",
-                                    isSel
-                                      ? "border-white bg-white text-neutral-950 shadow-sm"
-                                      : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
-                                    !isAvail &&
-                                      "cursor-not-allowed opacity-35 line-through hover:border-white/15",
-                                  )}
-                                >
-                                  <span>
-                                    {chestInches
-                                      ? `${val.label} (${chestInches})`
-                                      : val.label}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
+                            return (
+                              <span
+                                key={val.id}
+                                className={cn(
+                                  "inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 font-mono text-[11px] font-medium text-white/80",
+                                  !isAvail && "opacity-35 line-through",
+                                )}
+                              >
+                                <span>
+                                  {chestInches
+                                    ? `${val.label} (${chestInches})`
+                                    : val.label}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
                         {group.id === "size" && product.fitNote && (
                           <p className="mt-2 font-sans text-[11px] text-white/50">
                             {product.fitNote}
@@ -1054,7 +960,7 @@ function QuickInspectShowcase({
                         if (!product || !activeVariant) return;
                         useCartStore
                           .getState()
-                          .updateQuantity(
+                          .setProductTotalQuantity(
                             product.id,
                             activeVariant.id,
                             nextQty,
@@ -1126,6 +1032,18 @@ function QuickInspectShowcase({
                   />
                 </button>
               </div>
+
+              {cartQuantity > 0 && product && product.optionGroups.length > 0 && (
+                <p className="mt-2.5 text-center font-sans text-[11px] text-white/55 sm:text-left">
+                  Added to bag ({cartQuantity} total).{" "}
+                  <AppLink
+                    href="/cart"
+                    className="font-medium text-white underline underline-offset-4 hover:text-white/85"
+                  >
+                    Choose variants &amp; split quantities in bag
+                  </AppLink>
+                </p>
+              )}
             </div>
 
             {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & flows to Header Bag) */}
