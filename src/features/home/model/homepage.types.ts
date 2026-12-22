@@ -61,18 +61,11 @@ export interface RunwayShowcaseConfig {
   subtitle: string;
 }
 
-export interface MaterialCraftConfig {
-  type: "material-craft";
-  id: string;
-  eyebrow: string;
-}
-
 export type HomeSectionConfig =
   | HeroSectionConfig
   | CategoryShowcaseConfig
   | FeaturedProductsConfig
   | EditorialSectionConfig
   | RunwayShowcaseConfig
-  | BrandStoryConfig
-  | MaterialCraftConfig;
+  | BrandStoryConfig;
 

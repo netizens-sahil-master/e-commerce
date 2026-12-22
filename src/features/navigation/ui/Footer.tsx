@@ -61,7 +61,7 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
   {
     title: "STORE",
     links: [
-      { label: "About", href: "/#material-craft" },
+      { label: "About", href: "/#lookbook" },
       { label: "Shipping", href: "/#featured" },
       { label: "Returns", href: "/#featured" },
       { label: "Contact", href: "/checkout" },
@@ -229,7 +229,7 @@ export function Footer() {
               TERMS
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href="/#material-craft" className="hover:text-white/80">
+            <AppLink href="/#lookbook" className="hover:text-white/80">
               STORES & LOCATIONS
             </AppLink>
           </div>

@@ -7,7 +7,6 @@ import { CategoryShowcase } from "./sections/CategoryShowcase";
 import { EditorialSection } from "./sections/EditorialSection";
 import { FeaturedProducts } from "./sections/FeaturedProducts";
 import { HeroSection } from "./sections/HeroSection";
-import { MaterialCraftSection } from "./sections/MaterialCraftSection";
 import { RunwayShowcase } from "./sections/RunwayShowcase";
 
 export interface RenderHomeSectionsProps {
@@ -65,8 +64,6 @@ export function RenderHomeSections({
             );
           case "brand-story":
             return <BrandStory key={section.id} config={section} />;
-          case "material-craft":
-            return <MaterialCraftSection key={section.id} config={section} />;
         }
       })}
     </>
