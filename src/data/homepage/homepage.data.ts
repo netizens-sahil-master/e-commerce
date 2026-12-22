@@ -32,12 +32,6 @@ export const homepageData: HomeSectionConfig[] = [
     eyebrow: "05 // MATERIALITY & CRAFT",
   },
   {
-    type: "testimonials-3d",
-    id: "community",
-    eyebrow: "SECTION 05 // COMMUNITY VOICES",
-    title: "EXPERIENCE IN THREE DIMENSIONS.",
-  },
-  {
     type: "featured-products",
     id: "featured",
     eyebrow: "Curated Index",

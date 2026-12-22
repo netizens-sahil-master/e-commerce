@@ -67,13 +67,6 @@ export interface MaterialCraftConfig {
   eyebrow: string;
 }
 
-export interface Testimonials3DConfig {
-  type: "testimonials-3d";
-  id: string;
-  eyebrow: string;
-  title: string;
-}
-
 export type HomeSectionConfig =
   | HeroSectionConfig
   | CategoryShowcaseConfig
@@ -81,6 +74,5 @@ export type HomeSectionConfig =
   | EditorialSectionConfig
   | RunwayShowcaseConfig
   | BrandStoryConfig
-  | MaterialCraftConfig
-  | Testimonials3DConfig;
+  | MaterialCraftConfig;
 
