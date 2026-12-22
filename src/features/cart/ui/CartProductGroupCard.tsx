@@ -184,6 +184,12 @@ export function CartProductGroupCard({
     [group.variantAllocations],
   );
 
+  const staleUnavailableAllocations = useMemo(
+    () =>
+      group.variantAllocations.filter((a) => !a.available && a.quantity > 0),
+    [group.variantAllocations],
+  );
+
   const isSingleVariant = availableAllocations.length <= 1;
   const singleAllocation =
     availableAllocations[0] ?? group.variantAllocations[0];
@@ -590,6 +596,30 @@ export function CartProductGroupCard({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Stale Unavailable Variants Already in Bag (only if present in persisted state) */}
+        {staleUnavailableAllocations.length > 0 && (
+          <div className="space-y-1.5 rounded-md border border-border bg-bg/50 px-3 py-2">
+            {staleUnavailableAllocations.map((allocation) => (
+              <div
+                key={allocation.variant.id}
+                className="flex items-center justify-between gap-2 text-xs text-fg-muted"
+              >
+                <span className="truncate">
+                  {allocation.variantLabel} (Unavailable · ×{allocation.quantity})
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Remove unavailable ${group.product.name} (${allocation.variantLabel})`}
+                  onClick={() => onSetVariantQuantity(allocation.variant.id, 0)}
+                  className="shrink-0 text-[11px] font-medium text-danger underline-offset-4 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
           </div>
         )}
 

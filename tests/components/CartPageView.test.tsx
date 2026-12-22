@@ -100,4 +100,47 @@ describe("CartPageView", () => {
     expect(useCartStore.getState().items).toHaveLength(0);
     expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
   });
+
+  it("surfaces and allows removing stale unavailable variants without skewing counts", () => {
+    useCartStore.setState({
+      items: [
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-100g",
+          quantity: 1,
+        },
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-500g",
+          quantity: 2,
+        },
+        {
+          productId: "deleted-product",
+          variantId: "missing",
+          quantity: 4,
+        },
+      ],
+      isDrawerOpen: false,
+    });
+
+    render(<CartPageView />);
+
+    expect(
+      screen.getByText("1 product · 3 pieces ready for checkout."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("500 g (Unavailable · ×2)")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove unavailable Single-Origin Kashmiri Chili (500 g)",
+      }),
+    );
+
+    expect(
+      screen.queryByText("500 g (Unavailable · ×2)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("1 product · 1 piece ready for checkout."),
+    ).toBeInTheDocument();
+  });
 });

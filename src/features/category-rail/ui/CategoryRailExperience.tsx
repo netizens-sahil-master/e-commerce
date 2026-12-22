@@ -289,7 +289,7 @@ function QuickInspectShowcase({
     if (!product) return undefined;
     return (
       (item.variantId
-        ? product.variants.find((v) => v.id === item.variantId)
+        ? product.variants.find((v) => v.id === item.variantId && v.available)
         : undefined) ??
       product.variants.find((v) => v.available) ??
       product.variants[0]

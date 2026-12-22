@@ -5,7 +5,6 @@ import { ArrowRight, ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   getCartGroupsSubtotalMinor,
-  getCartItemCount,
   resolveCartLines,
   resolveCartProductGroups,
 } from "@/features/cart/model/cart.selectors";
@@ -63,8 +62,8 @@ export function CartPageView() {
     [hasHydrated, items],
   );
   const itemCount = useMemo(
-    () => (hasHydrated ? getCartItemCount(items) : 0),
-    [hasHydrated, items],
+    () => productGroups.reduce((sum, group) => sum + group.totalQuantity, 0),
+    [productGroups],
   );
   const subtotalMinor = useMemo(
     () => getCartGroupsSubtotalMinor(productGroups),

@@ -42,6 +42,7 @@ export const useCartStore = create<CartState>()(
         set((state) => ({ isDrawerOpen: !state.isDrawerOpen })),
 
       addItem: (productId, variantId, quantity = 1) => {
+        if (!Number.isFinite(quantity)) return;
         const safeQty = Math.max(1, Math.floor(quantity));
         set((state) => {
           const existingIndex = state.items.findIndex(
@@ -68,6 +69,7 @@ export const useCartStore = create<CartState>()(
       },
 
       updateQuantity: (productId, variantId, quantity) => {
+        if (!Number.isFinite(quantity)) return;
         const safeQty = Math.floor(quantity);
         if (safeQty <= 0) {
           set((state) => ({
@@ -92,6 +94,7 @@ export const useCartStore = create<CartState>()(
       },
 
       setVariantQuantity: (productId, variantId, quantity) => {
+        if (!Number.isFinite(quantity)) return;
         const safeQty = Math.floor(quantity);
         set((state) => {
           const existingIndex = state.items.findIndex(
@@ -130,6 +133,7 @@ export const useCartStore = create<CartState>()(
       },
 
       setProductTotalQuantity: (productId, fallbackVariantId, targetTotal) => {
+        if (!Number.isFinite(targetTotal)) return;
         const safeTarget = Math.floor(targetTotal);
         if (safeTarget <= 0) {
           set((state) => ({

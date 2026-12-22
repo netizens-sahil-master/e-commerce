@@ -80,4 +80,21 @@ describe("cart.store & cart.selectors", () => {
     store.updateQuantity("prod-ceramic-kettle", "default", 0);
     expect(useCartStore.getState().items).toHaveLength(0);
   });
+
+  it("ignores non-finite quantities without corrupting cart state", () => {
+    const store = useCartStore.getState();
+    store.addItem("prod-kashmiri-chili", "chili-100g", 2);
+    store.addItem("prod-kashmiri-chili", "chili-100g", Number.NaN);
+    store.updateQuantity("prod-kashmiri-chili", "chili-100g", Number.POSITIVE_INFINITY);
+    store.setVariantQuantity("prod-kashmiri-chili", "chili-100g", Number.NaN);
+    store.setProductTotalQuantity("prod-kashmiri-chili", "chili-100g", Number.NaN);
+
+    expect(useCartStore.getState().items).toEqual([
+      {
+        productId: "prod-kashmiri-chili",
+        variantId: "chili-100g",
+        quantity: 2,
+      },
+    ]);
+  });
 });
