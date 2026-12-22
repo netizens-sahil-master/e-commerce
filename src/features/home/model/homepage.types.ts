@@ -26,19 +26,6 @@ export interface FeaturedProductsConfig {
   subtitle: string;
 }
 
-export interface EditorialSectionConfig {
-  type: "editorial";
-  id: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  ctaLabel: string;
-  ctaHref: string;
-  videoSrc: string;
-  posterSrc: string;
-  mediaAlt: string;
-}
-
 export interface BrandPillar {
   title: string;
   description: string;
@@ -65,7 +52,6 @@ export type HomeSectionConfig =
   | HeroSectionConfig
   | CategoryShowcaseConfig
   | FeaturedProductsConfig
-  | EditorialSectionConfig
   | RunwayShowcaseConfig
   | BrandStoryConfig;
 

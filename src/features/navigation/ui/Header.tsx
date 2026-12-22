@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
+import { OMNI_FLIGHT_EVENTS } from "@/shared/animations";
 import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { cn } from "@/shared/lib/utils";
@@ -29,6 +30,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
   const [bagJustLanded, setBagJustLanded] = useState(false);
   const [wishlistJustLanded, setWishlistJustLanded] = useState(false);
+  const [pendingBagIds, setPendingBagIds] = useState<string[]>([]);
+  const [pendingWishlistIds, setPendingWishlistIds] = useState<string[]>([]);
   const bagPulseTimerRef = useRef<number | null>(null);
   const wishlistPulseTimerRef = useRef<number | null>(null);
 
@@ -48,7 +51,29 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   }, [safeWishlistCount]);
 
   useEffect(() => {
-    const handleBagLanded = () => {
+    const getEventId = (event: Event): string | undefined => {
+      const detail = (event as CustomEvent<{ id?: string }>).detail;
+      return typeof detail?.id === "string" ? detail.id : undefined;
+    };
+
+    const handleBagFlightStart = (event: Event) => {
+      const id = getEventId(event);
+      if (!id) return;
+      setPendingBagIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    };
+
+    const handleBagFlightCancel = (event: Event) => {
+      const id = getEventId(event);
+      setPendingBagIds((prev) =>
+        id ? prev.filter((itemId) => itemId !== id) : [],
+      );
+    };
+
+    const handleBagLanded = (event: Event) => {
+      const id = getEventId(event);
+      setPendingBagIds((prev) =>
+        id ? prev.filter((itemId) => itemId !== id) : [],
+      );
       if (cartCountRef.current <= 0) return;
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
@@ -60,7 +85,26 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       }, 750);
     };
 
-    const handleWishlistLanded = () => {
+    const handleWishlistFlightStart = (event: Event) => {
+      const id = getEventId(event);
+      if (!id) return;
+      setPendingWishlistIds((prev) =>
+        prev.includes(id) ? prev : [...prev, id],
+      );
+    };
+
+    const handleWishlistFlightCancel = (event: Event) => {
+      const id = getEventId(event);
+      setPendingWishlistIds((prev) =>
+        id ? prev.filter((itemId) => itemId !== id) : [],
+      );
+    };
+
+    const handleWishlistLanded = (event: Event) => {
+      const id = getEventId(event);
+      setPendingWishlistIds((prev) =>
+        id ? prev.filter((itemId) => itemId !== id) : [],
+      );
       if (wishlistCountRef.current <= 0) return;
       if (wishlistPulseTimerRef.current !== null) {
         window.clearTimeout(wishlistPulseTimerRef.current);
@@ -72,11 +116,46 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       }, 800);
     };
 
-    window.addEventListener("omni:bag-landed", handleBagLanded);
-    window.addEventListener("omni:wishlist-landed", handleWishlistLanded);
+    window.addEventListener(OMNI_FLIGHT_EVENTS.bagStart, handleBagFlightStart);
+    window.addEventListener(
+      OMNI_FLIGHT_EVENTS.bagCancel,
+      handleBagFlightCancel,
+    );
+    window.addEventListener(OMNI_FLIGHT_EVENTS.bagLanded, handleBagLanded);
+    window.addEventListener(
+      OMNI_FLIGHT_EVENTS.wishlistStart,
+      handleWishlistFlightStart,
+    );
+    window.addEventListener(
+      OMNI_FLIGHT_EVENTS.wishlistCancel,
+      handleWishlistFlightCancel,
+    );
+    window.addEventListener(
+      OMNI_FLIGHT_EVENTS.wishlistLanded,
+      handleWishlistLanded,
+    );
     return () => {
-      window.removeEventListener("omni:bag-landed", handleBagLanded);
-      window.removeEventListener("omni:wishlist-landed", handleWishlistLanded);
+      window.removeEventListener(
+        OMNI_FLIGHT_EVENTS.bagStart,
+        handleBagFlightStart,
+      );
+      window.removeEventListener(
+        OMNI_FLIGHT_EVENTS.bagCancel,
+        handleBagFlightCancel,
+      );
+      window.removeEventListener(OMNI_FLIGHT_EVENTS.bagLanded, handleBagLanded);
+      window.removeEventListener(
+        OMNI_FLIGHT_EVENTS.wishlistStart,
+        handleWishlistFlightStart,
+      );
+      window.removeEventListener(
+        OMNI_FLIGHT_EVENTS.wishlistCancel,
+        handleWishlistFlightCancel,
+      );
+      window.removeEventListener(
+        OMNI_FLIGHT_EVENTS.wishlistLanded,
+        handleWishlistLanded,
+      );
       if (bagPulseTimerRef.current !== null) {
         window.clearTimeout(bagPulseTimerRef.current);
         bagPulseTimerRef.current = null;
@@ -87,6 +166,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       }
       setBagJustLanded(false);
       setWishlistJustLanded(false);
+      setPendingBagIds([]);
+      setPendingWishlistIds([]);
     };
   }, [pathname]);
 
@@ -114,7 +195,12 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
 
   const hideNavbar = isHome && isOrbitalFocused;
 
-  const bagCountLabel = `${cartCount} ${cartCount === 1 ? "product" : "products"}`;
+  const displayedCartCount = Math.max(0, cartCount - pendingBagIds.length);
+  const displayedWishlistCount = Math.max(
+    0,
+    safeWishlistCount - pendingWishlistIds.length,
+  );
+  const bagCountLabel = `${displayedCartCount} ${displayedCartCount === 1 ? "product" : "products"}`;
 
   return (
     <>
@@ -185,8 +271,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                 onFocus={() => setSearchOpen(true)}
                 onBlur={() => setSearchOpen(false)}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search general store..."
-                aria-label="Search general store"
+                placeholder="Search clothing..."
+                aria-label="Search clothing"
                 className="ml-2 w-full bg-transparent text-xs text-white placeholder:text-white/65 focus:outline-none"
               />
               {searchQuery && (
@@ -212,7 +298,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                   : { scale: 1 }
               }
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              aria-label={`Saved favourites (${safeWishlistCount} items)`}
+              aria-label={`Saved favourites (${displayedWishlistCount} items)`}
               className={cn(
                 "relative inline-flex h-8 w-8 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white",
                 wishlistJustLanded && "bg-rose-500/20 ring-2 ring-rose-400/85",
@@ -221,12 +307,12 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
               <Heart
                 className={cn(
                   "h-4 w-4 transition-colors",
-                  safeWishlistCount > 0 && "fill-rose-400 text-rose-400",
+                  displayedWishlistCount > 0 && "fill-rose-400 text-rose-400",
                 )}
               />
-              {safeWishlistCount > 0 && (
+              {displayedWishlistCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-semibold leading-none text-white tabular-nums">
-                  {safeWishlistCount}
+                  {displayedWishlistCount}
                 </span>
               )}
             </motion.button>
@@ -252,7 +338,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                   )}
                 >
                   <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Bag ({cartCount})</span>
+                  <span>Bag ({displayedCartCount})</span>
                 </button>
               ) : (
                 <AppLink
@@ -265,7 +351,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                   )}
                 >
                   <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Bag ({cartCount})</span>
+                  <span>Bag ({displayedCartCount})</span>
                 </AppLink>
               )}
             </motion.div>

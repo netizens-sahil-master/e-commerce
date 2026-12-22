@@ -1,4 +1,4 @@
-export { animationConfig } from "./animation.config";
+export { animationConfig, OMNI_FLIGHT_EVENTS } from "./animation.config";
 export { MotionProvider, type MotionProviderProps } from "./MotionProvider";
 export { Reveal, type RevealProps } from "./Reveal";
 export { Stagger, StaggerItem, type StaggerProps, type StaggerItemProps } from "./Stagger";

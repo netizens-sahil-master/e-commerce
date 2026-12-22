@@ -50,3 +50,12 @@ export const animationConfig = {
     amount: 0.08,
   },
 } as const;
+
+export const OMNI_FLIGHT_EVENTS = {
+  bagStart: "omni:bag-flight-start",
+  bagCancel: "omni:bag-flight-cancel",
+  bagLanded: "omni:bag-landed",
+  wishlistStart: "omni:wishlist-flight-start",
+  wishlistCancel: "omni:wishlist-flight-cancel",
+  wishlistLanded: "omni:wishlist-landed",
+} as const;

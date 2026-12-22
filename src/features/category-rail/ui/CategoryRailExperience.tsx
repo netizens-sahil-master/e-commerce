@@ -30,6 +30,7 @@ import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import {
   animationConfig,
   HairlineRule,
+  OMNI_FLIGHT_EVENTS,
   Reveal,
   Stagger,
   StaggerItem,
@@ -241,6 +242,8 @@ function QuickInspectShowcase({
   } | null>(null);
   const activeBagFlightIdRef = useRef<string | null>(null);
   const activeHeartFlightIdRef = useRef<string | null>(null);
+  const pendingBagEventIdRef = useRef<string | null>(null);
+  const pendingHeartEventIdRef = useRef<string | null>(null);
   const bagStageRef = useRef<HTMLDivElement>(null);
   const heartBtnRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
@@ -332,6 +335,13 @@ function QuickInspectShowcase({
     bagSessionRef.current += 1;
     activeCartAnimKeyRef.current = null;
     activeBagFlightIdRef.current = null;
+    if (pendingBagEventIdRef.current !== null) {
+      const id = pendingBagEventIdRef.current;
+      pendingBagEventIdRef.current = null;
+      window.dispatchEvent(
+        new CustomEvent(OMNI_FLIGHT_EVENTS.bagCancel, { detail: { id } }),
+      );
+    }
     for (const id of bagTimersRef.current) {
       window.clearTimeout(id);
     }
@@ -343,6 +353,13 @@ function QuickInspectShowcase({
   const cancelWishlistAnimation = useCallback(() => {
     heartSessionRef.current += 1;
     activeHeartFlightIdRef.current = null;
+    if (pendingHeartEventIdRef.current !== null) {
+      const id = pendingHeartEventIdRef.current;
+      pendingHeartEventIdRef.current = null;
+      window.dispatchEvent(
+        new CustomEvent(OMNI_FLIGHT_EVENTS.wishlistCancel, { detail: { id } }),
+      );
+    }
     setFlyingHeart(null);
   }, []);
 
@@ -400,9 +417,27 @@ function QuickInspectShowcase({
     if (!product || !activeVariant || !activeVariant.available) return;
     if (cartQuantity > 0) return;
 
-    useCartStore.getState().addItem(product.id, activeVariant.id, 1);
+    if (pendingBagEventIdRef.current !== null) {
+      const prevId = pendingBagEventIdRef.current;
+      pendingBagEventIdRef.current = null;
+      window.dispatchEvent(
+        new CustomEvent(OMNI_FLIGHT_EVENTS.bagCancel, {
+          detail: { id: prevId },
+        }),
+      );
+    }
 
     const currentSession = ++bagSessionRef.current;
+    const pendingBagEventId = `bag-${product.id}-${currentSession}`;
+    pendingBagEventIdRef.current = pendingBagEventId;
+
+    useCartStore.getState().addItem(product.id, activeVariant.id, 1);
+    window.dispatchEvent(
+      new CustomEvent(OMNI_FLIGHT_EVENTS.bagStart, {
+        detail: { id: pendingBagEventId },
+      }),
+    );
+
     activeCartAnimKeyRef.current = {
       productId: product.id,
       variantId: activeVariant.id,
@@ -456,7 +491,15 @@ function QuickInspectShowcase({
 
         activeCartAnimKeyRef.current = null;
         setBagPhase("idle");
-        window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+        const completedBagEventId = pendingBagEventIdRef.current;
+        pendingBagEventIdRef.current = null;
+        window.dispatchEvent(
+          new CustomEvent(OMNI_FLIGHT_EVENTS.bagLanded, {
+            detail: completedBagEventId
+              ? { id: completedBagEventId }
+              : undefined,
+          }),
+        );
       }, 1920),
     );
   };
@@ -1000,7 +1043,21 @@ function QuickInspectShowcase({
                       const dstRect = targetEl.getBoundingClientRect();
                       heartSessionRef.current += 1;
                       const flightId = `${wishlistItemId}-${++flightCounterRef.current}`;
+                      if (pendingHeartEventIdRef.current !== null) {
+                        const prevId = pendingHeartEventIdRef.current;
+                        window.dispatchEvent(
+                          new CustomEvent(OMNI_FLIGHT_EVENTS.wishlistCancel, {
+                            detail: { id: prevId },
+                          }),
+                        );
+                      }
                       activeHeartFlightIdRef.current = flightId;
+                      pendingHeartEventIdRef.current = flightId;
+                      window.dispatchEvent(
+                        new CustomEvent(OMNI_FLIGHT_EVENTS.wishlistStart, {
+                          detail: { id: flightId },
+                        }),
+                      );
                       setFlyingHeart({
                         id: flightId,
                         from: {
@@ -1016,7 +1073,7 @@ function QuickInspectShowcase({
                     }
 
                     window.dispatchEvent(
-                      new CustomEvent("omni:wishlist-landed"),
+                      new CustomEvent(OMNI_FLIGHT_EVENTS.wishlistLanded),
                     );
                   }}
                   className={cn(
@@ -1077,7 +1134,15 @@ function QuickInspectShowcase({
           activeBagFlightIdRef.current = null;
           activeCartAnimKeyRef.current = null;
           setFlyingBag((current) => (current?.id === id ? null : current));
-          window.dispatchEvent(new CustomEvent("omni:bag-landed"));
+          const completedBagEventId = pendingBagEventIdRef.current;
+          pendingBagEventIdRef.current = null;
+          window.dispatchEvent(
+            new CustomEvent(OMNI_FLIGHT_EVENTS.bagLanded, {
+              detail: completedBagEventId
+                ? { id: completedBagEventId }
+                : undefined,
+            }),
+          );
         }}
       />
 
@@ -1087,7 +1152,15 @@ function QuickInspectShowcase({
           if (activeHeartFlightIdRef.current !== id) return;
           activeHeartFlightIdRef.current = null;
           setFlyingHeart((current) => (current?.id === id ? null : current));
-          window.dispatchEvent(new CustomEvent("omni:wishlist-landed"));
+          const completedHeartEventId = pendingHeartEventIdRef.current;
+          pendingHeartEventIdRef.current = null;
+          window.dispatchEvent(
+            new CustomEvent(OMNI_FLIGHT_EVENTS.wishlistLanded, {
+              detail: completedHeartEventId
+                ? { id: completedHeartEventId }
+                : undefined,
+            }),
+          );
         }}
       />
     </motion.section>

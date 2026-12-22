@@ -23,7 +23,7 @@ export interface EditorialBagIllustrationProps {
 /**
  * Heritage OMNI clamshell briefcase with high-contrast multi-tone shading:
  * - Closed: Matte charcoal-black body, cognac-saddle leather corners & twin straps,
- *   champagne-gold rivets & latches, and crisp white "OMNI / GENERAL STORE" branding.
+ *   champagne-gold rivets & latches, and crisp white "OMNI / CLOTHING ATELIER" branding.
  * - Open: Clamshell splits into upright walnut-framed lid + tilted lower tray with
  *   bright warm-ivory interior lining so products stand out clearly before gliding left.
  */
@@ -226,13 +226,13 @@ export function EditorialBagIllustration({
           {/* Diagonal Studio Sheen */}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.07] to-white/[0.03]" />
 
-          {/* Crisp OMNI General Store Branding Between Straps */}
+          {/* Crisp OMNI Clothing Atelier Branding Between Straps */}
           <div className="relative z-10 flex flex-col items-center justify-center px-2 text-center">
             <span className="font-sans text-lg font-semibold tracking-[0.28em] text-[#f6f5f1] uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] sm:text-xl">
               OMNI
             </span>
             <span className="mt-1 font-mono text-[7px] font-medium tracking-[0.24em] text-[#d4cab7] uppercase sm:text-[8px]">
-              General Store
+              Clothing Atelier
             </span>
           </div>
 

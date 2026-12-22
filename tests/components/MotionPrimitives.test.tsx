@@ -1,5 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
 import { looksData } from "@/data/looks/looks.data";
 import { getAllProducts } from "@/data/products/product.repository";
 import { RunwayShowcase } from "@/features/home/ui/sections/RunwayShowcase";
@@ -51,28 +62,38 @@ describe("Editorial motion primitives & RunwayShowcase", () => {
     expect(screen.getByRole("button", { name: "Explore" })).toBeInTheDocument();
   });
 
-  it("renders RunwayShowcase looks and expands quick-inspect preview cleanly", () => {
-    render(
-      <RunwayShowcase
-        config={{
-          type: "runway-showcase",
-          id: "lookbook",
-          eyebrow: "Lookbook",
-          title: "Studies in form",
-          subtitle: "Curated seasonal looks",
-        }}
-        looks={looksData}
-        products={getAllProducts()}
-      />,
-    );
+  it("renders RunwayShowcase category carousel and cycles active category controls", () => {
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn();
 
-    expect(screen.getByText("Studies in form")).toBeInTheDocument();
-    expect(screen.getByText("Look 01 — Flax Overshirt")).toBeInTheDocument();
-    expect(screen.getByText("Look 04 — Fisherman Rib")).toBeInTheDocument();
+    try {
+      render(
+        <RunwayShowcase
+          config={{
+            type: "runway-showcase",
+            id: "lookbook",
+            eyebrow: "Lookbook",
+            title: "Studies in form",
+            subtitle: "Curated seasonal looks",
+          }}
+          looks={looksData}
+          products={getAllProducts()}
+        />,
+      );
 
-    const openBtn = screen.getByRole("button", { name: "Open" });
-    fireEvent.click(openBtn);
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /View Full Details/i })).toBeInTheDocument();
+      expect(screen.getByText("Lookbook")).toBeInTheDocument();
+      expect(screen.getByText("Curated seasonal looks")).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "Expandable categories carousel" }),
+      ).toBeInTheDocument();
+
+      const nextBtn = screen.getByRole("button", { name: "Next category" });
+      fireEvent.click(nextBtn);
+      expect(
+        screen.getByRole("button", { name: "Previous category" }),
+      ).toBeInTheDocument();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 });
