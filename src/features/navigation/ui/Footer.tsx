@@ -185,26 +185,6 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Monumental Display Wordmark */}
-        <motion.div
-          aria-hidden="true"
-          initial={
-            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }
-          }
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.12 }}
-          transition={{
-            duration: prefersReducedMotion ? 0.15 : 0.55,
-            delay: prefersReducedMotion ? 0 : 0.16,
-            ease: animationConfig.ease.editorial,
-          }}
-          className="mt-16 overflow-hidden border-b border-white/10 pb-6 select-none sm:mt-20"
-        >
-          <p className="text-center font-sans text-[clamp(2.25rem,8.8vw,8.25rem)] leading-none font-extrabold uppercase tracking-[-0.03em] text-white/25 whitespace-nowrap">
-            OMNI STORE
-          </p>
-        </motion.div>
-
         {/* Bottom Legal & Category Strip */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -214,7 +194,7 @@ export function Footer() {
             duration: prefersReducedMotion ? 0.15 : 0.4,
             delay: prefersReducedMotion ? 0 : 0.2,
           }}
-          className="mt-6 flex flex-col items-start justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/45 md:flex-row md:items-center"
+          className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-white/45 md:flex-row md:items-center"
         >
           <p>© 2026 OMNI GENERAL STORE. ALL RIGHTS RESERVED.</p>
           <p className="hidden lg:block">
