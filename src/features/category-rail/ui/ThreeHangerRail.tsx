@@ -739,13 +739,18 @@ export function ThreeHangerRail({
           rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-3.4 * dt);
           rig.swingAngle += rig.velSwing * dt;
 
-          // Spring-damped wind impulse for bottom-hem cloth lag & billowing
-          const windForce = -forceX * 0.032 - rig.windImpulse * 9.5;
-          rig.velWind = (rig.velWind + windForce * dt) * Math.exp(-3.6 * dt);
-          rig.windImpulse = Math.max(
-            -1.8,
-            Math.min(1.8, rig.windImpulse + rig.velWind * dt),
-          );
+          if (prefersReducedMotion) {
+            rig.windImpulse = 0;
+            rig.velWind = 0;
+          } else {
+            // Spring-damped wind impulse for bottom-hem cloth lag & billowing
+            const windForce = -forceX * 0.032 - rig.windImpulse * 9.5;
+            rig.velWind = (rig.velWind + windForce * dt) * Math.exp(-3.6 * dt);
+            rig.windImpulse = Math.max(
+              -1.8,
+              Math.min(1.8, rig.windImpulse + rig.velWind * dt),
+            );
+          }
         }
 
         const lerpFactor = 0.075;
@@ -859,7 +864,9 @@ export function ThreeHangerRail({
               ? Math.sin(elapsed * 0.85 - idx * 0.42) * 0.22 +
                 Math.sin(elapsed * 1.45 + rig.swayPhase) * 0.1
               : 0;
-          const totalWind = rig.windImpulse + draftWave;
+          const totalWind = prefersReducedMotion
+            ? 0
+            : rig.windImpulse + draftWave;
 
           rig.shaderHandle.setWindParams(
             elapsed,
@@ -867,7 +874,7 @@ export function ThreeHangerRail({
             ambientStrength,
             rig.swayPhase,
           );
-          if (showFront) {
+          if (showFront || prefersReducedMotion) {
             rig.frontFlutterHandle.setWindParams(
               elapsed,
               totalWind * 0.65,
@@ -887,9 +894,9 @@ export function ThreeHangerRail({
               ? Math.sin(elapsed * 1.1 + rig.swayPhase) * 0.016 +
                 draftWave * 0.024
               : 0;
+          const windSway = prefersReducedMotion ? 0 : rig.windImpulse * 0.028;
           rig.swivelGroup.rotation.y = rig.currentRotY;
-          rig.swivelGroup.rotation.z =
-            rig.swingAngle + idleSway + rig.windImpulse * 0.028;
+          rig.swivelGroup.rotation.z = rig.swingAngle + idleSway + windSway;
         }
       }
 

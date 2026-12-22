@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { buildAerialWaveKeyframes } from "../lib/aerial-wave.utils";
@@ -23,6 +23,8 @@ const BAG_HEIGHT = 116;
  * Portal-rendered OMNI shopping bag that flows along an aerial wave into the Header Bag pill.
  */
 export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
+  const baseGradientId = useId();
+  const bagGradientId = `${baseGradientId}-bag-${flight?.id ?? "idle"}`;
   const cancelledRef = useRef(false);
   const completedRef = useRef(false);
   const activeIdRef = useRef<string | null>(null);
@@ -117,7 +119,7 @@ export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
               />
               {/* Bag body */}
               <defs>
-                <linearGradient id="omniBagBody" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={bagGradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#1e1e1c" />
                   <stop offset="55%" stopColor="#111110" />
                   <stop offset="100%" stopColor="#070706" />
@@ -129,7 +131,7 @@ export function FlyingWaveBag({ flight, onComplete }: FlyingWaveBagProps) {
                 width="72"
                 height="82"
                 rx="5"
-                fill="url(#omniBagBody)"
+                fill={`url(#${bagGradientId})`}
                 stroke="rgba(255,255,255,0.16)"
                 strokeWidth="1.2"
               />

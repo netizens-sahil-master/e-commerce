@@ -33,10 +33,11 @@ function disposeCacheEntry(entry: FabricCacheEntry): void {
   });
 }
 
-function evictUnreferencedFabricTexturesIfNeeded(): void {
+function evictUnreferencedFabricTexturesIfNeeded(excludeKey?: string): void {
   if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) return;
   for (const [key, entry] of fabricTextureCache) {
     if (fabricTextureCache.size <= MAX_FABRIC_TEXTURE_CACHE) break;
+    if (key === excludeKey) continue;
     if (entry.refCount <= 0) {
       fabricTextureCache.delete(key);
       disposeCacheEntry(entry);
@@ -412,6 +413,135 @@ export function applyContinuousGarmentUvs(
   return localCenterZ;
 }
 
+interface ClothFlutterUniforms {
+  uMinY: { value: number };
+  uMaxY: { value: number };
+  uTime: { value: number };
+  uWind: { value: number };
+  uWindStrength: { value: number };
+  uPhase: { value: number };
+}
+
+interface ClothFlutterConfig {
+  hemExponent: string;
+  waveAFreqX: string;
+  waveAFreqY: string;
+  waveASpeed: string;
+  waveBFreqX: string;
+  waveBFreqY: string;
+  waveBSpeed: string;
+  waveBAmp: string;
+  gustBase: string;
+  gustAmp: string;
+  gustSpeed: string;
+  gustPhase: string;
+  maxWind: string;
+  zGustSpeed: string;
+  zGustFreqX: string;
+  zGustAmp: string;
+  zFlutterAmp: string;
+  xWindAmp: string;
+  xSwaySpeed: string;
+  xSwayFreqY: string;
+  xSwayAmp: string;
+  yLiftAmp: string;
+}
+
+const CLOTH_FLUTTER_UNIFORM_DECLS = `uniform float uMinY;
+uniform float uMaxY;
+uniform float uTime;
+uniform float uWind;
+uniform float uWindStrength;
+uniform float uPhase;`;
+
+function createClothFlutterUniforms(
+  minY: number,
+  maxY: number,
+): ClothFlutterUniforms {
+  return {
+    uMinY: { value: minY },
+    uMaxY: { value: maxY },
+    uTime: { value: 0 },
+    uWind: { value: 0 },
+    uWindStrength: { value: 0 },
+    uPhase: { value: 0 },
+  };
+}
+
+function buildClothFlutterGlsl(cfg: ClothFlutterConfig): string {
+  return `if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
+  float spanY = max(0.001, uMaxY - uMinY);
+  // 0.0 pinned at hanger shoulders, 1.0 flowing freely at the bottom hem
+  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
+  float hemWeight = pow(hangT, ${cfg.hemExponent});
+  float normX = transformed.x / spanY;
+
+  float waveA = sin(uTime * ${cfg.waveASpeed} + uPhase + normX * ${cfg.waveAFreqX} + hangT * ${cfg.waveAFreqY});
+  float waveB = sin(uTime * ${cfg.waveBSpeed} - uPhase * 0.68 + normX * ${cfg.waveBFreqX} - hangT * ${cfg.waveBFreqY}) * ${cfg.waveBAmp};
+  float gust = ${cfg.gustBase} + ${cfg.gustAmp} * sin(uTime * ${cfg.gustSpeed} + uPhase * ${cfg.gustPhase});
+  float flutter = (waveA + waveB) * gust * uWindStrength;
+
+  float windClamped = clamp(uWind, -${cfg.maxWind}, ${cfg.maxWind});
+  float zGust = sin(uTime * ${cfg.zGustSpeed} + normX * ${cfg.zGustFreqX} + uPhase) * abs(windClamped) * ${cfg.zGustAmp};
+  float zDisp = (flutter * ${cfg.zFlutterAmp} + zGust) * spanY * hemWeight;
+  float xDisp = (windClamped * ${cfg.xWindAmp} + cos(uTime * ${cfg.xSwaySpeed} + uPhase + hangT * ${cfg.xSwayFreqY}) * ${cfg.xSwayAmp} * uWindStrength) * spanY * hemWeight;
+
+  transformed.z += zDisp;
+  transformed.x += xDisp;
+  transformed.y += abs(zDisp) * ${cfg.yLiftAmp};
+}`;
+}
+
+const VOLUME_FLUTTER_CONFIG: ClothFlutterConfig = {
+  hemExponent: "1.85",
+  waveASpeed: "1.85",
+  waveAFreqX: "4.2",
+  waveAFreqY: "2.4",
+  waveBSpeed: "3.15",
+  waveBFreqX: "7.4",
+  waveBFreqY: "3.2",
+  waveBAmp: "0.42",
+  gustBase: "0.62",
+  gustAmp: "0.38",
+  gustSpeed: "0.72",
+  gustPhase: "0.55",
+  maxWind: "1.8",
+  zGustSpeed: "4.4",
+  zGustFreqX: "5.2",
+  zGustAmp: "0.048",
+  zFlutterAmp: "0.036",
+  xWindAmp: "0.055",
+  xSwaySpeed: "1.42",
+  xSwayFreqY: "2.0",
+  xSwayAmp: "0.015",
+  yLiftAmp: "0.14",
+};
+
+const PHOTO_FLUTTER_CONFIG: ClothFlutterConfig = {
+  hemExponent: "1.9",
+  waveASpeed: "1.9",
+  waveAFreqX: "4.0",
+  waveAFreqY: "2.3",
+  waveBSpeed: "3.2",
+  waveBFreqX: "6.8",
+  waveBFreqY: "3.0",
+  waveBAmp: "0.38",
+  gustBase: "0.65",
+  gustAmp: "0.35",
+  gustSpeed: "0.78",
+  gustPhase: "0.5",
+  maxWind: "1.6",
+  zGustSpeed: "4.3",
+  zGustFreqX: "5.0",
+  zGustAmp: "0.04",
+  zFlutterAmp: "0.032",
+  xWindAmp: "0.042",
+  xSwaySpeed: "1.48",
+  xSwayFreqY: "1.9",
+  xSwayAmp: "0.012",
+  yLiftAmp: "0.12",
+};
+
 /**
  * Configures a MeshPhysicalMaterial to smoothly blend Front and Back textures per-pixel
  * across the side seams without any UV-cut or triangle-splitting artifacts,
@@ -429,62 +559,26 @@ export function attachFrontBackGarmentShader(
 } {
   const backMapUniform = { value: initialBackMap };
   const centerZUniform = { value: centerZ };
-  const minYUniform = { value: -0.8 };
-  const maxYUniform = { value: 0.8 };
-  const timeUniform = { value: 0 };
-  const windUniform = { value: 0 };
-  const windStrengthUniform = { value: 0 };
-  const phaseUniform = { value: 0 };
+  const flutterUniforms = createClothFlutterUniforms(-0.8, 0.8);
 
   material.customProgramCacheKey = () => "omni-garment-front-back-v2";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uBackMap = backMapUniform;
     shader.uniforms.uCenterZ = centerZUniform;
-    shader.uniforms.uMinY = minYUniform;
-    shader.uniforms.uMaxY = maxYUniform;
-    shader.uniforms.uTime = timeUniform;
-    shader.uniforms.uWind = windUniform;
-    shader.uniforms.uWindStrength = windStrengthUniform;
-    shader.uniforms.uPhase = phaseUniform;
+    Object.assign(shader.uniforms, flutterUniforms);
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
-uniform float uMinY;
-uniform float uMaxY;
-uniform float uTime;
-uniform float uWind;
-uniform float uWindStrength;
-uniform float uPhase;
+${CLOTH_FLUTTER_UNIFORM_DECLS}
 varying vec3 vGarmentLocalPos;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 vGarmentLocalPos = position;
-if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
-  float spanY = max(0.001, uMaxY - uMinY);
-  // 0.0 pinned at hanger shoulders, 1.0 flowing freely at the bottom hem
-  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
-  float hemWeight = pow(hangT, 1.85);
-  float normX = transformed.x / spanY;
-
-  float waveA = sin(uTime * 1.85 + uPhase + normX * 4.2 + hangT * 2.4);
-  float waveB = sin(uTime * 3.15 - uPhase * 0.68 + normX * 7.4 - hangT * 3.2) * 0.42;
-  float gust = 0.62 + 0.38 * sin(uTime * 0.72 + uPhase * 0.55);
-  float flutter = (waveA + waveB) * gust * uWindStrength;
-
-  float windClamped = clamp(uWind, -1.8, 1.8);
-  float zGust = sin(uTime * 4.4 + normX * 5.2 + uPhase) * abs(windClamped) * 0.048;
-  float zDisp = (flutter * 0.036 + zGust) * spanY * hemWeight;
-  float xDisp = (windClamped * 0.055 + cos(uTime * 1.42 + uPhase + hangT * 2.0) * 0.015 * uWindStrength) * spanY * hemWeight;
-  float yLift = abs(zDisp) * 0.14;
-
-  transformed.z += zDisp;
-  transformed.x += xDisp;
-  transformed.y += yLift;
-}`,
+${buildClothFlutterGlsl(VOLUME_FLUTTER_CONFIG)}`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -511,8 +605,8 @@ if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
       centerZUniform.value = z;
     },
     setBounds: (minY: number, maxY: number) => {
-      minYUniform.value = minY;
-      maxYUniform.value = maxY;
+      flutterUniforms.uMinY.value = minY;
+      flutterUniforms.uMaxY.value = maxY;
     },
     setWindParams: (
       time: number,
@@ -520,10 +614,10 @@ if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
       strength: number,
       phase: number,
     ) => {
-      timeUniform.value = time;
-      windUniform.value = wind;
-      windStrengthUniform.value = strength;
-      phaseUniform.value = phase;
+      flutterUniforms.uTime.value = time;
+      flutterUniforms.uWind.value = wind;
+      flutterUniforms.uWindStrength.value = strength;
+      flutterUniforms.uPhase.value = phase;
     },
   };
 }
@@ -539,56 +633,22 @@ export function attachClothFlutterShader(
 ): {
   setWindParams: (time: number, wind: number, strength: number, phase: number) => void;
 } {
-  const minYUniform = { value: minY };
-  const maxYUniform = { value: maxY };
-  const timeUniform = { value: 0 };
-  const windUniform = { value: 0 };
-  const windStrengthUniform = { value: 0 };
-  const phaseUniform = { value: 0 };
+  const flutterUniforms = createClothFlutterUniforms(minY, maxY);
 
   material.customProgramCacheKey = () => "omni-cloth-flutter-v1";
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uMinY = minYUniform;
-    shader.uniforms.uMaxY = maxYUniform;
-    shader.uniforms.uTime = timeUniform;
-    shader.uniforms.uWind = windUniform;
-    shader.uniforms.uWindStrength = windStrengthUniform;
-    shader.uniforms.uPhase = phaseUniform;
+    Object.assign(shader.uniforms, flutterUniforms);
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
-uniform float uMinY;
-uniform float uMaxY;
-uniform float uTime;
-uniform float uWind;
-uniform float uWindStrength;
-uniform float uPhase;`,
+${CLOTH_FLUTTER_UNIFORM_DECLS}`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
-  float spanY = max(0.001, uMaxY - uMinY);
-  float hangT = clamp((uMaxY - transformed.y) / spanY, 0.0, 1.0);
-  float hemWeight = pow(hangT, 1.9);
-  float normX = transformed.x / spanY;
-
-  float waveA = sin(uTime * 1.9 + uPhase + normX * 4.0 + hangT * 2.3);
-  float waveB = sin(uTime * 3.2 - uPhase * 0.65 + normX * 6.8 - hangT * 3.0) * 0.38;
-  float gust = 0.65 + 0.35 * sin(uTime * 0.78 + uPhase * 0.5);
-  float flutter = (waveA + waveB) * gust * uWindStrength;
-
-  float windClamped = clamp(uWind, -1.6, 1.6);
-  float zGust = sin(uTime * 4.3 + normX * 5.0 + uPhase) * abs(windClamped) * 0.04;
-  float zDisp = (flutter * 0.032 + zGust) * spanY * hemWeight;
-  float xDisp = (windClamped * 0.042 + cos(uTime * 1.48 + uPhase + hangT * 1.9) * 0.012 * uWindStrength) * spanY * hemWeight;
-
-  transformed.z += zDisp;
-  transformed.x += xDisp;
-  transformed.y += abs(zDisp) * 0.12;
-}`,
+${buildClothFlutterGlsl(PHOTO_FLUTTER_CONFIG)}`,
       );
   };
 
@@ -599,10 +659,10 @@ if (uWindStrength > 0.0001 || abs(uWind) > 0.0001) {
       strength: number,
       phase: number,
     ) => {
-      timeUniform.value = time;
-      windUniform.value = wind;
-      windStrengthUniform.value = strength;
-      phaseUniform.value = phase;
+      flutterUniforms.uTime.value = time;
+      flutterUniforms.uWind.value = wind;
+      flutterUniforms.uWindStrength.value = strength;
+      flutterUniforms.uPhase.value = phase;
     },
   };
 }
@@ -688,7 +748,7 @@ export function getGarmentFabricTexture(
 
   entry.promise = promise;
   fabricTextureCache.set(imageUrl, entry);
-  evictUnreferencedFabricTexturesIfNeeded();
+  evictUnreferencedFabricTexturesIfNeeded(imageUrl);
   return promise;
 }
 

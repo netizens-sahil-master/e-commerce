@@ -175,23 +175,21 @@ export function normalizeGlbScene(
   });
   sceneRoot.userData.localCenterZ = localCenterZ;
 
-  // Store local-space vertical span once so vertex wind shaders stay scale-independent
-  let hasBounds = false;
-  let localMinY = -0.8;
-  let localMaxY = 0.8;
+  // Store local-space vertical span across all meshes so vertex wind shaders stay scale-independent
+  let localMinY = Infinity;
+  let localMaxY = -Infinity;
   sceneRoot.traverse((obj) => {
-    if (hasBounds || !(obj instanceof THREE.Mesh) || !obj.geometry) return;
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
     if (!obj.geometry.boundingBox) {
       obj.geometry.computeBoundingBox();
     }
     if (obj.geometry.boundingBox) {
-      localMinY = obj.geometry.boundingBox.min.y;
-      localMaxY = obj.geometry.boundingBox.max.y;
-      hasBounds = true;
+      localMinY = Math.min(localMinY, obj.geometry.boundingBox.min.y);
+      localMaxY = Math.max(localMaxY, obj.geometry.boundingBox.max.y);
     }
   });
-  sceneRoot.userData.localMinY = localMinY;
-  sceneRoot.userData.localMaxY = localMaxY;
+  sceneRoot.userData.localMinY = Number.isFinite(localMinY) ? localMinY : -0.8;
+  sceneRoot.userData.localMaxY = Number.isFinite(localMaxY) ? localMaxY : 0.8;
 
   return sceneRoot;
 }
