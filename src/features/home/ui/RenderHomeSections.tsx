@@ -4,7 +4,6 @@ import type { Product } from "@/entities/product/model/product.types";
 import type { HomeSectionConfig } from "@/features/home/model/homepage.types";
 import { BrandStory } from "./sections/BrandStory";
 import { CategoryShowcase } from "./sections/CategoryShowcase";
-import { EditorialSection } from "./sections/EditorialSection";
 import { FeaturedProducts } from "./sections/FeaturedProducts";
 import { HeroSection } from "./sections/HeroSection";
 import { RunwayShowcase } from "./sections/RunwayShowcase";
@@ -51,8 +50,6 @@ export function RenderHomeSections({
                 products={featuredProducts}
               />
             );
-          case "editorial":
-            return <EditorialSection key={section.id} config={section} />;
           case "runway-showcase":
             return (
               <RunwayShowcase

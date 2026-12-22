@@ -353,7 +353,7 @@ export function RunwayShowcase({ config, looks }: RunwayShowcaseProps) {
               })()}
 
               {looks.map((category, index) => {
-                const baseAngleDeg = index * (360 / looks.length);
+                const baseAngleDeg = index * (360 / looks.length) - 90;
                 return (
                   <OrbitalCategoryItem
                     key={category.id}

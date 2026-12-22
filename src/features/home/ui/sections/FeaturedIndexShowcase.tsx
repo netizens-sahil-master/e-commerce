@@ -83,15 +83,15 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
     id: "faq-dispatch",
     category: "Shipping",
     question:
-      "How fast do you deliver electronics, spices, and furniture?",
+      "How fast do you deliver clothing, footwear, watches, and bags?",
     answer:
-      "We check every order before packing it in safe, plastic-free boxes—with extra padding for electronics and sealed jars for spices. Most orders ship within 24 hours and arrive in 24–48 hours.",
+      "Every garment and accessory is quality-checked and packed in protective, plastic-free garment wraps and rigid boxes. Most orders ship within 24 hours and arrive in 24–48 hours.",
   },
   {
     id: "faq-returns",
     category: "Returns & Exchanges",
     question:
-      "Can I exchange clothes or return home items from my doorstep?",
+      "Can I exchange sizes or return clothing from my doorstep?",
     answer:
       "Yes. Every order comes with a 30-day home trial. Just book a free doorstep pickup from your account for an easy size exchange or a full refund.",
   },
@@ -99,16 +99,16 @@ const SERVICE_FAQS: ServiceFaqItem[] = [
     id: "faq-care",
     category: "Care Tips",
     question:
-      "How do I take care of my electronics, spices, wood, and ceramics?",
+      "How do I take care of wool coats, linen, suede shoes, and leather?",
     answer:
-      "Keep spices in cool, airtight jars away from sunlight. Wipe audio gear with a dry soft cloth, polish solid wood once a year with beeswax, and wash ceramics by hand with mild soap.",
+      "Air wool and knitwear between wears and fold flat instead of hanging. Wash cotton and linen cold, brush suede shoes lightly with a soft dry brush, and condition leather straps and bags occasionally.",
   },
   {
     id: "faq-editions",
     category: "Small Batches",
-    question: "Why do we make our products in small batches?",
+    question: "Why do we make our collections in small batches?",
     answer:
-      "Making smaller batches lets us check the quality of every fabric, spice harvest, ceramic piece, and wood item—so everything lasts longer and nothing goes to waste.",
+      "Making smaller batches lets us inspect every seam, fabric weave, stitch line, and leather finish—so every piece lasts longer and nothing goes to waste.",
   },
 ];
 

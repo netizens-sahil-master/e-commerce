@@ -20,17 +20,17 @@ export interface SiteConfig {
 
 export const siteConfig: SiteConfig = {
   name: "OMNI",
-  tagline: "Curated apparel, artisanal spices, handcrafted kitchenware, and home objects for a thoughtful life.",
+  tagline: "Curated clothing, tailored essentials, footwear, watches, and bags for everyday style.",
   description:
-    "Modern general storefront showcasing everyday apparel, single-origin pantry staples, and tactile home objects.",
+    "Modern clothing storefront showcasing women's wear, men's wear, kids' wear, footwear, timepieces, and daily carry.",
   currency: "INR",
   locale: "en-IN",
   navLinks: [
     { label: "Shop All", href: "/#lookbook" },
-    { label: "Apparel", href: "/#lookbook" },
-    { label: "Pantry & Spices", href: "/#lookbook" },
-    { label: "Home Objects", href: "/#lookbook" },
-    { label: "Journal", href: "/#featured" },
+    { label: "Women's Wear", href: "/#lookbook" },
+    { label: "Men's Wear", href: "/#lookbook" },
+    { label: "Kids' Wear", href: "/#lookbook" },
+    { label: "Footwear", href: "/#lookbook" },
   ],
   footerColumns: [
     {

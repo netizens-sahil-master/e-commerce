@@ -271,8 +271,8 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                 onFocus={() => setSearchOpen(true)}
                 onBlur={() => setSearchOpen(false)}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search general store..."
-                aria-label="Search general store"
+                placeholder="Search clothing..."
+                aria-label="Search clothing"
                 className="ml-2 w-full bg-transparent text-xs text-white placeholder:text-white/65 focus:outline-none"
               />
               {searchQuery && (

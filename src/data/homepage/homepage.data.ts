@@ -4,10 +4,10 @@ export const homepageData: HomeSectionConfig[] = [
   {
     type: "hero",
     id: "hero",
-    eyebrow: "Atelier Flexible · Small-Batch Goods",
-    title: "Objects & garments shaped for slow living.",
+    eyebrow: "Atelier Flexible · Small-Batch Apparel",
+    title: "Garments & essentials shaped for slow living.",
     subtitle:
-      "Small-batch European linen apparel, single-origin Kashmiri pantry staples, and high-fired stoneware — curated for tactile daily rituals.",
+      "Small-batch women's, men's, and kids' clothing alongside refined footwear, leather watches, and everyday carry.",
     ctaLabel: "Explore Collection",
     ctaHref: "/#lookbook",
     desktopImage: {
@@ -31,6 +31,6 @@ export const homepageData: HomeSectionConfig[] = [
     id: "featured",
     eyebrow: "Curated Index",
     title: "Curated Index",
-    subtitle: "Discover our signature pieces across apparel, pantry, and home.",
+    subtitle: "Discover our signature pieces across apparel, footwear, watches, and carry.",
   },
 ];

@@ -14,48 +14,48 @@ interface FooterLinkGroup {
 
 const FOOTER_GROUPS: FooterLinkGroup[] = [
   {
-    title: "ELECTRONICS",
+    title: "WOMEN'S WEAR",
     links: [
-      { label: "Headphones", href: "/#lookbook" },
-      { label: "Speakers", href: "/#lookbook" },
-      { label: "Chargers", href: "/#lookbook" },
-      { label: "Home Audio", href: "/#lookbook" },
+      { label: "Wool Coats", href: "/#lookbook" },
+      { label: "Knitwear", href: "/#lookbook" },
+      { label: "Dresses", href: "/#lookbook" },
+      { label: "Tailored Tops", href: "/#lookbook" },
     ],
   },
   {
-    title: "MASALAS",
+    title: "MEN'S WEAR",
     links: [
-      { label: "Kashmiri Chili", href: "/products/kashmiri-chili-masala" },
-      { label: "Turmeric", href: "/#lookbook" },
-      { label: "Whole Spices", href: "/products/walnut-pepper-mill" },
-      { label: "Pantry", href: "/#lookbook" },
+      { label: "Overshirts", href: "/categories/clothing" },
+      { label: "Shirts", href: "/categories/clothing" },
+      { label: "Suiting", href: "/categories/clothing" },
+      { label: "Outerwear", href: "/categories/clothing" },
     ],
   },
   {
-    title: "FURNITURE",
+    title: "KIDS' WEAR",
     links: [
-      { label: "Lounge Chairs", href: "/#lookbook" },
-      { label: "Benches", href: "/#lookbook" },
-      { label: "Stools", href: "/#lookbook" },
-      { label: "Tables", href: "/#lookbook" },
+      { label: "Ribbed Knits", href: "/#lookbook" },
+      { label: "Cotton Basics", href: "/#lookbook" },
+      { label: "Easy Trousers", href: "/#lookbook" },
+      { label: "Sets", href: "/#lookbook" },
     ],
   },
   {
-    title: "APPAREL",
+    title: "FOOTWEAR",
     links: [
-      { label: "Coats", href: "/products/linen-overshirt" },
-      { label: "Overshirts", href: "/products/linen-overshirt" },
-      { label: "Linen", href: "/products/linen-overshirt" },
-      { label: "Textiles", href: "/products/merino-knit-beanie" },
+      { label: "Suede Trainers", href: "/#lookbook" },
+      { label: "Court Sneakers", href: "/#lookbook" },
+      { label: "Daily Classics", href: "/#lookbook" },
+      { label: "New Arrivals", href: "/#lookbook" },
     ],
   },
   {
-    title: "HOME GOODS",
+    title: "ACCESSORIES",
     links: [
-      { label: "Ceramics", href: "/products/ceramic-pourover-kettle" },
-      { label: "Cookware", href: "/products/walnut-pepper-mill" },
-      { label: "Linens", href: "/products/canvas-tote" },
-      { label: "Tableware", href: "/products/ceramic-pourover-kettle" },
+      { label: "Watches", href: "/#lookbook" },
+      { label: "Timepieces", href: "/#lookbook" },
+      { label: "Bags & Carry", href: "/#lookbook" },
+      { label: "Canvas Totes", href: "/#lookbook" },
     ],
   },
   {
@@ -70,7 +70,7 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
 ];
 
 /**
- * Full-bleed dark editorial footer for OMNI General Store.
+ * Full-bleed dark editorial footer for OMNI Clothing Atelier.
  */
 export function Footer() {
   const prefersReducedMotion = useReducedMotion();
@@ -143,8 +143,8 @@ export function Footer() {
                 </p>
               ) : (
                 <p className="mt-2.5 text-[11px] leading-relaxed text-white/45">
-                  Subscribe to receive seasonal drops, recipes, tech stories,
-                  and craft highlights. Unsubscribe anytime.
+                  Subscribe to receive seasonal drops, lookbooks, tailoring
+                  notes, and archive releases. Unsubscribe anytime.
                 </p>
               )}
             </form>
@@ -203,7 +203,7 @@ export function Footer() {
           <p className="text-center font-sans text-[clamp(1.75rem,9.2vw,3.25rem)] leading-[0.98] font-extrabold uppercase tracking-[-0.03em] text-white/25 sm:text-[clamp(1.95rem,6.5vw,7.5rem)] sm:leading-none sm:whitespace-nowrap">
             <span>OMNI</span>
             <br className="sm:hidden" />{" "}
-            <span>GENERAL STORE</span>
+            <span>CLOTHING ATELIER</span>
           </p>
         </motion.div>
 
@@ -218,9 +218,9 @@ export function Footer() {
           }}
           className="mt-6 flex flex-col items-start justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/45 md:flex-row md:items-center"
         >
-          <p>© 2026 OMNI GENERAL STORE. ALL RIGHTS RESERVED.</p>
+          <p>© 2026 OMNI CLOTHING ATELIER. ALL RIGHTS RESERVED.</p>
           <p className="hidden lg:block">
-            ELECTRONICS • MASALAS • FURNITURE • APPAREL • HOME GOODS
+            WOMEN&apos;S • MEN&apos;S • KIDS&apos; • FOOTWEAR • WATCHES • BAGS
           </p>
           <div className="flex items-center gap-3">
             <AppLink href="/#featured" className="hover:text-white/80">

@@ -50,17 +50,17 @@ const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: "slide-02",
-    src: "/media/studio/banners/hero-furniture.webp",
-    alt: "Bright Scandinavian living room with upholstered sofa, armchairs, pendant lights, and pale timber flooring",
-    sceneTitle: "Architectural Furniture & Living — Shop the Scene",
-    productSlugs: ["ceramic-pourover-kettle", "walnut-pepper-mill"],
+    src: "/media/studio/banners/hero-slide-03.webp",
+    alt: "Close-up of tailored camel wool coat lapel and horn button on warm timber table",
+    sceneTitle: "Tailored Wool Coats & Details — Shop the Scene",
+    productSlugs: ["woolen-jacket", "linen-overshirt"],
   },
   {
     id: "slide-03",
-    src: "/media/studio/banners/hero-studio-tech.webp",
-    alt: "Modern dual-monitor creator desk setup with studio speaker, mechanical keyboard, and warm key lights",
-    sceneTitle: "Modern Audio & Studio Tech — Shop the Scene",
-    productSlugs: ["canvas-tote", "ceramic-pourover-kettle"],
+    src: "/media/studio/banners/material-wool.webp",
+    alt: "Sunlit natural woven linen and wool fabric drape in warm neutral tone",
+    sceneTitle: "Natural Fibers & Daily Essentials — Shop the Scene",
+    productSlugs: ["multi-color-shirt", "canvas-tote"],
   },
 ];
 
@@ -320,8 +320,8 @@ export function HeroSection({ config }: HeroSectionProps) {
                 ESSENTIALS.
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-white/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)] sm:text-base">
-                Curated apparel, artisanal spices, handcrafted kitchenware, and
-                home objects for a thoughtful life.
+                Curated clothing, tailored essentials, footwear, timepieces, and
+                everyday carry for modern wardrobes.
               </p>
             </motion.div>
           </AnimatePresence>
