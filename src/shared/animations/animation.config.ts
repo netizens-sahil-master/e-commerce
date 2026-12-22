@@ -33,6 +33,10 @@ export const animationConfig = {
     centerHoldMs: 1050,
     unpackStagger: 0.15,
   },
+  categoryRail: {
+    batchExitMs: 820,
+    inspectScrollDelayMs: 120,
+  },
   viewport: {
     once: true,
     amount: 0.08,

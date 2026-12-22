@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -16,17 +15,14 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import type {
-  CategoryRailCollection,
-  CategoryRailItem,
-} from "@/data/categories/category-rail.data";
 import {
-  findMatchingVariant,
-  getDefaultSelection,
-  isOptionValueAvailable,
-  resolveVariantPrice,
-} from "@/entities/product/model/product.selectors";
+  CATEGORY_RAIL_ITEMS_PER_BATCH,
+  type CategoryRailCollection,
+  type CategoryRailItem,
+} from "@/data/categories/category-rail.data";
+import { resolveVariantPrice } from "@/entities/product/model/product.selectors";
 import type { Product } from "@/entities/product/model/product.types";
+import { getProductCartQuantity } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
@@ -43,6 +39,7 @@ import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import {
   AppImage,
+  AppLink,
   Container,
   Grid,
   ImageMagnifier,
@@ -248,37 +245,21 @@ function QuickInspectShowcase({
   const heartBtnRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
-  const initialSelection = useMemo(() => {
-    if (!product) return {};
-    if (item.variantId) {
-      const matched = product.variants.find((v) => v.id === item.variantId);
-      if (matched) return matched.optionValueIds;
-    }
-    return getDefaultSelection(product);
-  }, [product, item.variantId]);
-
   const cartItems = useCartStore((state) => state.items);
-  const [selectedOptions, setSelectedOptions] =
-    useState<Record<string, string>>(initialSelection);
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
   const [inspectMode, setInspectMode] = useState<"image" | "3d">("image");
-  const [showReviews, setShowReviews] = useState(false);
+  const [eagerReviews, setEagerReviews] = useState(false);
   const reviewsAnchorRef = useRef<HTMLDivElement>(null);
 
-  const handleToggleReviews = () => {
-    setShowReviews((prev) => {
-      const next = !prev;
-      if (next) {
-        requestAnimationFrame(() => {
-          reviewsAnchorRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        });
-      }
-      return next;
+  const handleScrollToReviews = () => {
+    setEagerReviews(true);
+    requestAnimationFrame(() => {
+      reviewsAnchorRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   };
 
@@ -307,17 +288,17 @@ function QuickInspectShowcase({
   const activeVariant = useMemo(() => {
     if (!product) return undefined;
     return (
-      findMatchingVariant(product, selectedOptions) ??
       (item.variantId
-        ? product.variants.find((v) => v.id === item.variantId)
+        ? product.variants.find((v) => v.id === item.variantId && v.available)
         : undefined) ??
+      product.variants.find((v) => v.available) ??
       product.variants[0]
     );
-  }, [product, selectedOptions, item.variantId]);
+  }, [product, item.variantId]);
 
-  // Resolve real studio image matching the currently selected colour/variant
+  // Resolve real studio image matching the product's active gallery slide
   const variantRealImage = useMemo(() => {
-    if (product && activeVariant?.mediaId) {
+    if (product && activeVariant?.mediaId && activeImageIdx === 0) {
       const matchedMedia = product.media.find(
         (m) => m.id === activeVariant.mediaId && m.type === "image",
       );
@@ -334,28 +315,18 @@ function QuickInspectShowcase({
 
   const activeColorSrc = variantRealImage?.src ?? item.cutoutSrc;
 
-  const sizeScale =
-    selectedOptions.size === "m"
-      ? 0.96
-      : selectedOptions.size === "xl"
-        ? 1.05
-        : 1;
+  const sizeScale = 1;
 
-  const variantKey = `${activeVariant?.id ?? item.id}-${JSON.stringify(selectedOptions)}`;
+  const variantKey = activeVariant?.id ?? item.id;
 
   const resolvedPrice = product
     ? resolveVariantPrice(product, activeVariant)
     : undefined;
 
-  const cartLine = useMemo(() => {
-    if (!product || !activeVariant) return undefined;
-    return cartItems.find(
-      (line) =>
-        line.productId === product.id && line.variantId === activeVariant.id,
-    );
-  }, [cartItems, product, activeVariant]);
-
-  const cartQuantity = cartLine?.quantity ?? 0;
+  const cartQuantity = useMemo(
+    () => getProductCartQuantity(cartItems, product?.id),
+    [cartItems, product?.id],
+  );
 
   const cancelCartAnimation = useCallback(() => {
     bagSessionRef.current += 1;
@@ -395,10 +366,7 @@ function QuickInspectShowcase({
       const target = activeCartAnimKeyRef.current;
       if (!target) return;
       const stillInCart = state.items.some(
-        (line) =>
-          line.productId === target.productId &&
-          line.variantId === target.variantId &&
-          line.quantity > 0,
+        (line) => line.productId === target.productId && line.quantity > 0,
       );
       if (!stillInCart) {
         cancelCartAnimation();
@@ -497,25 +465,29 @@ function QuickInspectShowcase({
     if (!product || !activeVariant) return;
     useCartStore
       .getState()
-      .updateQuantity(product.id, activeVariant.id, cartQuantity + 1);
+      .setProductTotalQuantity(product.id, activeVariant.id, cartQuantity + 1);
   };
 
   const handleDecrementQty = () => {
     if (!product || !activeVariant) return;
     if (cartQuantity <= 1) {
       cancelCartAnimation();
-      useCartStore.getState().removeItem(product.id, activeVariant.id);
+      useCartStore.getState().removeProduct(product.id);
     } else {
       useCartStore
         .getState()
-        .updateQuantity(product.id, activeVariant.id, cartQuantity - 1);
+        .setProductTotalQuantity(
+          product.id,
+          activeVariant.id,
+          cartQuantity - 1,
+        );
     }
   };
 
   const handleRemoveFromBag = () => {
-    if (!product || !activeVariant) return;
+    if (!product) return;
     cancelCartAnimation();
-    useCartStore.getState().removeItem(product.id, activeVariant.id);
+    useCartStore.getState().removeProduct(product.id);
   };
 
   const specRows = product?.attributes ?? [];
@@ -550,7 +522,7 @@ function QuickInspectShowcase({
     >
       <Container>
         {/* Main Quick-Inspect Layout: 360° 3D / Real Fabric Magnifier | Dark Editorial Card | 3D OMNI Bag */}
-        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="relative grid grid-cols-1 items-center gap-8 lg:min-h-[calc(100svh-7.5rem)] lg:grid-cols-12 lg:gap-10">
           {/* Left: Clean Studio Image (like classic view) OR 3D Model + Creative Showcase Strip */}
           <div className="flex flex-col items-center justify-center lg:col-span-6">
             {/* Heading shown ONLY when 3D option is active */}
@@ -815,8 +787,7 @@ function QuickInspectShowcase({
                   {product?.rating != null && (
                     <button
                       type="button"
-                      onClick={handleToggleReviews}
-                      aria-expanded={showReviews}
+                      onClick={handleScrollToReviews}
                       className="group inline-flex cursor-pointer items-center gap-1 rounded-pill px-2 py-0.5 font-sans text-xs font-medium text-white/95 tabular-nums transition-colors hover:bg-white/10"
                     >
                       <Star
@@ -870,151 +841,80 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Category-Agnostic Variant Selector (pills, swatch, select) */}
+              {/* Read-only Available Options (variant quantities are allocated on /cart) */}
               {product && product.optionGroups.length > 0 && (
                 <div className="mt-4 space-y-3.5">
                   {product.optionGroups.map((group) => {
-                    const selectedVal = group.values.find(
-                      (v) => v.id === selectedOptions[group.id],
-                    );
                     const isSwatchGroup =
                       group.displayType === "swatch" ||
                       group.values.some((v) => Boolean(v.swatch));
-                    const isSelectGroup = group.displayType === "select";
 
                     return (
                       <div key={group.id}>
                         <div className="mb-2 flex items-center justify-between">
                           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/50">
-                            {group.id === "size" ? "Select Size" : group.name}
-                            {isSwatchGroup && selectedVal ? (
-                              <span className="ml-1.5 font-sans text-xs font-medium normal-case tracking-normal text-white/90">
-                                : {selectedVal.label}
-                              </span>
-                            ) : null}
+                            Available {group.name}
                           </span>
                         </div>
 
-                        {isSelectGroup ? (
-                          <select
-                            aria-label={group.name}
-                            value={selectedOptions[group.id] ?? ""}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              setSelectedOptions((prev) => ({
-                                ...prev,
-                                [group.id]: nextVal,
-                              }));
-                            }}
-                            className="h-9 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 font-mono text-xs text-white outline-none transition-colors focus:border-white"
-                          >
-                            {group.values.map((val) => {
-                              const isAvail = isOptionValueAvailable(
-                                product,
-                                selectedOptions,
-                                group.id,
-                                val.id,
-                              );
+                        <div className="flex flex-wrap items-center gap-2">
+                          {group.values.map((val) => {
+                            const isAvail = product.variants.some(
+                              (v) =>
+                                v.available &&
+                                v.optionValueIds[group.id] === val.id,
+                            );
+
+                            if (isSwatchGroup && val.swatch) {
                               return (
-                                <option
+                                <span
                                   key={val.id}
-                                  value={val.id}
-                                  disabled={!isAvail}
-                                  className="bg-[#0a0a0a] text-white"
+                                  className={cn(
+                                    "inline-flex h-8 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-2.5 font-sans text-[11px] text-white/85",
+                                    !isAvail && "opacity-35 line-through",
+                                  )}
                                 >
-                                  {val.label}
-                                  {!isAvail ? " (Unavailable)" : ""}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {group.values.map((val) => {
-                              const isSel =
-                                selectedOptions[group.id] === val.id;
-                              const isAvail = isOptionValueAvailable(
-                                product,
-                                selectedOptions,
-                                group.id,
-                                val.id,
-                              );
-
-                              if (isSwatchGroup && val.swatch) {
-                                return (
-                                  <button
-                                    key={val.id}
-                                    type="button"
-                                    disabled={!isAvail}
-                                    aria-label={`${group.name}: ${val.label}${
-                                      !isAvail ? " (Unavailable)" : ""
-                                    }`}
-                                    aria-pressed={isSel}
-                                    onClick={() => {
-                                      setSelectedOptions((prev) => ({
-                                        ...prev,
-                                        [group.id]: val.id,
-                                      }));
-                                    }}
-                                    className={cn(
-                                      "relative h-7 w-7 rounded-full border border-white/25 transition-transform",
-                                      isSel &&
-                                        "scale-105 ring-2 ring-white ring-offset-2 ring-offset-[#0a0a0a]",
-                                      !isAvail
-                                        ? "cursor-not-allowed opacity-30"
-                                        : !isSel &&
-                                          "opacity-75 hover:opacity-100",
-                                    )}
+                                  <span
+                                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
                                     style={{ background: val.swatch }}
+                                    aria-hidden="true"
                                   />
-                                );
-                              }
+                                  <span>{val.label}</span>
+                                </span>
+                              );
+                            }
 
-                              const chestInches =
-                                group.id === "size"
-                                  ? ({
+                            const chestInches =
+                              group.id === "size"
+                                ? (
+                                    {
                                       xs: "36",
                                       s: "38",
                                       m: "40",
                                       l: "42",
                                       xl: "44",
                                       xxl: "46",
-                                    } as Record<string, string>)[
-                                      val.id.toLowerCase()
-                                    ]
-                                  : undefined;
+                                    } as Record<string, string>
+                                  )[val.id.toLowerCase()]
+                                : undefined;
 
-                              return (
-                                <button
-                                  key={val.id}
-                                  type="button"
-                                  disabled={!isAvail}
-                                  aria-pressed={isSel}
-                                  onClick={() => {
-                                    setSelectedOptions((prev) => ({
-                                      ...prev,
-                                      [group.id]: val.id,
-                                    }));
-                                  }}
-                                  className={cn(
-                                    "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-mono text-[11px] font-medium transition-all",
-                                    isSel
-                                      ? "border-white bg-white text-neutral-950 shadow-sm"
-                                      : "border-white/15 bg-white/[0.04] text-white/80 hover:border-white/45 hover:text-white",
-                                    !isAvail &&
-                                      "cursor-not-allowed opacity-35 line-through hover:border-white/15",
-                                  )}
-                                >
-                                  <span>
-                                    {chestInches
-                                      ? `${val.label} (${chestInches})`
-                                      : val.label}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
+                            return (
+                              <span
+                                key={val.id}
+                                className={cn(
+                                  "inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 font-mono text-[11px] font-medium text-white/80",
+                                  !isAvail && "opacity-35 line-through",
+                                )}
+                              >
+                                <span>
+                                  {chestInches
+                                    ? `${val.label} (${chestInches})`
+                                    : val.label}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
                         {group.id === "size" && product.fitNote && (
                           <p className="mt-2 font-sans text-[11px] text-white/50">
                             {product.fitNote}
@@ -1060,7 +960,7 @@ function QuickInspectShowcase({
                         if (!product || !activeVariant) return;
                         useCartStore
                           .getState()
-                          .updateQuantity(
+                          .setProductTotalQuantity(
                             product.id,
                             activeVariant.id,
                             nextQty,
@@ -1133,21 +1033,17 @@ function QuickInspectShowcase({
                 </button>
               </div>
 
-              {/* Assurance Footer */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-white/10 pt-3.5 font-sans text-[11px] text-white/50">
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Authentic Craft
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Free Shipping &amp; Easy Exchanges
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3 text-white/45" aria-hidden="true" />
-                  Secure Checkout
-                </span>
-              </div>
+              {cartQuantity > 0 && product && product.optionGroups.length > 0 && (
+                <p className="mt-2.5 text-center font-sans text-[11px] text-white/55 sm:text-left">
+                  Added to bag ({cartQuantity} total).{" "}
+                  <AppLink
+                    href="/cart"
+                    className="font-medium text-white underline underline-offset-4 hover:text-white/85"
+                  >
+                    Choose variants &amp; split quantities in bag
+                  </AppLink>
+                </p>
+              )}
             </div>
 
             {/* 3D OMNI Shopping Bag (appears on Add to Bag, catches 3D garment, closes, & flows to Header Bag) */}
@@ -1163,16 +1059,14 @@ function QuickInspectShowcase({
           </div>
         </div>
 
-        {/* SECTION 2B: Dedicated Customer Reviews Showcase (mounted on demand from details card) */}
+        {/* SECTION 2B: Dedicated Customer Reviews Showcase (lazy-mounted on scroll or CTA click) */}
         <div ref={reviewsAnchorRef} className="scroll-mt-24">
-          {showReviews && (
-            <CustomerReviewsShowcase
-              item={item}
-              product={product}
-              collectionTitle={collectionTitle}
-              eagerReveal
-            />
-          )}
+          <CustomerReviewsShowcase
+            item={item}
+            product={product}
+            collectionTitle={collectionTitle}
+            eagerReveal={eagerReviews}
+          />
         </div>
       </Container>
 
@@ -1232,12 +1126,12 @@ export function CategoryRailExperience({
   const activeGarmentFlightIdRef = useRef<string | null>(null);
   const pathname = usePathname();
 
-  const [batchSize, setBatchSize] = useState<5 | 10 | 15>(5);
   const [batchIndex, setBatchIndex] = useState(0);
   const [enterFrom, setEnterFrom] = useState<"right" | "left">("right");
-  const [packingDirection, setPackingDirection] = useState<
+  const [exitDirection, setExitDirection] = useState<
     "next" | "prev" | null
   >(null);
+  const [isRailSettled, setIsRailSettled] = useState(false);
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -1245,13 +1139,16 @@ export function CategoryRailExperience({
     useState<FlyingGarmentState | null>(null);
 
   const allItems = collection.items;
-  const totalBatches = Math.max(1, Math.ceil(allItems.length / batchSize));
+  const totalBatches = Math.max(
+    1,
+    Math.ceil(allItems.length / CATEGORY_RAIL_ITEMS_PER_BATCH),
+  );
   const safeBatchIndex = Math.min(batchIndex, totalBatches - 1);
 
   const items = useMemo(() => {
-    const start = safeBatchIndex * batchSize;
-    return allItems.slice(start, start + batchSize);
-  }, [allItems, safeBatchIndex, batchSize]);
+    const start = safeBatchIndex * CATEGORY_RAIL_ITEMS_PER_BATCH;
+    return allItems.slice(start, start + CATEGORY_RAIL_ITEMS_PER_BATCH);
+  }, [allItems, safeBatchIndex]);
 
   const cancelPendingSelect = useCallback(() => {
     selectSeqRef.current += 1;
@@ -1277,7 +1174,8 @@ export function CategoryRailExperience({
       window.clearTimeout(batchTimerRef.current);
       batchTimerRef.current = null;
     }
-    setPackingDirection(null);
+    setExitDirection(null);
+    setIsRailSettled(true);
     setFlyingGarment(null);
   }, [cancelPendingSelect]);
 
@@ -1302,14 +1200,14 @@ export function CategoryRailExperience({
   const triggerBatchTransition = (
     direction: "next" | "prev",
     nextPage: number,
-    nextSize?: 5 | 10 | 15,
   ) => {
-    if (packingDirection !== null) return;
+    if (exitDirection !== null || !isRailSettled) return;
     cancelPendingSelect();
     setSelectedIndex(null);
     setHoveredIndex(null);
     setFlyingGarment(null);
-    setPackingDirection(direction);
+    setIsRailSettled(false);
+    setExitDirection(direction);
 
     const currentBatchSession = ++batchSessionRef.current;
     if (batchTimerRef.current !== null) {
@@ -1319,13 +1217,10 @@ export function CategoryRailExperience({
     batchTimerRef.current = window.setTimeout(() => {
       if (batchSessionRef.current !== currentBatchSession) return;
       batchTimerRef.current = null;
-      if (nextSize !== undefined) {
-        setBatchSize(nextSize);
-      }
       setEnterFrom(direction === "next" ? "right" : "left");
       setBatchIndex(nextPage);
-      setPackingDirection(null);
-    }, 950);
+      setExitDirection(null);
+    }, animationConfig.categoryRail.batchExitMs);
   };
 
   const productBySlug = useMemo(() => {
@@ -1429,9 +1324,9 @@ export function CategoryRailExperience({
           if (selectSeqRef.current !== currentSelectSeq) return;
           inspectSectionRef.current?.scrollIntoView({
             behavior: "smooth",
-            block: "center",
+            block: "start",
           });
-        }, 120);
+        }, animationConfig.categoryRail.inspectScrollDelayMs);
       });
     });
   };
@@ -1462,38 +1357,16 @@ export function CategoryRailExperience({
               </p>
             </div>
 
-            {/* Side Batch Size Selector (10 / 20 / 30) & Prev/Next Batch Navigation */}
+            {/* Prev / Next Batch Navigation */}
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
-                <span className="px-2 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
-                  Show
-                </span>
-                {([5, 10, 15] as const).map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={packingDirection !== null}
-                    onClick={() => {
-                      if (size !== batchSize) {
-                        triggerBatchTransition("next", 0, size);
-                      }
-                    }}
-                    className={cn(
-                      "rounded-pill px-2.5 py-1 font-mono text-[11px] font-medium transition-all",
-                      batchSize === size
-                        ? "bg-accent text-accent-fg shadow-sm"
-                        : "text-fg-muted hover:text-fg",
-                    )}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-
               <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
                 <button
                   type="button"
-                  disabled={safeBatchIndex === 0 || packingDirection !== null}
+                  disabled={
+                    safeBatchIndex === 0 ||
+                    exitDirection !== null ||
+                    !isRailSettled
+                  }
                   onClick={() =>
                     triggerBatchTransition(
                       "prev",
@@ -1514,7 +1387,8 @@ export function CategoryRailExperience({
                   type="button"
                   disabled={
                     safeBatchIndex >= totalBatches - 1 ||
-                    packingDirection !== null
+                    exitDirection !== null ||
+                    !isRailSettled
                   }
                   onClick={() =>
                     triggerBatchTransition(
@@ -1538,7 +1412,8 @@ export function CategoryRailExperience({
           selectedIndex={selectedIndex}
           hoveredIndex={hoveredIndex}
           enterFrom={enterFrom}
-          packingDirection={packingDirection}
+          exitDirection={exitDirection}
+          onSettledChange={setIsRailSettled}
           onHoverChange={setHoveredIndex}
           onSelect={handleSelectGarment}
         />
@@ -1646,7 +1521,7 @@ export function CategoryRailExperience({
       {/* SECTION 2: Dedicated Quick-Inspect Section Below the Rail */}
       <div
         ref={inspectSectionRef}
-        className="mt-6 border-t border-border/70 pt-6"
+        className="mt-6 scroll-mt-20 border-t border-border/70 pt-6"
       >
         {selectedItem && selectedIndex !== null ? (
           <QuickInspectShowcase

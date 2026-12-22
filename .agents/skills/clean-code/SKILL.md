@@ -17,7 +17,7 @@ description: >-
 - **Check Existing Helpers First:** Before writing any utility or hook, inspect `src/shared/lib/`, `src/shared/hooks/`, `src/entities/*/model/`, and `src/features/cart/model/`.
 - **Type Safety:** Strict TypeScript; `import type` for type-only imports; Zod schemas for runtime validation (`product.schema.ts`, `checkout.schema.ts`); no `any`.
 - **Single-Purpose Functions:** Keep functions small and focused. Use early guard clauses instead of deep `if/else` trees.
-- **No Magic Values:** Put animation timings in `animation.config.ts`, store settings in `site.config.ts`, and colors in `src/styles/tokens.css`.
+- **Canonical Rules:** Follow `.agents/rules/01-clean-code.md` as the single source of truth for magic values, inline timers, repeated JSX `.map()` lists, and doc updates (do not duplicate those rules here).
 - **Intentional Naming:** Prefer `selectedVariant`, `compareAtPrice`, `optionValueIds` over vague names like `data`, `temp`, `item`.
 
 ## Strict Prohibitions

@@ -21,13 +21,103 @@ describe("CartPageView", () => {
     expect(screen.getByText("Nothing packed yet.")).toBeInTheDocument();
   });
 
-  it("renders unpacked items with accurate counts and updates quantities", () => {
+  it("groups multi-variant product into one card and supports compact single-variant product", () => {
     useCartStore.setState({
       items: [
         {
           productId: "prod-kashmiri-chili",
           variantId: "chili-100g",
           quantity: 2,
+        },
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-1kg",
+          quantity: 1,
+        },
+        {
+          productId: "prod-ceramic-kettle",
+          variantId: "default",
+          quantity: 1,
+        },
+      ],
+      isDrawerOpen: false,
+    });
+
+    render(<CartPageView />);
+
+    // Both products appear once each
+    expect(
+      screen.getAllByText("Single-Origin Kashmiri Chili"),
+    ).toHaveLength(1);
+    expect(screen.getAllByText("Stoneware Pour-Over Kettle")).toHaveLength(1);
+    expect(screen.getByText("Items (2)")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 products · 4 pieces ready for checkout."),
+    ).toBeInTheDocument();
+
+    // Multi-variant card shows selected summary & inline quantity controls
+    expect(screen.getByText(/100 g \(×2\)/)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Increase quantity for Single-Origin Kashmiri Chili (100 g)",
+      }),
+    );
+
+    expect(
+      screen.getByText("2 products · 5 pieces ready for checkout."),
+    ).toBeInTheDocument();
+
+    // Direct numeric input update
+    const input1kg = screen.getByRole("spinbutton", {
+      name: "Quantity for Single-Origin Kashmiri Chili (1 kg)",
+    });
+    fireEvent.change(input1kg, { target: { value: "2" } });
+
+    expect(
+      screen.getByText("2 products · 6 pieces ready for checkout."),
+    ).toBeInTheDocument();
+
+    // Normal instant delete removes the whole multi-variant product entry
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove Single-Origin Kashmiri Chili",
+      }),
+    );
+
+    expect(
+      screen.queryByText("Single-Origin Kashmiri Chili"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Items (1)")).toBeInTheDocument();
+
+    // Remove compact single-variant product
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remove Stoneware Pour-Over Kettle",
+      }),
+    );
+
+    expect(useCartStore.getState().items).toHaveLength(0);
+    expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
+  });
+
+  it("surfaces and allows removing stale unavailable variants without skewing counts", () => {
+    useCartStore.setState({
+      items: [
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-100g",
+          quantity: 1,
+        },
+        {
+          productId: "prod-kashmiri-chili",
+          variantId: "chili-500g",
+          quantity: 2,
+        },
+        {
+          productId: "deleted-product",
+          variantId: "missing",
+          quantity: 4,
         },
       ],
       isDrawerOpen: false,
@@ -36,28 +126,21 @@ describe("CartPageView", () => {
     render(<CartPageView />);
 
     expect(
-      screen.getByText("Single-Origin Kashmiri Chili"),
+      screen.getByText("1 product · 3 pieces ready for checkout."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Unpacked Items (2)")).toBeInTheDocument();
-    expect(screen.getByText("2 pieces ready for checkout.")).toBeInTheDocument();
+    expect(screen.getByText("500 g (Unavailable · ×2)")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Increase quantity for Single-Origin Kashmiri Chili",
+        name: "Remove unavailable Single-Origin Kashmiri Chili (500 g)",
       }),
     );
 
-    expect(useCartStore.getState().items[0]?.quantity).toBe(3);
-    expect(screen.getByText("Unpacked Items (3)")).toBeInTheDocument();
-    expect(screen.getByText("3 pieces ready for checkout.")).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Remove Single-Origin Kashmiri Chili (100 g)",
-      }),
-    );
-
-    expect(useCartStore.getState().items).toHaveLength(0);
-    expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
+    expect(
+      screen.queryByText("500 g (Unavailable · ×2)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("1 product · 1 piece ready for checkout."),
+    ).toBeInTheDocument();
   });
 });

@@ -25,7 +25,8 @@ export interface ThreeHangerRailProps {
   selectedIndex: number | null;
   hoveredIndex: number | null;
   enterFrom?: "right" | "left";
-  packingDirection?: "next" | "prev" | null;
+  exitDirection?: "next" | "prev" | null;
+  onSettledChange?: (settled: boolean) => void;
   onHoverChange: (index: number | null) => void;
   onSelect: (index: number, origin?: { x: number; y: number }) => void;
 }
@@ -87,6 +88,7 @@ interface PersistentRailContext {
   itemCount: number;
   spacing: number;
   templateReady: boolean;
+  batchSettled: boolean;
   entranceTime: number;
   batchGeneration: number;
   disposeCurrentRigs: () => void;
@@ -138,51 +140,18 @@ function createTagTexture(label: string): THREE.CanvasTexture {
   return texture;
 }
 
-function createStorageBagTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 384;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 384);
-    grad.addColorStop(0, "#1e1e1c");
-    grad.addColorStop(1, "#090908");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 384);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(12, 12, 488, 360);
-
-    ctx.fillStyle = "#f5f5f4";
-    ctx.font = "600 42px ui-sans-serif, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("O M N I", 256, 165);
-
-    ctx.fillStyle = "rgba(245,245,244,0.6)";
-    ctx.font = "500 18px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText("G A R M E N T   S T O R A G E", 256, 215);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 /**
  * Interactive Three.js 3D Clothing Hanger Rail:
  * - Scales cleanly for 1 to 50 products with smooth horizontal panning when needed.
- * - Supports 3D Storage Bag batch packing animation on Next/Prev Batch transitions.
+ * - Slides garments continuously along the curved rail on Next/Prev batch transitions.
  */
 export function ThreeHangerRail({
   items,
   selectedIndex,
   hoveredIndex,
   enterFrom = "right",
-  packingDirection = null,
+  exitDirection = null,
+  onSettledChange,
   onHoverChange,
   onSelect,
 }: ThreeHangerRailProps) {
@@ -193,7 +162,7 @@ export function ThreeHangerRail({
   const stateRef = useRef({
     selectedIndex,
     hoveredIndex,
-    packingDirection,
+    exitDirection,
     pointerX: 0,
     pointerY: 0,
     targetPanX: 0,
@@ -201,17 +170,17 @@ export function ThreeHangerRail({
     maxPanX: 0,
   });
 
-  const callbacksRef = useRef({ onHoverChange, onSelect });
+  const callbacksRef = useRef({ onSettledChange, onHoverChange, onSelect });
 
   useEffect(() => {
     stateRef.current.selectedIndex = selectedIndex;
     stateRef.current.hoveredIndex = hoveredIndex;
-    stateRef.current.packingDirection = packingDirection;
-  }, [selectedIndex, hoveredIndex, packingDirection]);
+    stateRef.current.exitDirection = exitDirection;
+  }, [selectedIndex, hoveredIndex, exitDirection]);
 
   useEffect(() => {
-    callbacksRef.current = { onHoverChange, onSelect };
-  }, [onHoverChange, onSelect]);
+    callbacksRef.current = { onSettledChange, onHoverChange, onSelect };
+  }, [onSettledChange, onHoverChange, onSelect]);
 
   const panRail = (delta: number) => {
     const st = stateRef.current;
@@ -343,103 +312,6 @@ export function ThreeHangerRail({
     const sharedHitGeo = new THREE.BoxGeometry(0.92, 1.95, 0.52);
     const sharedHitMat = new THREE.MeshBasicMaterial({ visible: false });
 
-    // 3D Boutique Clothing Storage Bag (lazily allocated on first batch switch)
-    const storageGroup = new THREE.Group();
-    storageGroup.position.set(0, -2.8, 1.05);
-    storageGroup.rotation.y = -0.18;
-    storageGroup.visible = false;
-    scene.add(storageGroup);
-
-    let storageTex: THREE.CanvasTexture | null = null;
-    let isStorageBagBuilt = false;
-    const ensureStorageBagBuilt = () => {
-      if (isStorageBagBuilt) return;
-      isStorageBagBuilt = true;
-
-      storageTex = createStorageBagTexture();
-      const storageWallMat = new THREE.MeshStandardMaterial({
-        color: 0x121211,
-        roughness: 0.85,
-        metalness: 0.06,
-      });
-      const storageFrontMat = new THREE.MeshStandardMaterial({
-        map: storageTex,
-        roughness: 0.72,
-        metalness: 0.08,
-      });
-      const sbW = 1.85;
-      const sbH = 1.15;
-      const sbD = 0.72;
-      const sWallT = 0.03;
-
-      const sbFront = new THREE.Mesh(
-        new THREE.BoxGeometry(sbW, sbH, sWallT),
-        [
-          storageWallMat,
-          storageWallMat,
-          storageWallMat,
-          storageWallMat,
-          storageFrontMat,
-          storageWallMat,
-        ],
-      );
-      sbFront.position.set(0, 0, sbD / 2);
-      storageGroup.add(sbFront);
-
-      const sbBack = new THREE.Mesh(
-        new THREE.BoxGeometry(sbW, sbH, sWallT),
-        storageWallMat,
-      );
-      sbBack.position.set(0, 0, -sbD / 2);
-      storageGroup.add(sbBack);
-
-      const sbLeft = new THREE.Mesh(
-        new THREE.BoxGeometry(sWallT, sbH, sbD),
-        storageWallMat,
-      );
-      sbLeft.position.set(-sbW / 2, 0, 0);
-      storageGroup.add(sbLeft);
-
-      const sbRight = new THREE.Mesh(
-        new THREE.BoxGeometry(sWallT, sbH, sbD),
-        storageWallMat,
-      );
-      sbRight.position.set(sbW / 2, 0, 0);
-      storageGroup.add(sbRight);
-
-      const sbBottom = new THREE.Mesh(
-        new THREE.BoxGeometry(sbW, sWallT, sbD),
-        storageWallMat,
-      );
-      sbBottom.position.set(0, -sbH / 2, 0);
-      storageGroup.add(sbBottom);
-
-      const sbInner = new THREE.Mesh(
-        new THREE.BoxGeometry(sbW - 0.05, sbH - 0.05, sbD - 0.05),
-        new THREE.MeshStandardMaterial({
-          color: 0x050505,
-          side: THREE.BackSide,
-        }),
-      );
-      storageGroup.add(sbInner);
-
-      // Storage bag handles
-      for (const zS of [-1, 1]) {
-        const hCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
-          new THREE.Vector3(-0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
-          new THREE.Vector3(0.26, sbH / 2 + 0.25, zS * (sbD / 2 - 0.03)),
-          new THREE.Vector3(0.34, sbH / 2 - 0.08, zS * (sbD / 2)),
-        ]);
-        storageGroup.add(
-          new THREE.Mesh(
-            new THREE.TubeGeometry(hCurve, 20, 0.02, 8, false),
-            chromeMat,
-          ),
-        );
-      }
-    };
-
     const bumpTex = createLinenBumpTexture();
     const fallbackTex = createFallbackFabricTexture();
     const tagTexCache = new Map<string, THREE.CanvasTexture>();
@@ -471,6 +343,7 @@ export function ThreeHangerRail({
       itemCount: 0,
       spacing: 0.76,
       templateReady: false,
+      batchSettled: false,
       entranceTime: 0,
       batchGeneration: 0,
       disposeCurrentRigs: () => {
@@ -510,6 +383,11 @@ export function ThreeHangerRail({
 
     const handlePointerMove = (e: PointerEvent) => {
       updatePointer(e.clientX, e.clientY);
+      if (stateRef.current.exitDirection !== null) {
+        needsRaycast = false;
+        renderer.domElement.style.cursor = "default";
+        return;
+      }
       needsRaycast = true;
     };
 
@@ -522,7 +400,7 @@ export function ThreeHangerRail({
     };
 
     const handleClick = (e: MouseEvent) => {
-      if (stateRef.current.packingDirection) return;
+      if (stateRef.current.exitDirection) return;
       updatePointer(e.clientX, e.clientY);
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(ctx.hitTargets, false);
@@ -594,7 +472,7 @@ export function ThreeHangerRail({
     let isTabVisible = !document.hidden;
     const clock = new THREE.Clock();
     let elapsed = 0;
-    let packingTime = 0;
+    let exitTime = 0;
 
     const stopLoop = () => {
       if (rafId !== 0) {
@@ -637,16 +515,20 @@ export function ThreeHangerRail({
 
       if (needsRaycast) {
         needsRaycast = false;
-        raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(ctx.hitTargets, false);
-        const hitIndex =
-          hits.length > 0 && typeof hits[0].object.userData.index === "number"
-            ? (hits[0].object.userData.index as number)
-            : null;
-        renderer.domElement.style.cursor =
-          hitIndex !== null ? "pointer" : "default";
-        if (hitIndex !== stateRef.current.hoveredIndex) {
-          callbacksRef.current.onHoverChange(hitIndex);
+        if (stateRef.current.exitDirection !== null) {
+          renderer.domElement.style.cursor = "default";
+        } else {
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObjects(ctx.hitTargets, false);
+          const hitIndex =
+            hits.length > 0 && typeof hits[0].object.userData.index === "number"
+              ? (hits[0].object.userData.index as number)
+              : null;
+          renderer.domElement.style.cursor =
+            hitIndex !== null ? "pointer" : "default";
+          if (hitIndex !== stateRef.current.hoveredIndex) {
+            callbacksRef.current.onHoverChange(hitIndex);
+          }
         }
       }
       const dt = Math.min(clock.getDelta(), 0.024);
@@ -658,7 +540,7 @@ export function ThreeHangerRail({
       const {
         selectedIndex: sel,
         hoveredIndex: hov,
-        packingDirection: packDir,
+        exitDirection: exitDir,
         pointerX,
       } = stateRef.current;
 
@@ -666,18 +548,10 @@ export function ThreeHangerRail({
       stateRef.current.currentPanX +=
         (stateRef.current.targetPanX - stateRef.current.currentPanX) * 0.1;
 
-      if (packDir !== null) {
-        ensureStorageBagBuilt();
-        packingTime += dt;
-        storageGroup.visible = true;
-        storageGroup.position.y += (-1.38 - storageGroup.position.y) * 0.12;
-        storageGroup.rotation.y = -0.18 + Math.sin(elapsed * 2.2) * 0.03;
+      if (exitDir !== null) {
+        exitTime += dt;
       } else {
-        packingTime = 0;
-        storageGroup.position.y += (-3.0 - storageGroup.position.y) * 0.12;
-        if (storageGroup.position.y < -2.7) {
-          storageGroup.visible = false;
-        }
+        exitTime = 0;
       }
 
       const activeFocusIdx = hov !== null ? hov : sel;
@@ -687,27 +561,71 @@ export function ThreeHangerRail({
       // Step 1: Integrate horizontal spring positions for each garment
       for (let idx = 0; idx < ctx.rigs.length; idx++) {
         const rig = ctx.rigs[idx];
-        if (packDir !== null) {
-          // Gather all garments gracefully into the open 3D Storage Bag
-          const stagger = Math.min(idx, 18) * 0.028;
-          if (packingTime >= stagger) {
-            rig.currentX += (0 - rig.currentX) * 0.12;
-            rig.currentY += (-1.45 - rig.currentY) * 0.1;
-            rig.currentZ += (1.05 - rig.currentZ) * 0.1;
-            rig.currentScale += (0.18 - rig.currentScale) * 0.1;
-            rig.currentRotY += (0 - rig.currentRotY) * 0.1;
+        if (exitDir !== null) {
+          // Continuous carousel slide: old batch glides smoothly off along the curved rail
+          const exitSign = exitDir === "next" ? -1 : 1;
+          const leadOrder =
+            exitDir === "next" ? idx : ctx.rigs.length - 1 - idx;
+          const stagger = Math.min(leadOrder, 12) * 0.06;
+
+          if (exitTime >= stagger) {
+            const exitTargetX = rig.baseX + exitSign * 8.2;
+            const forceX = (exitTargetX - rig.currentX) * 11.5;
+            rig.velX = (rig.velX + forceX * dt) * Math.exp(-4.2 * dt);
+            rig.currentX += rig.velX * dt;
+
+            const swingTorque = -forceX * 0.0038 - rig.swingAngle * 14;
+            rig.velSwing = (rig.velSwing + swingTorque * dt) * Math.exp(-3.2 * dt);
+            rig.swingAngle += rig.velSwing * dt;
+
+            if (prefersReducedMotion) {
+              rig.windImpulse = 0;
+              rig.velWind = 0;
+            } else {
+              const windForce = -forceX * 0.032 - rig.windImpulse * 9.5;
+              rig.velWind = (rig.velWind + windForce * dt) * Math.exp(-3.6 * dt);
+              rig.windImpulse = Math.max(
+                -1.8,
+                Math.min(1.8, rig.windImpulse + rig.velWind * dt),
+              );
+            }
           }
+
+          rig.currentY += (0 - rig.currentY) * 0.1;
+          rig.currentZ += (0 - rig.currentZ) * 0.1;
+          rig.currentScale += (1 - rig.currentScale) * 0.1;
+          rig.currentRotY += (sideRotY - rig.currentRotY) * 0.12;
 
           rig.root.position.set(
             rig.currentX,
             rig.currentY,
-            rig.currentY < -0.35
-              ? rig.currentZ
-              : getRailZ(rig.currentX) + rig.currentZ,
+            getRailZ(rig.currentX) + rig.currentZ,
           );
-          rig.root.scale.setScalar(Math.max(0.01, rig.currentScale));
-          rig.root.visible = rig.currentScale > 0.22;
+          rig.root.rotation.y = -Math.atan(0.084 * rig.currentX) * 0.45;
+          rig.root.scale.setScalar(rig.currentScale);
+          rig.root.visible = Math.abs(rig.currentX) < 7.2;
+
+          rig.wasSelected = false;
+          rig.fabricMat.opacity = 1;
+          rig.fabricMat.depthWrite = true;
+          rig.frontPhotoMat.opacity = 0;
+          rig.frontPhotoMat.depthWrite = false;
+          rig.backPhotoMat.opacity = 0;
+          rig.backPhotoMat.depthWrite = false;
+          for (const m of rig.volumeMeshes) m.visible = true;
+          for (const m of rig.photoMeshes) m.visible = false;
+
+          const windStrength = prefersReducedMotion ? 0 : 1.0;
+          rig.shaderHandle.setWindParams(
+            elapsed,
+            prefersReducedMotion ? 0 : rig.windImpulse,
+            windStrength,
+            rig.swayPhase,
+          );
           rig.swivelGroup.rotation.y = rig.currentRotY;
+          rig.swivelGroup.rotation.z =
+            rig.swingAngle +
+            (prefersReducedMotion ? 0 : rig.windImpulse * 0.028);
           continue;
         }
 
@@ -767,7 +685,7 @@ export function ThreeHangerRail({
 
       // Step 2: Soft O(n) pairwise minimum-gap relaxation so hangers glide
       // smoothly aside without snapping or passing through each other.
-      if (packDir === null && ctx.templateReady && ctx.rigs.length > 1) {
+      if (exitDir === null && ctx.templateReady && ctx.rigs.length > 1) {
         const anchorIdx = activeFocusIdx !== null ? activeFocusIdx : 0;
         const sideGap = Math.max(ctx.spacing * 0.72, 0.3);
         const focusGap = Math.max(ctx.spacing + 0.34, 0.96);
@@ -823,7 +741,7 @@ export function ThreeHangerRail({
       }
 
       // Step 3: Commit resolved transforms & front/back visibility
-      if (packDir === null) {
+      if (exitDir === null) {
         for (let idx = 0; idx < ctx.rigs.length; idx++) {
           const rig = ctx.rigs[idx];
           const isHovered = hov === idx;
@@ -898,6 +816,45 @@ export function ThreeHangerRail({
           rig.swivelGroup.rotation.y = rig.currentRotY;
           rig.swivelGroup.rotation.z = rig.swingAngle + idleSway + windSway;
         }
+
+        if (!ctx.batchSettled && ctx.templateReady) {
+          const lastRigDelay =
+            ctx.rigs.length > 0
+              ? ctx.rigs[ctx.rigs.length - 1].entranceDelay
+              : 0;
+          const settleTimedOut = ctx.entranceTime >= lastRigDelay + 1.1;
+          let allSettled = true;
+          if (!settleTimedOut) {
+            for (let idx = 0; idx < ctx.rigs.length; idx++) {
+              const rig = ctx.rigs[idx];
+              if (ctx.entranceTime < rig.entranceDelay) {
+                allSettled = false;
+                break;
+              }
+              const partOffset =
+                activeFocusIdx === null
+                  ? 0
+                  : idx < activeFocusIdx
+                    ? -partOffsetMag
+                    : idx > activeFocusIdx
+                      ? partOffsetMag
+                      : 0;
+              const targetX =
+                rig.baseX - stateRef.current.currentPanX + partOffset;
+              if (
+                Math.abs(rig.currentX - targetX) > 0.14 ||
+                Math.abs(rig.velX) > 0.18
+              ) {
+                allSettled = false;
+                break;
+              }
+            }
+          }
+          if (allSettled) {
+            ctx.batchSettled = true;
+            callbacksRef.current.onSettledChange?.(true);
+          }
+        }
       }
 
       renderer.render(scene, camera);
@@ -950,29 +907,8 @@ export function ThreeHangerRail({
       sharedCordMat.dispose();
       sharedTagSideMat.dispose();
       sharedHitMat.dispose();
-      const disposedMaterials = new Set<THREE.Material>();
-      storageGroup.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) {
-            for (const m of obj.material) {
-              if (!disposedMaterials.has(m)) {
-                disposedMaterials.add(m);
-                m.dispose();
-              }
-            }
-          } else if (
-            obj.material instanceof THREE.Material &&
-            !disposedMaterials.has(obj.material)
-          ) {
-            disposedMaterials.add(obj.material);
-            obj.material.dispose();
-          }
-        }
-      });
       bumpTex.dispose();
       fallbackTex.dispose();
-      storageTex?.dispose();
       envRenderTarget.dispose();
       for (const tex of tagTexCache.values()) {
         tex.dispose();
@@ -995,7 +931,9 @@ export function ThreeHangerRail({
     ctx.disposeCurrentRigs();
     ctx.itemCount = items.length;
     ctx.templateReady = false;
+    ctx.batchSettled = false;
     ctx.entranceTime = 0;
+    callbacksRef.current.onSettledChange?.(false);
 
     const width = container.clientWidth || window.innerWidth;
     ctx.camera.position.z =
