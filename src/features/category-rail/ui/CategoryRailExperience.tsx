@@ -1339,6 +1339,8 @@ export function CategoryRailExperience({
   const selectRaf1Ref = useRef<number | null>(null);
   const selectRaf2Ref = useRef<number | null>(null);
   const selectScrollTimerRef = useRef<number | null>(null);
+  const closeScrollRafRef = useRef<number | null>(null);
+  const cancelCloseScrollRef = useRef<(() => void) | null>(null);
   const garmentFlightCounterRef = useRef(0);
   const activeGarmentFlightIdRef = useRef<string | null>(null);
   const pathname = usePathname();
@@ -1381,6 +1383,9 @@ export function CategoryRailExperience({
     if (selectScrollTimerRef.current !== null) {
       window.clearTimeout(selectScrollTimerRef.current);
       selectScrollTimerRef.current = null;
+    }
+    if (cancelCloseScrollRef.current) {
+      cancelCloseScrollRef.current();
     }
   }, []);
 
@@ -1465,13 +1470,52 @@ export function CategoryRailExperience({
     setSelectedIndex(null);
     setHoveredIndex(null);
     setFlyingGarment(null);
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? "auto" : "smooth",
-    });
+
+    if (typeof window === "undefined") return;
+    const startY = window.scrollY;
+    if (startY <= 0) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (prefersReducedMotion) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+
+    const durationMs = animationConfig.categoryRail.closeScrollDurationMs;
+    const startTime = performance.now();
+
+    const stopCloseScroll = () => {
+      if (closeScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(closeScrollRafRef.current);
+        closeScrollRafRef.current = null;
+      }
+      window.removeEventListener("wheel", stopCloseScroll);
+      window.removeEventListener("touchstart", stopCloseScroll);
+      cancelCloseScrollRef.current = null;
+    };
+
+    cancelCloseScrollRef.current = stopCloseScroll;
+    window.addEventListener("wheel", stopCloseScroll, { passive: true });
+    window.addEventListener("touchstart", stopCloseScroll, { passive: true });
+
+    const step = (now: number) => {
+      const progress = Math.min((now - startTime) / durationMs, 1);
+      // easeInOutCubic for a calm, slow scroll back up to the hanger rail
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+      window.scrollTo(0, startY * (1 - eased));
+      if (progress < 1) {
+        closeScrollRafRef.current = window.requestAnimationFrame(step);
+      } else {
+        stopCloseScroll();
+      }
+    };
+
+    closeScrollRafRef.current = window.requestAnimationFrame(step);
   }, [cancelPendingSelect]);
 
   useEffect(() => {

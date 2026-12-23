@@ -36,6 +36,7 @@ export const animationConfig = {
   categoryRail: {
     batchExitMs: 820,
     inspectScrollDelayMs: 120,
+    closeScrollDurationMs: 500,
   },
   categoryCarousel: {
     reducedDuration: 0.1,
