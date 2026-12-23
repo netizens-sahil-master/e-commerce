@@ -394,7 +394,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             entrance.captionDuration,
             entrance.captionDelay,
           )}
-          className="mx-auto mt-8 flex max-w-xl flex-col items-center text-center"
+          className="mx-auto mt-8 flex max-w-2xl flex-col items-center text-center"
         >
           <AnimatePresence mode="wait">
             <motion.div
@@ -408,10 +408,14 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
               )}
               className="flex flex-col items-center"
             >
-              <h2 className="text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-3xl">
+              <span className="font-mono text-[10px] font-medium tracking-[0.22em] text-fg-muted uppercase tabular-nums">
+                {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                {String(total).padStart(2, "0")}
+              </span>
+              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-3xl">
                 {activeLook.categoryName}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-fg-muted">
                 {activeLook.description}
               </p>
               <AppLink
@@ -423,6 +427,51 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
               </AppLink>
             </motion.div>
           </AnimatePresence>
+
+          {/* Editorial Numbered Index Rail — clean replacement for cluttered floating pills */}
+          <nav
+            aria-label="Jump to menswear category"
+            className="mt-8 flex w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-2 border-t border-fg/10 pt-5"
+          >
+            {looks.map((look, index) => {
+              const isSelected = index === activeIndex;
+              return (
+                <button
+                  key={look.id}
+                  type="button"
+                  onClick={() => rotateToIndex(index)}
+                  aria-current={isSelected ? "true" : undefined}
+                  className={cn(
+                    "relative inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-[11px] font-medium tracking-[0.04em] uppercase transition-colors",
+                    isSelected
+                      ? "text-white"
+                      : "text-fg-muted hover:text-fg",
+                  )}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="mens-ring-active-index"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : animationConfig.spring.pill
+                      }
+                      className="absolute inset-0 -z-10 rounded-full bg-fg"
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      "text-[10px] tabular-nums",
+                      isSelected ? "text-white/80" : "opacity-60",
+                    )}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span>{look.categoryName}</span>
+                </button>
+              );
+            })}
+          </nav>
         </motion.div>
       </div>
     </section>

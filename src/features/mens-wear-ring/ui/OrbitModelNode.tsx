@@ -135,20 +135,18 @@ export function OrbitModelNode({
             />
           </div>
 
-          {/* Minimal Label under Background Categories */}
+          {/* Editorial Atelier Tag — always visible with crisp white typography */}
           {!isActive && (
-            <motion.span
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={getEntranceTransition(
-                prefersReducedMotion,
-                entrance.labelDuration,
-                enterDelay + entrance.labelOffset,
-              )}
-              className="pointer-events-none mt-2 whitespace-nowrap rounded-full border border-fg/14 bg-bg/90 px-2.5 py-0.5 font-mono text-[9px] font-medium tracking-[0.14em] text-fg/80 uppercase backdrop-blur-xs"
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-fg/95 px-3.5 py-1.5 font-sans text-[11px] font-semibold tracking-[0.06em] text-white uppercase shadow-[0_10px_24px_rgba(22,21,19,0.24)] backdrop-blur-sm"
             >
-              {look.categoryName}
-            </motion.span>
+              <span className="text-[10px] font-medium text-white/80 tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="h-3 w-px bg-white/35" />
+              <span>{look.categoryName}</span>
+            </span>
           )}
         </button>
       </motion.div>
