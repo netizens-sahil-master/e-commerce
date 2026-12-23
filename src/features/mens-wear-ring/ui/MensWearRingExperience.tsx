@@ -423,43 +423,6 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
               </AppLink>
             </motion.div>
           </AnimatePresence>
-
-          {/* Editorial Category Index Rail — quick jump across all menswear styles */}
-          <nav
-            aria-label="Jump to menswear category"
-            className="mt-8 flex w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-2 border-t border-fg/10 pt-5"
-          >
-            {looks.map((look, index) => {
-              const isSelected = index === activeIndex;
-              return (
-                <button
-                  key={look.id}
-                  type="button"
-                  onClick={() => rotateToIndex(index)}
-                  aria-current={isSelected ? "true" : undefined}
-                  className={cn(
-                    "relative inline-flex cursor-pointer items-center rounded-full px-3.5 py-1.5 font-sans text-[11px] font-medium tracking-[0.04em] uppercase transition-colors",
-                    isSelected
-                      ? "text-white"
-                      : "text-fg-muted hover:text-fg",
-                  )}
-                >
-                  {isSelected && (
-                    <motion.span
-                      layoutId="mens-ring-active-index"
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0 }
-                          : animationConfig.spring.pill
-                      }
-                      className="absolute inset-0 z-0 rounded-full bg-fg"
-                    />
-                  )}
-                  <span className="relative z-10">{look.categoryName}</span>
-                </button>
-              );
-            })}
-          </nav>
         </motion.div>
       </div>
     </section>
