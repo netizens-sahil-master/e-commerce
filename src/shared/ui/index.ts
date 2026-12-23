@@ -36,10 +36,6 @@ export {
 } from "./media/MediaFrame";
 
 export { AppLink, type AppLinkProps } from "./navigation/AppLink";
-export {
-  ExternalLink,
-  type ExternalLinkProps,
-} from "./navigation/ExternalLink";
 
 export { Container, type ContainerProps } from "./layout/Container";
 export { Section, type SectionProps } from "./layout/Section";

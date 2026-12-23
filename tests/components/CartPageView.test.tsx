@@ -6,7 +6,7 @@ import { CartPageView } from "@/features/cart/ui/CartPageView";
 
 describe("CartPageView", () => {
   beforeEach(() => {
-    useCartStore.setState({ items: [], isDrawerOpen: false });
+    useCartStore.setState({ items: [] });
     useCartTransitionStore.setState({
       phase: "idle",
       journeyId: 0,
@@ -21,7 +21,7 @@ describe("CartPageView", () => {
     expect(screen.getByText("Nothing packed yet.")).toBeInTheDocument();
   });
 
-  it("groups multi-variant product into one card and supports compact single-variant product", () => {
+  it("renders separate read-only entries per variant with Remove and Clear bag controls", () => {
     useCartStore.setState({
       items: [
         {
@@ -40,66 +40,45 @@ describe("CartPageView", () => {
           quantity: 1,
         },
       ],
-      isDrawerOpen: false,
     });
 
     render(<CartPageView />);
 
-    // Both products appear once each
-    expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(1);
+    // Same product appears as separate entries per variant
+    expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(2);
     expect(screen.getAllByText("Waxed Canvas Tote")).toHaveLength(1);
-    expect(screen.getByText("Items (2)")).toBeInTheDocument();
+    expect(screen.getByText("Entries (3)")).toBeInTheDocument();
+    expect(screen.getByText("4 items ready for checkout.")).toBeInTheDocument();
+
+    // Read-only summary rows: no quantity steppers or spinbuttons on /cart
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(
-      screen.getByText("2 products · 4 pieces ready for checkout."),
-    ).toBeInTheDocument();
-
-    // Multi-variant card shows selected summary & inline quantity controls
-    expect(screen.getByText("Midnight Black (M×2, L×1)")).toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Increase quantity for Relaxed Linen Overshirt (M · Midnight Black)",
-      }),
-    );
-
-    expect(
-      screen.getByText("2 products · 5 pieces ready for checkout."),
-    ).toBeInTheDocument();
-
-    // Direct numeric input update
-    const inputLarge = screen.getByRole("spinbutton", {
-      name: "Quantity for Relaxed Linen Overshirt (L · Midnight Black)",
-    });
-    fireEvent.change(inputLarge, { target: { value: "2" } });
-
-    expect(
-      screen.getByText("2 products · 6 pieces ready for checkout."),
-    ).toBeInTheDocument();
-
-    // Normal instant delete removes the whole multi-variant product entry
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Remove Relaxed Linen Overshirt",
-      }),
-    );
-
-    expect(
-      screen.queryByText("Relaxed Linen Overshirt"),
+      screen.queryByRole("button", { name: /Increase quantity/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Items (1)")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Decrease quantity/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Qty: 2")).toBeInTheDocument();
+    expect(screen.getAllByText("Qty: 1")).toHaveLength(2);
 
-    // Remove compact single-variant product
+    // Removing one variant leaves the other variant intact
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove Waxed Canvas Tote",
+        name: "Remove Relaxed Linen Overshirt (M · Midnight Black)",
       }),
     );
 
+    expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(1);
+    expect(screen.getByText("Entries (2)")).toBeInTheDocument();
+    expect(screen.getByText("2 items ready for checkout.")).toBeInTheDocument();
+
+    // Clear bag empties everything
+    fireEvent.click(screen.getByRole("button", { name: "Clear bag" }));
     expect(useCartStore.getState().items).toHaveLength(0);
     expect(screen.getByText("Your bag is empty")).toBeInTheDocument();
   });
 
-  it("surfaces and allows removing stale unavailable variants without skewing counts", () => {
+  it("flags unavailable variants for removal and skips deleted products in counts", () => {
     useCartStore.setState({
       items: [
         {
@@ -118,33 +97,24 @@ describe("CartPageView", () => {
           quantity: 4,
         },
       ],
-      isDrawerOpen: false,
     });
 
     render(<CartPageView />);
 
-    expect(
-      screen.getByText("1 product · 3 pieces ready for checkout."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("XL · Warm Sand (Unavailable · ×2)"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("3 items ready for checkout.")).toBeInTheDocument();
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove unavailable Relaxed Linen Overshirt (XL · Warm Sand)",
+        name: "Remove Relaxed Linen Overshirt (XL · Warm Sand)",
       }),
     );
 
-    expect(
-      screen.queryByText("XL · Warm Sand (Unavailable · ×2)"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("1 product · 1 piece ready for checkout."),
-    ).toBeInTheDocument();
+    expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
+    expect(screen.getByText("1 item ready for checkout.")).toBeInTheDocument();
   });
 
-  it("shows one briefcase thumbnail per main product during unpack even with multiple variants", () => {
+  it("shows one briefcase thumbnail per variant line during unpack", () => {
     useCartStore.setState({
       items: [
         {
@@ -163,7 +133,6 @@ describe("CartPageView", () => {
           quantity: 3,
         },
       ],
-      isDrawerOpen: false,
     });
     useCartTransitionStore.setState({
       phase: "unpacking",
@@ -174,6 +143,6 @@ describe("CartPageView", () => {
 
     render(<CartPageView />);
 
-    expect(screen.getAllByTestId("briefcase-product-preview")).toHaveLength(1);
+    expect(screen.getAllByTestId("briefcase-product-preview")).toHaveLength(3);
   });
 });

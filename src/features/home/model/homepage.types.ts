@@ -10,34 +10,12 @@ export interface HeroSectionConfig {
   mobileImage: { src: string; alt: string };
 }
 
-export interface CategoryShowcaseConfig {
-  type: "category-showcase";
-  id: string;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-}
-
 export interface FeaturedProductsConfig {
   type: "featured-products";
   id: string;
   eyebrow: string;
   title: string;
   subtitle: string;
-}
-
-export interface BrandPillar {
-  title: string;
-  description: string;
-}
-
-export interface BrandStoryConfig {
-  type: "brand-story";
-  id: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  pillars: BrandPillar[];
 }
 
 export interface RunwayShowcaseConfig {
@@ -50,8 +28,6 @@ export interface RunwayShowcaseConfig {
 
 export type HomeSectionConfig =
   | HeroSectionConfig
-  | CategoryShowcaseConfig
   | FeaturedProductsConfig
-  | RunwayShowcaseConfig
-  | BrandStoryConfig;
+  | RunwayShowcaseConfig;
 

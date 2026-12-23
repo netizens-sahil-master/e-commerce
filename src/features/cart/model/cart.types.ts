@@ -12,24 +12,7 @@ export interface HydratedCartLine {
   variant: ProductVariant;
   quantity: number;
   variantLabel: string;
-  unitPrice: Money;
-  lineTotalMinor: number;
-}
-
-export interface HydratedCartVariantAllocation {
-  variant: ProductVariant;
-  variantLabel: string;
   swatch?: string;
   unitPrice: Money;
-  quantity: number;
   lineTotalMinor: number;
-  available: boolean;
-}
-
-export interface HydratedCartProductGroup {
-  product: Product;
-  totalQuantity: number;
-  subtotalMinor: number;
-  currency: Money["currency"];
-  variantAllocations: HydratedCartVariantAllocation[];
 }

@@ -17,7 +17,6 @@ import { RunwayShowcase } from "@/features/home/ui/sections/RunwayShowcase";
 import {
   HairlineRule,
   ImageReveal,
-  MagneticInteraction,
   PageTransition,
   Reveal,
   ScrollSection,
@@ -27,7 +26,7 @@ import {
 } from "@/shared/animations";
 
 describe("Editorial motion primitives & RunwayShowcase", () => {
-  it("renders Reveal, Stagger, TextReveal, ImageReveal, HairlineRule, ScrollSection, MagneticInteraction, and PageTransition", () => {
+  it("renders Reveal, Stagger, TextReveal, ImageReveal, HairlineRule, ScrollSection, and PageTransition", () => {
     render(
       <PageTransition>
         <Reveal>
@@ -48,9 +47,6 @@ describe("Editorial motion primitives & RunwayShowcase", () => {
             <span>Card 1</span>
           </StaggerItem>
         </Stagger>
-        <MagneticInteraction>
-          <button type="button">Explore</button>
-        </MagneticInteraction>
       </PageTransition>,
     );
 
@@ -59,7 +55,6 @@ describe("Editorial motion primitives & RunwayShowcase", () => {
     expect(screen.getByText("Masked media")).toBeInTheDocument();
     expect(screen.getByText("Scroll section child")).toBeInTheDocument();
     expect(screen.getByText("Card 1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Explore" })).toBeInTheDocument();
   });
 
   it("renders RunwayShowcase category carousel and cycles active category controls", () => {
