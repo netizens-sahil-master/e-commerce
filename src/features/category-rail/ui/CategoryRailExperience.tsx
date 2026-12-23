@@ -402,7 +402,7 @@ function QuickInspectShowcase({
 
   // Reset all ephemeral animations when leaving/hiding the route (React <Activity>),
   // navigating via Header Bag, entering bfcache, or when the animating item is removed
-  // from anywhere (e.g., CartDrawer / clearCart / wishlist store).
+  // from anywhere (e.g., /cart remove / clearCart / wishlist store).
   useEffect(() => {
     const unsubscribeCartTransition = useCartTransitionStore.subscribe(
       (state) => {

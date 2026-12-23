@@ -6,25 +6,23 @@ import { getPrimaryImage } from "@/entities/product/model/product.utils";
 import type { HydratedCartLine } from "@/features/cart/model/cart.types";
 import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink, IconButton, MediaFrame } from "@/shared/ui";
+import { AppImage, IconButton, MediaFrame } from "@/shared/ui";
 
 export interface CartLineRowProps {
   line: HydratedCartLine;
   onUpdateQuantity?: (quantity: number) => void;
   onRemove: () => void;
-  onNavigate?: () => void;
   /** Renders a read-only summary row (quantity badge + unit price, no inline stepper). */
   readOnly?: boolean;
 }
 
 /**
- * Single variant-level line item used in both /cart summary (readOnly) and CartDrawer.
+ * Single variant-level line item displayed on the /cart summary page.
  */
 export function CartLineRow({
   line,
   onUpdateQuantity,
   onRemove,
-  onNavigate,
   readOnly = false,
 }: CartLineRowProps) {
   const variantMedia = getProductMediaForVariant(line.product, line.variant);
@@ -42,9 +40,7 @@ export function CartLineRow({
           : "border-b border-border py-4",
       )}
     >
-      <AppLink
-        href={`/products/${line.product.slug}`}
-        onClick={onNavigate}
+      <div
         className={cn(
           "shrink-0 overflow-hidden rounded-sm",
           readOnly ? "w-20 sm:w-24" : "w-20",
@@ -60,18 +56,14 @@ export function CartLineRow({
             />
           )}
         </MediaFrame>
-      </AppLink>
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <AppLink
-              href={`/products/${line.product.slug}`}
-              onClick={onNavigate}
-              className="font-serif text-base leading-snug font-medium text-fg hover:underline"
-            >
+            <h3 className="font-serif text-base leading-snug font-medium text-fg">
               {line.product.name}
-            </AppLink>
+            </h3>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
               {line.swatch && (
                 <span
