@@ -23,16 +23,15 @@ describe("CategoryShowcase", () => {
     );
 
     expect(screen.getByText("Relaxed Linen Overshirt")).toBeInTheDocument();
-    expect(screen.getByText("Single-Origin Kashmiri Chili")).toBeInTheDocument();
-    expect(screen.getByText("Stoneware Pour-Over Kettle")).toBeInTheDocument();
+    expect(screen.getByText("Waxed Canvas Tote")).toBeInTheDocument();
+    expect(screen.getByText("Ribbed Merino Beanie")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Pantry & Spices" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bags & Carry" }));
 
-    expect(screen.getByText("Single-Origin Kashmiri Chili")).toBeInTheDocument();
+    expect(screen.getByText("Waxed Canvas Tote")).toBeInTheDocument();
     expect(screen.queryByText("Relaxed Linen Overshirt")).not.toBeInTheDocument();
     expect(
-      screen.queryByText("Stoneware Pour-Over Kettle"),
+      screen.queryByText("Ribbed Merino Beanie"),
     ).not.toBeInTheDocument();
   });
 });
-

@@ -27,26 +27,25 @@ test("full shopping journey: browse, filter, variant, cart, and demo checkout", 
   await page.goto("/");
   await expect(page.locator("h1")).toBeVisible();
 
-  await page.getByRole("button", { name: "Pantry & Spices" }).click();
+  await page.getByRole("button", { name: "Bags & Carry" }).click();
   await expect(
-    page.locator("#categories").getByText("Single-Origin Kashmiri Chili"),
+    page.locator("#categories").getByText("Waxed Canvas Tote"),
   ).toBeVisible();
 
   await page
     .locator("#categories")
-    .getByRole("link", { name: "Single-Origin Kashmiri Chili", exact: true })
+    .getByRole("link", { name: "Waxed Canvas Tote", exact: true })
     .click();
 
-  await expect(page).toHaveURL(/\/products\/kashmiri-chili-masala/);
+  await expect(page).toHaveURL(/\/products\/canvas-tote/);
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Single-Origin Kashmiri Chili",
+      name: "Waxed Canvas Tote",
     }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "1 kg", exact: true }).click();
-  await expect(page.getByText("₹1,799")).toBeVisible();
+  await expect(page.getByText("₹4,299")).toBeVisible();
 
   await page.getByRole("button", { name: "Add to Bag" }).click();
   await expect(page.getByRole("dialog", { name: "Shopping Bag" })).toBeVisible();
@@ -160,9 +159,9 @@ test("orbital lookbook interactions and product gallery/accordion transitions", 
   ).toBeVisible();
 
   // Verify 0-option product renders cleanly
-  await page.goto("/products/ceramic-pourover-kettle");
+  await page.goto("/products/canvas-tote");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Stoneware Pour-Over Kettle" }),
+    page.getByRole("heading", { level: 1, name: "Waxed Canvas Tote" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Bag" })).toBeEnabled();
 

@@ -28,7 +28,7 @@ export const siteConfig: SiteConfig = {
   navLinks: [
     { label: "Shop All", href: "/#lookbook" },
     { label: "Women's Wear", href: "/#lookbook" },
-    { label: "Men's Wear", href: "/#lookbook" },
+    { label: "Men's Wear", href: "/mens-wear" },
     { label: "Kids' Wear", href: "/#lookbook" },
     { label: "Footwear", href: "/#lookbook" },
   ],

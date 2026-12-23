@@ -14,37 +14,36 @@ import {
 
 describe("product.selectors — 0-option product", () => {
   it("resolves default variant and base price cleanly", () => {
-    const kettle = getProductBySlug("ceramic-pourover-kettle")!;
-    expect(kettle).toBeDefined();
+    const tote = getProductBySlug("canvas-tote")!;
+    expect(tote).toBeDefined();
 
-    const defaultSelection = getDefaultSelection(kettle);
+    const defaultSelection = getDefaultSelection(tote);
     expect(defaultSelection).toEqual({});
 
-    const variant = findMatchingVariant(kettle, defaultSelection);
+    const variant = findMatchingVariant(tote, defaultSelection);
     expect(variant?.id).toBe("default");
     expect(variant?.available).toBe(true);
 
-    const resolved = resolveVariantPrice(kettle, variant);
-    expect(resolved.price.amountMinor).toBe(289900);
-    expect(resolved.compareAtPrice?.amountMinor).toBe(329900);
-    expect(getDiscountPercentage(resolved.price, resolved.compareAtPrice)).toBe(12);
+    const resolved = resolveVariantPrice(tote, variant);
+    expect(resolved.price.amountMinor).toBe(429900);
+    expect(resolved.compareAtPrice?.amountMinor).toBe(499900);
+    expect(getDiscountPercentage(resolved.price, resolved.compareAtPrice)).toBe(14);
   });
 });
 
-describe("product.selectors — 1-option product (pack sizes)", () => {
-  it("resolves variant-specific price overrides and availability", () => {
-    const chili = getProductBySlug("kashmiri-chili-masala")!;
-    expect(chili).toBeDefined();
+describe("product.selectors — 1-option product (colour)", () => {
+  it("resolves variant media and availability", () => {
+    const beanie = getProductBySlug("merino-knit-beanie")!;
+    expect(beanie).toBeDefined();
 
-    const variant1kg = findMatchingVariant(chili, { "pack-size": "1kg" });
-    expect(variant1kg?.sku).toBe("SPC-KSH-1KG");
+    const charcoalVariant = findMatchingVariant(beanie, { colour: "charcoal" });
+    expect(charcoalVariant?.sku).toBe("ACC-MRN-CHR");
 
-    const resolved = resolveVariantPrice(chili, variant1kg);
-    expect(resolved.price.amountMinor).toBe(179900);
-    expect(resolved.compareAtPrice?.amountMinor).toBe(210000);
+    const media = getProductMediaForVariant(beanie, charcoalVariant);
+    expect(media?.id).toBe("beanie-charcoal");
 
-    expect(isOptionValueAvailable(chili, {}, "pack-size", "100g")).toBe(true);
-    expect(isOptionValueAvailable(chili, {}, "pack-size", "500g")).toBe(false);
+    expect(isOptionValueAvailable(beanie, {}, "colour", "olive")).toBe(true);
+    expect(isOptionValueAvailable(beanie, {}, "colour", "charcoal")).toBe(true);
   });
 });
 
@@ -73,4 +72,3 @@ describe("product.selectors — 2-option product (size + colour)", () => {
     expect(primaryImage?.type).toBe("image");
   });
 });
-

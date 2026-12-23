@@ -25,17 +25,17 @@ describe("CartPageView", () => {
     useCartStore.setState({
       items: [
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-100g",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-m-black",
           quantity: 2,
         },
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-1kg",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-l-black",
           quantity: 1,
         },
         {
-          productId: "prod-ceramic-kettle",
+          productId: "prod-canvas-tote",
           variantId: "default",
           quantity: 1,
         },
@@ -46,21 +46,19 @@ describe("CartPageView", () => {
     render(<CartPageView />);
 
     // Both products appear once each
-    expect(
-      screen.getAllByText("Single-Origin Kashmiri Chili"),
-    ).toHaveLength(1);
-    expect(screen.getAllByText("Stoneware Pour-Over Kettle")).toHaveLength(1);
+    expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(1);
+    expect(screen.getAllByText("Waxed Canvas Tote")).toHaveLength(1);
     expect(screen.getByText("Items (2)")).toBeInTheDocument();
     expect(
       screen.getByText("2 products · 4 pieces ready for checkout."),
     ).toBeInTheDocument();
 
     // Multi-variant card shows selected summary & inline quantity controls
-    expect(screen.getByText(/100 g \(×2\)/)).toBeInTheDocument();
+    expect(screen.getByText("Midnight Black (M×2, L×1)")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Increase quantity for Single-Origin Kashmiri Chili (100 g)",
+        name: "Increase quantity for Relaxed Linen Overshirt (M · Midnight Black)",
       }),
     );
 
@@ -69,10 +67,10 @@ describe("CartPageView", () => {
     ).toBeInTheDocument();
 
     // Direct numeric input update
-    const input1kg = screen.getByRole("spinbutton", {
-      name: "Quantity for Single-Origin Kashmiri Chili (1 kg)",
+    const inputLarge = screen.getByRole("spinbutton", {
+      name: "Quantity for Relaxed Linen Overshirt (L · Midnight Black)",
     });
-    fireEvent.change(input1kg, { target: { value: "2" } });
+    fireEvent.change(inputLarge, { target: { value: "2" } });
 
     expect(
       screen.getByText("2 products · 6 pieces ready for checkout."),
@@ -81,19 +79,19 @@ describe("CartPageView", () => {
     // Normal instant delete removes the whole multi-variant product entry
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove Single-Origin Kashmiri Chili",
+        name: "Remove Relaxed Linen Overshirt",
       }),
     );
 
     expect(
-      screen.queryByText("Single-Origin Kashmiri Chili"),
+      screen.queryByText("Relaxed Linen Overshirt"),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Items (1)")).toBeInTheDocument();
 
     // Remove compact single-variant product
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove Stoneware Pour-Over Kettle",
+        name: "Remove Waxed Canvas Tote",
       }),
     );
 
@@ -105,13 +103,13 @@ describe("CartPageView", () => {
     useCartStore.setState({
       items: [
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-100g",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-m-black",
           quantity: 1,
         },
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-500g",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-xl-sand",
           quantity: 2,
         },
         {
@@ -128,16 +126,18 @@ describe("CartPageView", () => {
     expect(
       screen.getByText("1 product · 3 pieces ready for checkout."),
     ).toBeInTheDocument();
-    expect(screen.getByText("500 g (Unavailable · ×2)")).toBeInTheDocument();
+    expect(
+      screen.getByText("XL · Warm Sand (Unavailable · ×2)"),
+    ).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove unavailable Single-Origin Kashmiri Chili (500 g)",
+        name: "Remove unavailable Relaxed Linen Overshirt (XL · Warm Sand)",
       }),
     );
 
     expect(
-      screen.queryByText("500 g (Unavailable · ×2)"),
+      screen.queryByText("XL · Warm Sand (Unavailable · ×2)"),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText("1 product · 1 piece ready for checkout."),
@@ -148,18 +148,18 @@ describe("CartPageView", () => {
     useCartStore.setState({
       items: [
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-100g",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-m-black",
           quantity: 2,
         },
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-250g",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-l-black",
           quantity: 1,
         },
         {
-          productId: "prod-kashmiri-chili",
-          variantId: "chili-1kg",
+          productId: "prod-linen-overshirt",
+          variantId: "overshirt-m-sand",
           quantity: 3,
         },
       ],

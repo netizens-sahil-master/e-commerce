@@ -45,6 +45,10 @@ export const animationConfig = {
     layoutDuration: 0.65,
     staggerStep: 0.04,
   },
+  mensWearRing: {
+    spring: { stiffness: 120, damping: 24, mass: 0.9 },
+    reducedSpring: { stiffness: 1000, damping: 100 },
+  },
   viewport: {
     once: true,
     amount: 0.08,

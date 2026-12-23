@@ -16,21 +16,23 @@ describe("product.repository", () => {
     const products = getAllProducts();
     const categories = getAllCategories();
 
-    expect(products.length).toBeGreaterThanOrEqual(3);
-    expect(categories.length).toBe(3);
-    expect(getCategoryBySlug("pantry")?.name).toBe("Pantry & Spices");
+    expect(products.length).toBe(10);
+    expect(categories.length).toBe(6);
+    expect(getCategoryBySlug("bags")?.name).toBe("Bags & Carry");
+    expect(getCategoryBySlug("mens-wear")?.name).toBe("Men's Wear");
   });
 
   it("filters by category and returns related products", () => {
-    expect(getProductsByCategory("all").length).toBe(13);
-    expect(getProductsByCategory("pantry").length).toBe(2);
+    expect(getProductsByCategory("all").length).toBe(10);
+    expect(getProductsByCategory("bags").length).toBe(1);
+    expect(getProductsByCategory("mens-wear").length).toBe(9);
     expect(getFeaturedProducts().length).toBeGreaterThanOrEqual(3);
 
     const overshirt = getProductBySlug("linen-overshirt")!;
     const related = getRelatedProducts(overshirt.id, 3);
     expect(related.length).toBe(3);
     expect(related.every((p) => p.id !== overshirt.id)).toBe(true);
-    expect(related[0]?.categoryId).toBe("apparel");
+    expect(related[0]?.categoryId).toBe("mens-wear");
   });
 
   it("references existing local media files in public/", () => {
@@ -51,4 +53,3 @@ describe("product.repository", () => {
     }
   });
 });
-

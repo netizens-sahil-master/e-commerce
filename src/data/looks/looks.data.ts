@@ -57,7 +57,7 @@ export const looksData: EditorialLook[] = [
       { label: "Fit", value: "Relaxed Tailored" },
       { label: "Season", value: "All-Year Core" },
     ],
-    href: "/categories/clothing",
+    href: "/mens-wear",
     cutoutSrc: "/media/category/mens-wear.webp",
     cutoutAltSrc: "/media/category/mens-wear.webp",
     isFramedMedia: true,

@@ -57,9 +57,9 @@ const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: "slide-03",
-    src: "/media/studio/banners/material-wool.webp",
-    alt: "Sunlit natural woven linen and wool fabric drape in warm neutral tone",
-    sceneTitle: "Natural Fibers & Daily Essentials — Shop the Scene",
+    src: "/media/studio/banners/hero-slide-02.webp",
+    alt: "Man in tailored brown wool overcoat and knit sweater carrying a leather weekender bag on a city street",
+    sceneTitle: "City Tailoring & Travel Carry — Shop the Scene",
     productSlugs: ["multi-color-shirt", "canvas-tote"],
   },
 ];

@@ -3,33 +3,63 @@ import { categorySchema } from "@/entities/product/model/product.schema";
 
 const rawCategories: Category[] = [
   {
-    id: "apparel",
-    slug: "apparel",
-    name: "Apparel",
-    description: "Breathable natural-fiber garments tailored for daily wear.",
+    id: "womens-wear",
+    slug: "womens-wear",
+    name: "Women's Wear",
+    description: "Tailored coats, merino knitwear, and everyday silhouettes.",
     image: {
-      src: "/media/studio/categories/apparel.webp",
-      alt: "Editorial natural-fiber apparel collection",
+      src: "/media/category/womans-wear.webp",
+      alt: "Women's Wear — tailored coat and knitwear category",
     },
   },
   {
-    id: "pantry",
-    slug: "pantry",
-    name: "Pantry & Spices",
-    description: "Single-origin harvests stone-ground in small batches.",
+    id: "mens-wear",
+    slug: "mens-wear",
+    name: "Men's Wear",
+    description: "Overshirts, casual shirts, suiting, and refined outerwear.",
     image: {
-      src: "/media/studio/categories/pantry.webp",
-      alt: "Single-origin Kashmiri spices and pantry staples",
+      src: "/media/category/mens-wear.webp",
+      alt: "Men's Wear — structured overshirt and tailoring category",
     },
   },
   {
-    id: "objects",
-    slug: "objects",
-    name: "Home Objects",
-    description: "Tactile ceramic and stoneware essentials for slow rituals.",
+    id: "watches",
+    slug: "watches",
+    name: "Watches & Timepieces",
+    description: "Minimal stainless steel dials paired with leather straps.",
     image: {
-      src: "/media/studio/categories/objects.webp",
-      alt: "Minimalist stoneware and pour-over home objects",
+      src: "/media/category/watches.webp",
+      alt: "Watches and Timepieces — leather strap wristwatch category",
+    },
+  },
+  {
+    id: "footwear",
+    slug: "footwear",
+    name: "Footwear",
+    description: "Low-profile suede trainers and crisp leather classics.",
+    image: {
+      src: "/media/category/footwears.webp",
+      alt: "Footwear — minimalist suede and leather sneakers category",
+    },
+  },
+  {
+    id: "kids-wear",
+    slug: "kids-wear",
+    name: "Kids' Wear",
+    description: "Soft cotton knits and play-ready everyday essentials.",
+    image: {
+      src: "/media/category/kidswear.webp",
+      alt: "Kids' Wear — soft cotton knits and everyday basics category",
+    },
+  },
+  {
+    id: "bags",
+    slug: "bags",
+    name: "Bags & Carry",
+    description: "Dry-waxed canvas totes and structured daily carryalls.",
+    image: {
+      src: "/media/category/bags.webp",
+      alt: "Bags and Carry — waxed canvas tote bags category",
     },
   },
 ];
@@ -37,4 +67,3 @@ const rawCategories: Category[] = [
 export const categoriesData: Category[] = rawCategories.map((category) =>
   categorySchema.parse(category),
 );
-

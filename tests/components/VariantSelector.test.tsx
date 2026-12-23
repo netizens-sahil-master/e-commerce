@@ -19,27 +19,27 @@ describe("VariantSelector", () => {
     expect(screen.getByRole("button", { name: "L" })).toBeEnabled();
   });
 
-  it("disables unavailable pack sizes on 1-option products", () => {
-    const chili = getProductBySlug("kashmiri-chili-masala")!;
+  it("renders selectable colour swatches on 1-option products", () => {
+    const beanie = getProductBySlug("merino-knit-beanie")!;
 
     render(
       <VariantSelector
-        product={chili}
-        selection={{ "pack-size": "100g" }}
+        product={beanie}
+        selection={{ colour: "olive" }}
         onSelectOption={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole("button", { name: "500 g" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "1 kg" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Colour: Moss Olive" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Colour: Charcoal" })).toBeEnabled();
   });
 
   it("renders nothing for zero-option products", () => {
-    const kettle = getProductBySlug("ceramic-pourover-kettle")!;
+    const tote = getProductBySlug("canvas-tote")!;
 
     const { container } = render(
       <VariantSelector
-        product={kettle}
+        product={tote}
         selection={{}}
         onSelectOption={vi.fn()}
       />,
@@ -48,4 +48,3 @@ describe("VariantSelector", () => {
     expect(container.firstChild).toBeNull();
   });
 });
-
