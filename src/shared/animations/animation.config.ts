@@ -48,6 +48,19 @@ export const animationConfig = {
   mensWearRing: {
     spring: { stiffness: 120, damping: 24, mass: 0.9 },
     reducedSpring: { stiffness: 1000, damping: 100 },
+    entrance: {
+      headerDuration: 0.58,
+      stageDelay: 0.1,
+      stageDuration: 0.68,
+      trackDelay: 0.14,
+      trackDuration: 0.72,
+      centerDelay: 0.24,
+      ringStepStagger: 0.11,
+      itemDuration: 0.68,
+      hintDuration: 0.48,
+      captionDelay: 0.5,
+      captionDuration: 0.56,
+    },
   },
   viewport: {
     once: true,

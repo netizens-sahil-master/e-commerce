@@ -9,6 +9,7 @@ export type AppImageProps = ImageProps;
 export function AppImage({
   className,
   sizes = "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+  draggable = false,
   alt,
   ...props
 }: AppImageProps) {
@@ -16,7 +17,8 @@ export function AppImage({
     <Image
       alt={alt}
       sizes={sizes}
-      className={cn("object-cover", className)}
+      draggable={draggable}
+      className={cn("object-cover select-none", className)}
       {...props}
     />
   );

@@ -1460,13 +1460,25 @@ export function CategoryRailExperience({
     [items.length, cancelPendingSelect],
   );
 
+  const handleCloseInspect = useCallback(() => {
+    cancelPendingSelect();
+    setSelectedIndex(null);
+    setHoveredIndex(null);
+    setFlyingGarment(null);
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [cancelPendingSelect]);
+
   useEffect(() => {
     if (selectedIndex === null) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        cancelPendingSelect();
-        setSelectedIndex(null);
-        setFlyingGarment(null);
+        handleCloseInspect();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         stepSelection(1);
@@ -1477,7 +1489,7 @@ export function CategoryRailExperience({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedIndex, stepSelection, cancelPendingSelect]);
+  }, [selectedIndex, stepSelection, handleCloseInspect]);
 
   const handleSelectGarment = (
     index: number,
@@ -1749,12 +1761,7 @@ export function CategoryRailExperience({
             product={productBySlug.get(selectedItem.productSlug)}
             hideStageImage={flyingGarment !== null}
             stageRef={stageTargetRef}
-            onClose={() => {
-              cancelPendingSelect();
-              setSelectedIndex(null);
-              setHoveredIndex(null);
-              setFlyingGarment(null);
-            }}
+            onClose={handleCloseInspect}
           />
         ) : (
           <motion.section
