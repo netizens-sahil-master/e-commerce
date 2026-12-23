@@ -139,13 +139,9 @@ export function OrbitModelNode({
           {!isActive && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-fg/95 px-3.5 py-1.5 font-sans text-[11px] font-semibold tracking-[0.06em] text-white uppercase shadow-[0_10px_24px_rgba(22,21,19,0.24)] backdrop-blur-sm"
+              className="pointer-events-none absolute -bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center whitespace-nowrap rounded-full border border-white/15 bg-fg/95 px-3.5 py-1.5 font-sans text-[11px] font-semibold tracking-[0.06em] text-white uppercase shadow-[0_10px_24px_rgba(22,21,19,0.24)] backdrop-blur-sm"
             >
-              <span className="text-[10px] font-medium text-white/80 tabular-nums">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="h-3 w-px bg-white/35" />
-              <span>{look.categoryName}</span>
+              {look.categoryName}
             </span>
           )}
         </button>

@@ -408,11 +408,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
               )}
               className="flex flex-col items-center"
             >
-              <span className="font-mono text-[10px] font-medium tracking-[0.22em] text-fg-muted uppercase tabular-nums">
-                {String(activeIndex + 1).padStart(2, "0")} /{" "}
-                {String(total).padStart(2, "0")}
-              </span>
-              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-3xl">
+              <h2 className="text-2xl font-semibold tracking-[-0.03em] text-fg sm:text-3xl">
                 {activeLook.categoryName}
               </h2>
               <p className="mt-2 max-w-md text-sm leading-relaxed text-fg-muted">
@@ -459,15 +455,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                       className="absolute inset-0 -z-10 rounded-full bg-fg"
                     />
                   )}
-                  <span
-                    className={cn(
-                      "text-[10px] tabular-nums",
-                      isSelected ? "text-white/80" : "opacity-60",
-                    )}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span>{look.categoryName}</span>
+                  <span className="relative">{look.categoryName}</span>
                 </button>
               );
             })}
