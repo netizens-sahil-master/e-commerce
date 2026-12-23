@@ -229,7 +229,7 @@ export function CartPageView() {
                 <div className="space-y-4 lg:col-span-7 xl:col-span-8">
                   <div className="flex items-center justify-between border-b border-border pb-3">
                     <span className="font-mono text-xs tracking-widest text-fg-muted uppercase">
-                      Items ({lines.length})
+                      Entries ({lines.length})
                     </span>
                     <button
                       type="button"
@@ -258,7 +258,6 @@ export function CartPageView() {
                     >
                       <CartLineRow
                         line={line}
-                        readOnly
                         onRemove={() =>
                           removeItem(line.product.id, line.variant.id)
                         }
@@ -295,7 +294,7 @@ export function CartPageView() {
                       <dd className="font-mono tabular-nums">{lines.length}</dd>
                     </div>
                     <div className="flex items-center justify-between text-fg-muted">
-                      <dt>Total quantity</dt>
+                      <dt>Total items</dt>
                       <dd className="font-mono tabular-nums">{itemCount}</dd>
                     </div>
                     <div className="flex items-center justify-between text-fg-muted">

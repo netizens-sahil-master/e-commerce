@@ -1,30 +1,21 @@
 "use client";
 
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { getProductMediaForVariant } from "@/entities/product/model/product.selectors";
 import { getPrimaryImage } from "@/entities/product/model/product.utils";
 import type { HydratedCartLine } from "@/features/cart/model/cart.types";
 import { formatMoney } from "@/shared/lib/formatters";
-import { cn } from "@/shared/lib/utils";
 import { AppImage, IconButton, MediaFrame } from "@/shared/ui";
 
 export interface CartLineRowProps {
   line: HydratedCartLine;
-  onUpdateQuantity?: (quantity: number) => void;
   onRemove: () => void;
-  /** Renders a read-only summary row (quantity badge + unit price, no inline stepper). */
-  readOnly?: boolean;
 }
 
 /**
- * Single variant-level line item displayed on the /cart summary page.
+ * Read-only variant-level summary card displayed on the /cart page.
  */
-export function CartLineRow({
-  line,
-  onUpdateQuantity,
-  onRemove,
-  readOnly = false,
-}: CartLineRowProps) {
+export function CartLineRow({ line, onRemove }: CartLineRowProps) {
   const variantMedia = getProductMediaForVariant(line.product, line.variant);
   const fallbackImage = getPrimaryImage(line.product);
   const thumb =
@@ -32,27 +23,15 @@ export function CartLineRow({
   const isUnavailable = !line.variant.available;
 
   return (
-    <div
-      className={cn(
-        "flex gap-4",
-        readOnly
-          ? "rounded-lg border border-border bg-surface/55 p-4 transition-colors hover:border-border-strong sm:gap-5 sm:p-5"
-          : "border-b border-border py-4",
-      )}
-    >
-      <div
-        className={cn(
-          "shrink-0 overflow-hidden rounded-sm",
-          readOnly ? "w-20 sm:w-24" : "w-20",
-        )}
-      >
+    <div className="flex gap-4 rounded-lg border border-border bg-surface/55 p-4 transition-colors hover:border-border-strong sm:gap-5 sm:p-5">
+      <div className="w-20 shrink-0 overflow-hidden rounded-sm sm:w-24">
         <MediaFrame ratio="4/5">
           {thumb && (
             <AppImage
               src={thumb.src}
               alt={thumb.alt}
               fill
-              sizes={readOnly ? "96px" : "80px"}
+              sizes="96px"
             />
           )}
         </MediaFrame>
@@ -79,7 +58,7 @@ export function CartLineRow({
                 </span>
               )}
             </div>
-            {readOnly && line.product.shortDescription && (
+            {line.product.shortDescription && (
               <p className="mt-1 line-clamp-1 text-xs text-fg-muted/80">
                 {line.product.shortDescription}
               </p>
@@ -95,46 +74,19 @@ export function CartLineRow({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {readOnly ? (
-            <div className="flex items-center gap-2.5 text-xs text-fg-muted">
-              <span className="inline-flex items-center rounded-pill border border-border bg-bg px-2.5 py-1 font-mono text-[11px] font-medium text-fg tabular-nums">
-                Qty: {line.quantity}
-              </span>
-              <span className="font-mono tabular-nums">
-                {formatMoney(line.unitPrice.amountMinor, {
-                  currency: line.unitPrice.currency,
-                })}{" "}
-                each
-              </span>
-            </div>
-          ) : (
-            <div className="inline-flex items-center rounded-pill border border-border-strong">
-              <IconButton
-                aria-label={`Decrease quantity for ${line.product.name}`}
-                onClick={() => onUpdateQuantity?.(line.quantity - 1)}
-                className="h-8 w-8"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </IconButton>
-              <span className="min-w-6 text-center text-xs font-medium tabular-nums">
-                {line.quantity}
-              </span>
-              <IconButton
-                aria-label={`Increase quantity for ${line.product.name}`}
-                onClick={() => onUpdateQuantity?.(line.quantity + 1)}
-                className="h-8 w-8"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </IconButton>
-            </div>
-          )}
+          <div className="flex items-center gap-2.5 text-xs text-fg-muted">
+            <span className="inline-flex items-center rounded-pill border border-border bg-bg px-2.5 py-1 font-mono text-[11px] font-medium text-fg tabular-nums">
+              Qty: {line.quantity}
+            </span>
+            <span className="font-mono tabular-nums">
+              {formatMoney(line.unitPrice.amountMinor, {
+                currency: line.unitPrice.currency,
+              })}{" "}
+              each
+            </span>
+          </div>
 
-          <span
-            className={cn(
-              "font-medium text-fg tabular-nums",
-              readOnly ? "font-serif text-base" : "text-sm",
-            )}
-          >
+          <span className="font-serif text-base font-medium text-fg tabular-nums">
             {formatMoney(line.lineTotalMinor, {
               currency: line.unitPrice.currency,
             })}

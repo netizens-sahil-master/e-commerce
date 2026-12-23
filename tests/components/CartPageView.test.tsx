@@ -47,7 +47,7 @@ describe("CartPageView", () => {
     // Same product appears as separate entries per variant
     expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(2);
     expect(screen.getAllByText("Waxed Canvas Tote")).toHaveLength(1);
-    expect(screen.getByText("Items (3)")).toBeInTheDocument();
+    expect(screen.getByText("Entries (3)")).toBeInTheDocument();
     expect(screen.getByText("4 items ready for checkout.")).toBeInTheDocument();
 
     // Read-only summary rows: no quantity steppers or spinbuttons on /cart
@@ -69,7 +69,7 @@ describe("CartPageView", () => {
     );
 
     expect(screen.getAllByText("Relaxed Linen Overshirt")).toHaveLength(1);
-    expect(screen.getByText("Items (2)")).toBeInTheDocument();
+    expect(screen.getByText("Entries (2)")).toBeInTheDocument();
     expect(screen.getByText("2 items ready for checkout.")).toBeInTheDocument();
 
     // Clear bag empties everything

@@ -113,16 +113,20 @@ function Omni3DBagAnimation({
 }
 
 /**
- * Local draft quantity stepper for selecting how many units to add to bag.
- * Independent of existing cart quantities so users can add repeatedly (Amazon-style).
+ * Session-scoped quantity stepper shown after adding a variant to the bag.
+ * Tracks only units added during the current view so navigating away resets to Add to Bag.
  */
-function DraftQuantityStepper({
+function SessionQuantityStepper({
   quantity,
-  onChange,
+  onDecrement,
+  onIncrement,
+  onCommitQuantity,
   disabled = false,
 }: {
   quantity: number;
-  onChange: (nextQty: number) => void;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onCommitQuantity: (nextQty: number) => void;
   disabled?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -132,27 +136,31 @@ function DraftQuantityStepper({
     if (draft === null) return;
     const parsed = Number.parseInt(draft, 10);
     setDraft(null);
-    if (Number.isNaN(parsed) || parsed < 1) {
+    if (Number.isNaN(parsed) || parsed < 0) {
       return;
     }
-    onChange(parsed);
+    if (parsed !== quantity) {
+      onCommitQuantity(parsed);
+    }
   };
 
   return (
     <div
       className={cn(
-        "inline-flex h-11 shrink-0 items-center rounded-pill border border-white/20 bg-white/[0.06] px-1.5",
+        "inline-flex h-11 w-full items-center justify-between rounded-pill border border-white/20 bg-white/[0.06] px-2",
         disabled && "opacity-40",
       )}
     >
       <button
         type="button"
-        disabled={disabled || quantity <= 1}
+        disabled={disabled}
         onClick={() => {
           setDraft(null);
-          onChange(Math.max(1, quantity - 1));
+          onDecrement();
         }}
-        aria-label="Decrease quantity to add"
+        aria-label={
+          quantity <= 1 ? "Remove last added item from bag" : "Decrease quantity"
+        }
         className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-white/80"
       >
         <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -163,7 +171,7 @@ function DraftQuantityStepper({
         inputMode="numeric"
         pattern="[0-9]*"
         disabled={disabled}
-        aria-label="Quantity to add"
+        aria-label="Quantity added in this session"
         value={displayValue}
         onFocus={(e) => {
           setDraft(String(quantity));
@@ -182,7 +190,7 @@ function DraftQuantityStepper({
             e.currentTarget.blur();
           }
         }}
-        className="w-10 bg-transparent text-center font-mono text-sm font-semibold text-white tabular-nums outline-none selection:bg-white/25"
+        className="w-12 bg-transparent text-center font-mono text-sm font-semibold text-white tabular-nums outline-none selection:bg-white/25"
       />
 
       <button
@@ -190,9 +198,9 @@ function DraftQuantityStepper({
         disabled={disabled}
         onClick={() => {
           setDraft(null);
-          onChange(quantity + 1);
+          onIncrement();
         }}
-        aria-label="Increase quantity to add"
+        aria-label="Increase quantity"
         className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-35"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -253,7 +261,10 @@ function QuickInspectShowcase({
 
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialSelection);
-  const [selectedQty, setSelectedQty] = useState(1);
+  // Tracks quantities added per variant during this view only; resets on navigate/remount.
+  const [sessionAddedByVariant, setSessionAddedByVariant] = useState<
+    Record<string, number>
+  >({});
   const [bagPhase, setBagPhase] = useState<BagAnimPhase>("idle");
   const [flyingBag, setFlyingBag] = useState<FlyingWaveBagData | null>(null);
   const [flyingHeart, setFlyingHeart] = useState<FlyingHeartData | null>(null);
@@ -337,6 +348,10 @@ function QuickInspectShowcase({
     ? resolveVariantPrice(product, activeVariant)
     : undefined;
 
+  const activeSessionQty = activeVariant
+    ? (sessionAddedByVariant[activeVariant.id] ?? 0)
+    : 0;
+
   const handleSelectOption = (
     groupId: string,
     valueId: string,
@@ -413,15 +428,38 @@ function QuickInspectShowcase({
     );
     const unsubscribeCartStore = useCartStore.subscribe((state) => {
       const target = activeCartAnimKeyRef.current;
-      if (!target) return;
-      const stillInCart = state.items.some(
-        (line) =>
-          line.productId === target.productId &&
-          line.variantId === target.variantId &&
-          line.quantity > 0,
-      );
-      if (!stillInCart) {
-        cancelCartAnimation();
+      if (target) {
+        const stillInCart = state.items.some(
+          (line) =>
+            line.productId === target.productId &&
+            line.variantId === target.variantId &&
+            line.quantity > 0,
+        );
+        if (!stillInCart) {
+          cancelCartAnimation();
+        }
+      }
+
+      if (product) {
+        setSessionAddedByVariant((prev) => {
+          const keys = Object.keys(prev);
+          if (keys.length === 0) return prev;
+          let changed = false;
+          const next = { ...prev };
+          for (const variantId of keys) {
+            const exists = state.items.some(
+              (line) =>
+                line.productId === product.id &&
+                line.variantId === variantId &&
+                line.quantity > 0,
+            );
+            if (!exists) {
+              delete next[variantId];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
       }
     });
     const unsubscribeWishlistStore = useWishlistStore.subscribe((state) => {
@@ -442,16 +480,29 @@ function QuickInspectShowcase({
     };
   }, [
     pathname,
+    product,
     wishlistItemId,
     resetTransientAnimations,
     cancelCartAnimation,
     cancelWishlistAnimation,
   ]);
 
+  const setVariantSessionQty = (variantId: string, nextQty: number) => {
+    setSessionAddedByVariant((prev) => {
+      if (nextQty <= 0) {
+        if (!(variantId in prev)) return prev;
+        const next = { ...prev };
+        delete next[variantId];
+        return next;
+      }
+      return { ...prev, [variantId]: nextQty };
+    });
+  };
+
   const handleAddToBag = () => {
     if (!product || !activeVariant || !activeVariant.available) return;
 
-    const qtyToAdd = Math.max(1, Math.floor(selectedQty));
+    const qtyToAdd = 1;
 
     if (pendingBagEventIdRef.current !== null) {
       const prevId = pendingBagEventIdRef.current;
@@ -468,7 +519,7 @@ function QuickInspectShowcase({
     pendingBagEventIdRef.current = pendingBagEventId;
 
     useCartStore.getState().addItem(product.id, activeVariant.id, qtyToAdd);
-    setSelectedQty(1);
+    setVariantSessionQty(activeVariant.id, activeSessionQty + qtyToAdd);
     window.dispatchEvent(
       new CustomEvent(OMNI_FLIGHT_EVENTS.bagStart, {
         detail: { id: pendingBagEventId, delta: qtyToAdd },
@@ -539,6 +590,38 @@ function QuickInspectShowcase({
         );
       }, 1920),
     );
+  };
+
+  const applySessionQty = (nextQty: number) => {
+    if (!product || !activeVariant) return;
+    const safeNext = Math.max(0, Math.floor(nextQty));
+    const delta = safeNext - activeSessionQty;
+    if (delta === 0) return;
+
+    if (delta > 0) {
+      if (!activeVariant.available) return;
+      useCartStore.getState().addItem(product.id, activeVariant.id, delta);
+    } else {
+      const currentCartQty =
+        useCartStore
+          .getState()
+          .items.find(
+            (line) =>
+              line.productId === product.id &&
+              line.variantId === activeVariant.id,
+          )?.quantity ?? 0;
+      if (safeNext <= 0) {
+        cancelCartAnimation();
+      }
+      useCartStore
+        .getState()
+        .updateQuantity(
+          product.id,
+          activeVariant.id,
+          Math.max(0, currentCartQty + delta),
+        );
+    }
+    setVariantSessionQty(activeVariant.id, safeNext);
   };
 
   const specRows = product?.attributes ?? [];
@@ -1048,34 +1131,44 @@ function QuickInspectShowcase({
                 </div>
               )}
 
-              {/* Amazon-style Draft Quantity + Always-Visible Add to Bag + Wishlist */}
-              <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
-                <DraftQuantityStepper
-                  quantity={selectedQty}
-                  onChange={setSelectedQty}
-                  disabled={activeVariant ? !activeVariant.available : false}
-                />
-
-                <button
-                  type="button"
-                  disabled={activeVariant ? !activeVariant.available : false}
-                  onClick={handleAddToBag}
-                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-pill bg-white px-5 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                  <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
-                    {activeVariant && !activeVariant.available
-                      ? "Out of Stock"
-                      : `Add to Bag — ${formatMoney(
-                          (resolvedPrice?.price.amountMinor ??
-                            item.priceMinor) * selectedQty,
-                          {
-                            currency:
-                              resolvedPrice?.price.currency ?? item.currency,
-                          },
-                        )}`}
-                  </span>
-                </button>
+              {/* Initial Add to Bag -> Session Quantity Stepper (resets on navigate/remount) + Wishlist */}
+              <div className="mt-5 flex items-center gap-2.5">
+                <div className="min-w-0 flex-1">
+                  {activeSessionQty === 0 ? (
+                    <button
+                      type="button"
+                      disabled={activeVariant ? !activeVariant.available : false}
+                      onClick={handleAddToBag}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-5 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+                    >
+                      <ShoppingBag
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {activeVariant && !activeVariant.available
+                          ? "Out of Stock"
+                          : `Add to Bag — ${formatMoney(
+                              resolvedPrice?.price.amountMinor ??
+                                item.priceMinor,
+                              {
+                                currency:
+                                  resolvedPrice?.price.currency ??
+                                  item.currency,
+                              },
+                            )}`}
+                      </span>
+                    </button>
+                  ) : (
+                    <SessionQuantityStepper
+                      quantity={activeSessionQty}
+                      onDecrement={() => applySessionQty(activeSessionQty - 1)}
+                      onIncrement={() => applySessionQty(activeSessionQty + 1)}
+                      onCommitQuantity={applySessionQty}
+                      disabled={activeVariant ? !activeVariant.available : false}
+                    />
+                  )}
+                </div>
 
                 <button
                   ref={heartBtnRef}
