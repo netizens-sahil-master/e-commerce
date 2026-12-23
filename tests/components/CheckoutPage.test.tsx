@@ -8,7 +8,7 @@ describe("CheckoutPage", () => {
     useCartStore.setState({
       items: [
         {
-          productId: "prod-ceramic-kettle",
+          productId: "prod-canvas-tote",
           variantId: "default",
           quantity: 1,
         },
