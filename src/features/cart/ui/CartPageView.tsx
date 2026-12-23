@@ -219,7 +219,7 @@ export function CartPageView() {
                   title="Your bag is empty"
                   description="Explore the collection and pack pieces you love."
                   action={
-                    <AppLink href="/#categories">
+                    <AppLink href="/categories/clothing">
                       <Button variant="primary" size="md">
                         Browse Collection
                       </Button>
@@ -325,7 +325,7 @@ export function CartPageView() {
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     </AppLink>
-                    <AppLink href="/#categories" className="block w-full">
+                    <AppLink href="/categories/clothing" className="block w-full">
                       <Button variant="ghost" size="md" fullWidth>
                         Continue Shopping
                       </Button>
