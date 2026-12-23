@@ -25,6 +25,7 @@ export {
 
 export { AppImage, type AppImageProps } from "./media/AppImage";
 export { AppVideo, type AppVideoProps } from "./media/AppVideo";
+export { ImageGuard } from "./media/ImageGuard";
 export {
   ImageMagnifier,
   type ImageMagnifierProps,
