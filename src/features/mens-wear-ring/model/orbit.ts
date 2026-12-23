@@ -20,6 +20,8 @@ export const DRAG_SENSITIVITY = {
   compact: 0.42,
 } as const;
 
+export const DRAG_THRESHOLD_PX = 6;
+
 export const ORBIT_IMAGE_SIZES =
   "(max-width: 767px) 160px, (max-width: 1023px) 200px, 260px";
 

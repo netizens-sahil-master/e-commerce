@@ -21,6 +21,7 @@ import { cn } from "@/shared/lib/utils";
 import { AppLink } from "@/shared/ui";
 import {
   DRAG_SENSITIVITY,
+  DRAG_THRESHOLD_PX,
   ORBIT_GEOMETRY,
   ORBIT_TRACK,
   getEntranceTransition,
@@ -39,6 +40,7 @@ interface DragSession {
   pointerId: number;
   startX: number;
   startRot: number;
+  hasDragged: boolean;
 }
 
 /**
@@ -71,6 +73,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
   );
 
   const dragStartRef = useRef<DragSession | null>(null);
+  const didDragRef = useRef(false);
 
   const activeLook = looks[activeIndex] ?? looks[0];
 
@@ -120,16 +123,18 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleNext, handlePrev]);
 
-  // Pointer Drag to Rotate
+  // Pointer Drag to Rotate — works from any garment or empty stage area.
+  // Pointer capture begins only after crossing DRAG_THRESHOLD_PX so normal clicks
+  // on the active garment (navigate) and inactive garments (bring to front) still work.
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragStartRef.current) return;
-    if ((e.target as HTMLElement).closest("button, a")) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setIsDragging(true);
+    if ((e.target as HTMLElement).closest("a")) return;
+    didDragRef.current = false;
     dragStartRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startRot: rotationTarget.get(),
+      hasDragged: false,
     };
   };
 
@@ -137,6 +142,17 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     const drag = dragStartRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     const dx = e.clientX - drag.startX;
+
+    if (!drag.hasDragged) {
+      if (Math.abs(dx) <= DRAG_THRESHOLD_PX) return;
+      drag.hasDragged = true;
+      didDragRef.current = true;
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      setIsDragging(true);
+    }
+
     const sensitivity = isDesktop
       ? DRAG_SENSITIVITY.desktop
       : DRAG_SENSITIVITY.compact;
@@ -155,13 +171,23 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    const currentRot = rotationTarget.get();
-    const snappedIdx = normalizeIndex(Math.round(currentRot / stepDeg), total);
-    const snappedRot = Math.round(currentRot / stepDeg) * stepDeg;
-    rotationTarget.set(snappedRot);
-    setActiveIndex(snappedIdx);
+    if (drag.hasDragged) {
+      const currentRot = rotationTarget.get();
+      const snappedIdx = normalizeIndex(Math.round(currentRot / stepDeg), total);
+      const snappedRot = Math.round(currentRot / stepDeg) * stepDeg;
+      rotationTarget.set(snappedRot);
+      setActiveIndex(snappedIdx);
+    }
     dragStartRef.current = null;
     setIsDragging(false);
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (didDragRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      didDragRef.current = false;
+    }
   };
 
   // Responsive ellipse geometry
@@ -233,6 +259,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onClickCapture={handleClickCapture}
           style={{ perspective: "1200px" }}
           className={cn(
             "relative flex h-[390px] w-full select-none items-center justify-center touch-pan-y sm:h-[480px] lg:h-[600px]",
