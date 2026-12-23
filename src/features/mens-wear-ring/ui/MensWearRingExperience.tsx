@@ -78,8 +78,9 @@ function OrbitModelNode({
   onOpenCategory,
 }: OrbitNodeProps) {
   const stepDeg = 360 / total;
-  // Base angle placed so index 0 sits at 90deg (6 o'clock front foreground)
-  const baseAngleDeg = 90 + index * stepDeg;
+  // Base angle placed so index 0 sits at 90deg (6 o'clock front foreground),
+  // with index + 1 on the right (45deg) and index - 1 on the left (135deg).
+  const baseAngleDeg = 90 - index * stepDeg;
   const isActive = index === activeIndex;
 
   // Map orbital angle to 3D perspective depth:
@@ -201,7 +202,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [isDragging, setIsDragging] = useState(false);
 
-  const rotationTarget = useMotionValue(-initialIndex * stepDeg);
+  const rotationTarget = useMotionValue(initialIndex * stepDeg);
   const smoothRotation = useSpring(
     rotationTarget,
     prefersReducedMotion
@@ -218,7 +219,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       if (total === 0) return;
       const normalized = normalizeIndex(targetIdx, total);
       const currentRot = rotationTarget.get();
-      const desiredMod = -normalized * stepDeg;
+      const desiredMod = normalized * stepDeg;
       // Find shortest angular delta for smooth continuous rotation
       let delta = (((desiredMod - currentRot) % 360) + 540) % 360 - 180;
       if (delta === -180) delta = 180;
@@ -280,10 +281,10 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     if (!drag || drag.pointerId !== e.pointerId) return;
     const dx = e.clientX - drag.startX;
     const sensitivity = isDesktop ? 0.28 : 0.42;
-    const nextRot = drag.startRot + dx * sensitivity;
+    const nextRot = drag.startRot - dx * sensitivity;
     rotationTarget.set(nextRot);
 
-    const snappedIdx = normalizeIndex(Math.round(-nextRot / stepDeg), total);
+    const snappedIdx = normalizeIndex(Math.round(nextRot / stepDeg), total);
     if (snappedIdx !== activeIndex) {
       setActiveIndex(snappedIdx);
     }
@@ -296,7 +297,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     const currentRot = rotationTarget.get();
-    const snappedIdx = normalizeIndex(Math.round(-currentRot / stepDeg), total);
+    const snappedIdx = normalizeIndex(Math.round(currentRot / stepDeg), total);
     const snappedRot = Math.round(currentRot / stepDeg) * stepDeg;
     rotationTarget.set(snappedRot);
     setActiveIndex(snappedIdx);
@@ -396,7 +397,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             />
 
             {looks.map((look, i) => {
-              const rad = ((90 + (i - activeIndex) * stepDeg) * Math.PI) / 180;
+              const rad = ((90 - (i - activeIndex) * stepDeg) * Math.PI) / 180;
               const nx = ORBIT_CX + Math.cos(rad) * ORBIT_RX;
               const ny = ORBIT_CY + Math.sin(rad) * ORBIT_RY;
               const isFront = i === activeIndex;
