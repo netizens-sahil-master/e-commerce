@@ -6,10 +6,6 @@ import type { CartLineItem } from "./cart.types";
 
 export interface CartState {
   items: CartLineItem[];
-  isDrawerOpen: boolean;
-  openDrawer: () => void;
-  closeDrawer: () => void;
-  toggleDrawer: () => void;
   addItem: (productId: string, variantId: string, quantity?: number) => void;
   updateQuantity: (
     productId: string,
@@ -24,11 +20,6 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
-      isDrawerOpen: false,
-      openDrawer: () => set({ isDrawerOpen: true }),
-      closeDrawer: () => set({ isDrawerOpen: false }),
-      toggleDrawer: () =>
-        set((state) => ({ isDrawerOpen: !state.isDrawerOpen })),
 
       addItem: (productId, variantId, quantity = 1) => {
         if (!Number.isFinite(quantity)) return;

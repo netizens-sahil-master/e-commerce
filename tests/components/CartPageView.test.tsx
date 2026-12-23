@@ -6,7 +6,7 @@ import { CartPageView } from "@/features/cart/ui/CartPageView";
 
 describe("CartPageView", () => {
   beforeEach(() => {
-    useCartStore.setState({ items: [], isDrawerOpen: false });
+    useCartStore.setState({ items: [] });
     useCartTransitionStore.setState({
       phase: "idle",
       journeyId: 0,
@@ -40,7 +40,6 @@ describe("CartPageView", () => {
           quantity: 1,
         },
       ],
-      isDrawerOpen: false,
     });
 
     render(<CartPageView />);
@@ -98,7 +97,6 @@ describe("CartPageView", () => {
           quantity: 4,
         },
       ],
-      isDrawerOpen: false,
     });
 
     render(<CartPageView />);
@@ -135,7 +133,6 @@ describe("CartPageView", () => {
           quantity: 3,
         },
       ],
-      isDrawerOpen: false,
     });
     useCartTransitionStore.setState({
       phase: "unpacking",

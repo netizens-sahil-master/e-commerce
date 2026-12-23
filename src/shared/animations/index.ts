@@ -7,8 +7,4 @@ export { ImageReveal, type ImageRevealProps } from "./ImageReveal";
 export { HairlineRule, type HairlineRuleProps } from "./HairlineRule";
 export { ScrollSection, type ScrollSectionProps } from "./ScrollSection";
 export { Parallax, type ParallaxProps } from "./Parallax";
-export {
-  MagneticInteraction,
-  type MagneticInteractionProps,
-} from "./MagneticInteraction";
 export { PageTransition, type PageTransitionProps } from "./PageTransition";

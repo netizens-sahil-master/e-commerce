@@ -2,8 +2,6 @@ import type { EditorialLook } from "@/data/looks/looks.data";
 import type { Category } from "@/entities/category/model/category.types";
 import type { Product } from "@/entities/product/model/product.types";
 import type { HomeSectionConfig } from "@/features/home/model/homepage.types";
-import { BrandStory } from "./sections/BrandStory";
-import { CategoryShowcase } from "./sections/CategoryShowcase";
 import { FeaturedProducts } from "./sections/FeaturedProducts";
 import { HeroSection } from "./sections/HeroSection";
 import { RunwayShowcase } from "./sections/RunwayShowcase";
@@ -32,15 +30,6 @@ export function RenderHomeSections({
         switch (section.type) {
           case "hero":
             return <HeroSection key={section.id} config={section} />;
-          case "category-showcase":
-            return (
-              <CategoryShowcase
-                key={section.id}
-                config={section}
-                categories={categories}
-                products={products}
-              />
-            );
           case "featured-products":
             return (
               <FeaturedProducts
@@ -59,8 +48,6 @@ export function RenderHomeSections({
                 products={products}
               />
             );
-          case "brand-story":
-            return <BrandStory key={section.id} config={section} />;
         }
       })}
     </>

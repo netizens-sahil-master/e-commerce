@@ -13,7 +13,6 @@ describe("CheckoutPage", () => {
           quantity: 1,
         },
       ],
-      isDrawerOpen: false,
     });
   });
 

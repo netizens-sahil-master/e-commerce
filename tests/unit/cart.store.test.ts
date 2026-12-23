@@ -8,7 +8,7 @@ import { useCartStore } from "@/features/cart/model/cart.store";
 
 describe("cart.store & cart.selectors", () => {
   beforeEach(() => {
-    useCartStore.setState({ items: [], isDrawerOpen: false });
+    useCartStore.setState({ items: [] });
   });
 
   it("maintains variant-level uniqueness and accumulates quantities per variant", () => {

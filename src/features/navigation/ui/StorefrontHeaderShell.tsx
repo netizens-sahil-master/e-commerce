@@ -6,13 +6,12 @@ import { getCartItemCount } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { CartBagOverlay } from "@/features/cart/ui/CartBagOverlay";
-import { CartDrawer } from "@/features/cart/ui/CartDrawer";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { Header } from "./Header";
 
 /**
- * Client shell connecting Header cart badge, persistent bag journey overlay,
- * and CartDrawer safely after hydration.
+ * Client shell connecting Header cart badge and persistent bag journey overlay
+ * safely after hydration.
  */
 export function StorefrontHeaderShell() {
   const router = useRouter();
@@ -58,7 +57,6 @@ export function StorefrontHeaderShell() {
     <>
       <Header cartCount={cartCount} onOpenCart={handleOpenCart} />
       <CartBagOverlay />
-      <CartDrawer />
     </>
   );
 }
