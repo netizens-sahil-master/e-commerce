@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "motion/react";
+import { getProductMediaForVariant } from "@/entities/product/model/product.selectors";
 import { getPrimaryImage } from "@/entities/product/model/product.utils";
-import type { HydratedCartProductGroup } from "@/features/cart/model/cart.types";
+import type { HydratedCartLine } from "@/features/cart/model/cart.types";
 import { animationConfig } from "@/shared/animations/animation.config";
 import { cn } from "@/shared/lib/utils";
 import { AppImage } from "@/shared/ui";
@@ -15,8 +16,8 @@ export interface EditorialBagIllustrationProps {
    * - "closing": briefcase closes as it shrinks away
    */
   stage?: "closed" | "open" | "emerge" | "closing";
-  /** Hydrated cart product groups whose primary thumbnails appear inside and emerge to the left. */
-  groups?: HydratedCartProductGroup[];
+  /** Hydrated cart lines whose thumbnails appear inside and emerge to the left. */
+  lines?: HydratedCartLine[];
   className?: string;
 }
 
@@ -29,18 +30,18 @@ export interface EditorialBagIllustrationProps {
  */
 export function EditorialBagIllustration({
   stage = "closed",
-  groups = [],
+  lines = [],
   className,
 }: EditorialBagIllustrationProps) {
   const isOpen = stage === "open" || stage === "emerge";
   const isEmerging = stage === "emerge";
   const isClosing = stage === "closing";
-  const previewGroups = groups.slice(0, 6);
+  const previewLines = lines.slice(0, 6);
 
   const gridColsClass =
-    previewGroups.length <= 1
+    previewLines.length <= 1
       ? "grid-cols-1 max-w-[78px] sm:max-w-[90px]"
-      : previewGroups.length === 2
+      : previewLines.length === 2
         ? "grid-cols-2 max-w-[152px] sm:max-w-[176px]"
         : "grid-cols-3 max-w-[214px] sm:max-w-[248px]";
 
@@ -104,15 +105,21 @@ export function EditorialBagIllustration({
         </motion.div>
 
         {/* === PRODUCTS INSIDE BRIEFCASE -> EMERGING TO THE LEFT === */}
-        {previewGroups.length > 0 && (
+        {previewLines.length > 0 && (
           <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4">
             <div className={cn("grid w-full gap-2 sm:gap-2.5", gridColsClass)}>
-              {previewGroups.map((group, idx) => {
-                const thumb = getPrimaryImage(group.product);
+              {previewLines.map((line, idx) => {
+                const variantMedia = getProductMediaForVariant(
+                  line.product,
+                  line.variant,
+                );
+                const fallbackImage = getPrimaryImage(line.product);
+                const thumb =
+                  variantMedia?.type === "image" ? variantMedia : fallbackImage;
 
                 return (
                   <motion.div
-                    key={group.product.id}
+                    key={`${line.product.id}-${line.variant.id}`}
                     data-testid="briefcase-product-preview"
                     initial={false}
                     animate={

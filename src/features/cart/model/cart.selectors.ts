@@ -40,6 +40,18 @@ function getVariantSwatch(
   return undefined;
 }
 
+function resolveCatalogCartItem(item: CartLineItem): {
+  product: Product;
+  variant: ProductVariant;
+} | null {
+  if (!Number.isFinite(item.quantity) || item.quantity <= 0) return null;
+  const product = getProductById(item.productId);
+  if (!product) return null;
+  const variant = product.variants.find((v) => v.id === item.variantId);
+  if (!variant) return null;
+  return { product, variant };
+}
+
 /**
  * Joins raw persisted cart items with live catalog product & variant metadata.
  */
@@ -47,11 +59,9 @@ export function resolveCartLines(items: CartLineItem[]): HydratedCartLine[] {
   const lines: HydratedCartLine[] = [];
 
   for (const item of items) {
-    const product = getProductById(item.productId);
-    if (!product) continue;
-
-    const variant = product.variants.find((v) => v.id === item.variantId);
-    if (!variant) continue;
+    const resolved = resolveCatalogCartItem(item);
+    if (!resolved) continue;
+    const { product, variant } = resolved;
 
     const { price } = resolveVariantPrice(product, variant);
     lines.push({
@@ -59,6 +69,7 @@ export function resolveCartLines(items: CartLineItem[]): HydratedCartLine[] {
       variant,
       quantity: item.quantity,
       variantLabel: formatVariantLabel(product, variant),
+      swatch: getVariantSwatch(product, variant),
       unitPrice: price,
       lineTotalMinor: price.amountMinor * item.quantity,
     });
@@ -142,6 +153,17 @@ export function getProductCartQuantity(
   if (!productId) return 0;
   return items.reduce(
     (sum, item) => (item.productId === productId ? sum + item.quantity : sum),
+    0,
+  );
+}
+
+/**
+ * Counts total pieces across valid catalog lines so the header bag badge
+ * always matches the quantity displayed on /cart.
+ */
+export function getCartItemCount(items: CartLineItem[]): number {
+  return items.reduce(
+    (sum, item) => (resolveCatalogCartItem(item) ? sum + item.quantity : sum),
     0,
   );
 }

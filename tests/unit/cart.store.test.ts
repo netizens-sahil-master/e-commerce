@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   getCartGroupsSubtotalMinor,
+  getCartItemCount,
   getCartProductCount,
   getCartSubtotalMinor,
   getProductCartQuantity,
@@ -98,6 +99,25 @@ describe("cart.store & cart.selectors", () => {
         { productId: "prod-canvas-tote", variantId: "default", quantity: 1 },
       ]),
     ).toBe(1);
+  });
+
+  it("accumulates total quantity across valid catalog lines for getCartItemCount", () => {
+    const store = useCartStore.getState();
+    store.addItem("prod-linen-overshirt", "overshirt-m-black", 1);
+    store.addItem("prod-linen-overshirt", "overshirt-m-black", 3);
+    store.addItem("prod-linen-overshirt", "overshirt-l-black", 2);
+    expect(getCartItemCount(useCartStore.getState().items)).toBe(6);
+
+    // Ignores deleted products, missing variants, and zero/non-finite quantities
+    expect(
+      getCartItemCount([
+        { productId: "prod-linen-overshirt", variantId: "overshirt-m-black", quantity: 2 },
+        { productId: "deleted-product", variantId: "missing", quantity: 5 },
+        { productId: "prod-linen-overshirt", variantId: "does-not-exist", quantity: 4 },
+        { productId: "prod-canvas-tote", variantId: "default", quantity: 0 },
+        { productId: "prod-canvas-tote", variantId: "default", quantity: Number.NaN },
+      ]),
+    ).toBe(2);
   });
 
   it("ignores non-finite quantities without corrupting cart state", () => {

@@ -12,6 +12,7 @@ export interface HydratedCartLine {
   variant: ProductVariant;
   quantity: number;
   variantLabel: string;
+  swatch?: string;
   unitPrice: Money;
   lineTotalMinor: number;
 }

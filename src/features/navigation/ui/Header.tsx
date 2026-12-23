@@ -30,7 +30,9 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const [isOrbitalFocused, setIsOrbitalFocused] = useState(false);
   const [bagJustLanded, setBagJustLanded] = useState(false);
   const [wishlistJustLanded, setWishlistJustLanded] = useState(false);
-  const [pendingBagIds, setPendingBagIds] = useState<string[]>([]);
+  const [pendingBagFlights, setPendingBagFlights] = useState<
+    Array<{ id: string; delta: number }>
+  >([]);
   const [pendingWishlistIds, setPendingWishlistIds] = useState<string[]>([]);
   const bagPulseTimerRef = useRef<number | null>(null);
   const wishlistPulseTimerRef = useRef<number | null>(null);
@@ -59,20 +61,31 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
     const handleBagFlightStart = (event: Event) => {
       const id = getEventId(event);
       if (!id) return;
-      setPendingBagIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      const rawDelta = (event as CustomEvent<{ delta?: number }>).detail?.delta;
+      const delta =
+        typeof rawDelta === "number" &&
+        Number.isFinite(rawDelta) &&
+        rawDelta > 0
+          ? Math.floor(rawDelta)
+          : 1;
+      setPendingBagFlights((prev) =>
+        prev.some((flight) => flight.id === id)
+          ? prev
+          : [...prev, { id, delta }],
+      );
     };
 
     const handleBagFlightCancel = (event: Event) => {
       const id = getEventId(event);
-      setPendingBagIds((prev) =>
-        id ? prev.filter((itemId) => itemId !== id) : [],
+      setPendingBagFlights((prev) =>
+        id ? prev.filter((flight) => flight.id !== id) : [],
       );
     };
 
     const handleBagLanded = (event: Event) => {
       const id = getEventId(event);
-      setPendingBagIds((prev) =>
-        id ? prev.filter((itemId) => itemId !== id) : [],
+      setPendingBagFlights((prev) =>
+        id ? prev.filter((flight) => flight.id !== id) : [],
       );
       if (cartCountRef.current <= 0) return;
       if (bagPulseTimerRef.current !== null) {
@@ -166,7 +179,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
       }
       setBagJustLanded(false);
       setWishlistJustLanded(false);
-      setPendingBagIds([]);
+      setPendingBagFlights([]);
       setPendingWishlistIds([]);
     };
   }, [pathname]);
@@ -195,12 +208,16 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
 
   const hideNavbar = isHome && isOrbitalFocused;
 
-  const displayedCartCount = Math.max(0, cartCount - pendingBagIds.length);
+  const pendingBagDelta = pendingBagFlights.reduce(
+    (sum, flight) => sum + flight.delta,
+    0,
+  );
+  const displayedCartCount = Math.max(0, cartCount - pendingBagDelta);
   const displayedWishlistCount = Math.max(
     0,
     safeWishlistCount - pendingWishlistIds.length,
   );
-  const bagCountLabel = `${displayedCartCount} ${displayedCartCount === 1 ? "product" : "products"}`;
+  const bagCountLabel = `${displayedCartCount} ${displayedCartCount === 1 ? "item" : "items"}`;
 
   return (
     <>
