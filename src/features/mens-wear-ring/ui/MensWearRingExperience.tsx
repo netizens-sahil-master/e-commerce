@@ -103,12 +103,6 @@ function OrbitModelNode({
     return 0.44 + depth * 0.62;
   });
 
-  const opacity = useTransform(smoothRotationDeg, (rot) => {
-    const rad = ((baseAngleDeg + rot) * Math.PI) / 180;
-    const depth = (Math.sin(rad) + 1) / 2;
-    return 0.24 + depth * 0.76;
-  });
-
   const zIndex = useTransform(smoothRotationDeg, (rot) => {
     const rad = ((baseAngleDeg + rot) * Math.PI) / 180;
     const depth = (Math.sin(rad) + 1) / 2;
@@ -121,7 +115,6 @@ function OrbitModelNode({
         x,
         y,
         scale,
-        opacity,
         zIndex,
         width: cardWidth,
         height: cardHeight,
@@ -148,13 +141,11 @@ function OrbitModelNode({
         {/* Category Visual Frame */}
         <div
           className={cn(
-            "relative h-full w-full overflow-hidden transition-shadow duration-500",
+            "relative h-full w-full overflow-hidden",
             look.imageFit === "cover"
-              ? "rounded-xl border border-fg/12 bg-surface shadow-[0_24px_50px_rgba(22,21,19,0.14)]"
+              ? "rounded-xl border border-fg/12 bg-surface"
               : "bg-transparent",
-            isActive &&
-              look.imageFit === "cover" &&
-              "border-fg/25 shadow-[0_32px_68px_rgba(22,21,19,0.2)]",
+            isActive && look.imageFit === "cover" && "border-fg/25",
           )}
         >
           <AppImage
@@ -167,7 +158,7 @@ function OrbitModelNode({
               "transition-transform duration-700 ease-out",
               look.imageFit === "cover"
                 ? "object-cover object-top group-hover:scale-[1.03]"
-                : "object-contain object-bottom drop-shadow-[0_22px_28px_rgba(22,21,19,0.18)] group-hover:scale-[1.03]",
+                : "object-contain object-bottom group-hover:scale-[1.03]",
             )}
           />
         </div>
