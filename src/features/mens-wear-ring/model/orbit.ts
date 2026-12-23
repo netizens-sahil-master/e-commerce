@@ -70,14 +70,16 @@ export function getOrbitNodeY(angleDeg: number, radiusY: number): number {
   return depth * radiusY + ORBIT_VERTICAL_OFFSET_PX + pedestalDrop;
 }
 
+function getNormalizedDepth(angleDeg: number): number {
+  return (Math.sin(angleDeg * DEG_TO_RAD) + 1) / 2;
+}
+
 export function getOrbitNodeScale(angleDeg: number): number {
-  const normalizedDepth = (Math.sin(angleDeg * DEG_TO_RAD) + 1) / 2;
-  return BACK_SCALE + normalizedDepth * SCALE_RANGE;
+  return BACK_SCALE + getNormalizedDepth(angleDeg) * SCALE_RANGE;
 }
 
 export function getOrbitNodeZIndex(angleDeg: number): number {
-  const normalizedDepth = (Math.sin(angleDeg * DEG_TO_RAD) + 1) / 2;
-  return MIN_Z_INDEX + Math.round(normalizedDepth * Z_INDEX_RANGE);
+  return MIN_Z_INDEX + Math.round(getNormalizedDepth(angleDeg) * Z_INDEX_RANGE);
 }
 
 export function getTrackPoint(

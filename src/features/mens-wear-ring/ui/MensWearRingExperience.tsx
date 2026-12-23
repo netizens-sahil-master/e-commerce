@@ -424,7 +424,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             </motion.div>
           </AnimatePresence>
 
-          {/* Editorial Numbered Index Rail — clean replacement for cluttered floating pills */}
+          {/* Editorial Category Index Rail — quick jump across all menswear styles */}
           <nav
             aria-label="Jump to menswear category"
             className="mt-8 flex w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-2 border-t border-fg/10 pt-5"
@@ -438,7 +438,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                   onClick={() => rotateToIndex(index)}
                   aria-current={isSelected ? "true" : undefined}
                   className={cn(
-                    "relative inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-[11px] font-medium tracking-[0.04em] uppercase transition-colors",
+                    "relative inline-flex cursor-pointer items-center rounded-full px-3.5 py-1.5 font-sans text-[11px] font-medium tracking-[0.04em] uppercase transition-colors",
                     isSelected
                       ? "text-white"
                       : "text-fg-muted hover:text-fg",
@@ -452,10 +452,10 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                           ? { duration: 0 }
                           : animationConfig.spring.pill
                       }
-                      className="absolute inset-0 -z-10 rounded-full bg-fg"
+                      className="absolute inset-0 z-0 rounded-full bg-fg"
                     />
                   )}
-                  <span className="relative">{look.categoryName}</span>
+                  <span className="relative z-10">{look.categoryName}</span>
                 </button>
               );
             })}

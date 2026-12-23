@@ -57,8 +57,6 @@ export const animationConfig = {
       centerDelay: 0.24,
       ringStepStagger: 0.11,
       itemDuration: 0.68,
-      labelOffset: 0.18,
-      labelDuration: 0.42,
       hintDuration: 0.48,
       captionDelay: 0.5,
       captionDuration: 0.56,
