@@ -10,6 +10,7 @@ import {
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { animationConfig } from "@/shared/animations/animation.config";
+import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
@@ -17,7 +18,6 @@ import {
   AppLink,
   Button,
   Container,
-  EmptyState,
   LoadingState,
   Section,
 } from "@/shared/ui";
@@ -185,11 +185,9 @@ export function CartPageView() {
             <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-fg sm:text-4xl">
               Shopping Bag
             </h1>
-            {hasHydrated && (
+            {hasHydrated && itemCount > 0 && (
               <p className="mt-1.5 text-sm text-fg-muted">
-                {itemCount === 0
-                  ? "Nothing packed yet."
-                  : `${itemCount} ${itemCount === 1 ? "item" : "items"} ready for checkout.`}
+                {`${itemCount} ${itemCount === 1 ? "item" : "items"} ready for checkout.`}
               </p>
             )}
           </div>
@@ -209,19 +207,27 @@ export function CartPageView() {
                 }
                 animate={{ opacity: 1, scale: 1 }}
                 transition={animationConfig.spring.bagUnpack}
-                className="mx-auto max-w-xl rounded-lg border border-border bg-surface/40 p-8 sm:p-12"
+                className="mx-auto flex max-w-md flex-col items-center py-6 text-center sm:py-10"
               >
-                <EmptyState
-                  title="Your bag is empty"
-                  description="Explore the collection and pack pieces you love."
-                  action={
-                    <AppLink href="/categories/clothing">
-                      <Button variant="primary" size="md">
-                        Browse Collection
-                      </Button>
-                    </AppLink>
-                  }
+                <span
+                  aria-hidden="true"
+                  className="mb-8 h-px w-10 bg-border-strong"
                 />
+                <h2 className="font-serif text-2xl font-medium tracking-tight text-fg sm:text-3xl">
+                  Your bag is empty
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-fg-muted">
+                  Explore the collection and add pieces you love to see them
+                  here.
+                </p>
+                <AppLink
+                  href={siteConfig.navLinks[0]?.href ?? "/"}
+                  className="mt-8"
+                >
+                  <Button variant="primary" size="md">
+                    Browse Collection
+                  </Button>
+                </AppLink>
               </motion.div>
             ) : (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
@@ -318,7 +324,10 @@ export function CartPageView() {
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     </AppLink>
-                    <AppLink href="/categories/clothing" className="block w-full">
+                    <AppLink
+                      href={siteConfig.navLinks[0]?.href ?? "/"}
+                      className="block w-full"
+                    >
                       <Button variant="ghost" size="md" fullWidth>
                         Continue Shopping
                       </Button>
