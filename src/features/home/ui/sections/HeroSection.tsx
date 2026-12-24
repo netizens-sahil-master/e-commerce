@@ -75,6 +75,8 @@ export function HeroSection({ config }: HeroSectionProps) {
   const isLgDesktop = useMediaQuery("(min-width: 1024px)");
   const sectionRef = useRef<HTMLElement>(null);
   const snapLockRef = useRef(false);
+  const snapLockTimerRef = useRef<number | null>(null);
+  const addedSlugTimerRef = useRef<number | null>(null);
   const [stepCount, setStepCount] = useState(0);
   const [lastDirection, setLastDirection] = useState<1 | -1>(1);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -125,14 +127,25 @@ export function HeroSection({ config }: HeroSectionProps) {
           behavior: prefersReducedMotion ? "auto" : "smooth",
           block: "start",
         });
-        window.setTimeout(() => {
+        if (snapLockTimerRef.current !== null) {
+          window.clearTimeout(snapLockTimerRef.current);
+        }
+        snapLockTimerRef.current = window.setTimeout(() => {
           snapLockRef.current = false;
+          snapLockTimerRef.current = null;
         }, 850);
       }
     };
 
     el.addEventListener("wheel", handleWheel, { passive: false });
-    return () => el.removeEventListener("wheel", handleWheel);
+    return () => {
+      el.removeEventListener("wheel", handleWheel);
+      if (snapLockTimerRef.current !== null) {
+        window.clearTimeout(snapLockTimerRef.current);
+        snapLockTimerRef.current = null;
+      }
+      snapLockRef.current = false;
+    };
   }, [isLgDesktop, prefersReducedMotion, sceneModalOpen]);
 
   const totalSlides = HERO_SLIDES.length;
@@ -190,6 +203,15 @@ export function HeroSection({ config }: HeroSectionProps) {
     activeSlide.productSlugs.includes(p.slug),
   );
 
+  useEffect(() => {
+    return () => {
+      if (addedSlugTimerRef.current !== null) {
+        window.clearTimeout(addedSlugTimerRef.current);
+        addedSlugTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleQuickAddSceneProduct = (slug: string) => {
     const product = productsData.find((p) => p.slug === slug);
     if (!product) return;
@@ -198,8 +220,12 @@ export function HeroSection({ config }: HeroSectionProps) {
     if (!variant || !variant.available) return;
     useCartStore.getState().addItem(product.id, variant.id, 1);
     setAddedSlug(slug);
-    window.setTimeout(() => {
+    if (addedSlugTimerRef.current !== null) {
+      window.clearTimeout(addedSlugTimerRef.current);
+    }
+    addedSlugTimerRef.current = window.setTimeout(() => {
       setAddedSlug((curr) => (curr === slug ? null : curr));
+      addedSlugTimerRef.current = null;
     }, 1500);
   };
 
