@@ -88,7 +88,10 @@ export function RunwayModelNode({
         height: geometry.cardHeight,
         transformOrigin: "center center",
       }}
-      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform"
+      className={cn(
+        "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        isVisibleOnStage && "will-change-transform",
+      )}
     >
       {/* Inner wrapper handles subtle mount entrance without overriding runway coordinates */}
       <motion.div

@@ -360,46 +360,48 @@ export function WomensWearRunwayExperience({
         </div>
 
         {/* Tablet & mobile 3-slot compact garment strip (Prev / Active / Next) */}
-        <div
-          aria-label="Previous, active, and next garments"
-          className="mt-4 grid grid-cols-3 items-center gap-3 lg:hidden"
-        >
-          {compactDialSlots.map(({ label, index, look }) => {
-            if (!look) return null;
-            const isSlotActive = index === activeIndex;
-            return (
-              <button
-                key={`${label}-${look.id}`}
-                type="button"
-                aria-label={
-                  isSlotActive
-                    ? `Explore ${look.categoryName}`
-                    : `Try ${look.categoryName}`
-                }
-                aria-pressed={isSlotActive}
-                onClick={() =>
-                  isSlotActive ? handleOpenCategory(look.href) : walkToIndex(index)
-                }
-                className={cn(
-                  "flex cursor-pointer items-center justify-center border-0 bg-transparent p-1 transition-all duration-300",
-                  isSlotActive
-                    ? "scale-105 opacity-100"
-                    : "scale-90 opacity-60 hover:opacity-90",
-                )}
-              >
-                <div className="relative h-24 w-full sm:h-28">
-                  <AppImage
-                    src={look.garmentImageSrc ?? look.imageSrc}
-                    alt={look.garmentImageAlt ?? look.imageAlt}
-                    fill
-                    sizes="120px"
-                    className="object-contain object-center"
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        {hasHydrated && !isDesktop && (
+          <div
+            aria-label="Previous, active, and next garments"
+            className="mt-4 grid grid-cols-3 items-center gap-3 lg:hidden"
+          >
+            {compactDialSlots.map(({ label, index, look }) => {
+              if (!look) return null;
+              const isSlotActive = index === activeIndex;
+              return (
+                <button
+                  key={`${label}-${look.id}`}
+                  type="button"
+                  aria-label={
+                    isSlotActive
+                      ? `Explore ${look.categoryName}`
+                      : `Try ${look.categoryName}`
+                  }
+                  aria-pressed={isSlotActive}
+                  onClick={() =>
+                    isSlotActive ? handleOpenCategory(look.href) : walkToIndex(index)
+                  }
+                  className={cn(
+                    "flex cursor-pointer items-center justify-center border-0 bg-transparent p-1 transition-all duration-300",
+                    isSlotActive
+                      ? "scale-105 opacity-100"
+                      : "scale-90 opacity-60 hover:opacity-90",
+                  )}
+                >
+                  <div className="relative h-24 w-full sm:h-28">
+                    <AppImage
+                      src={look.garmentImageSrc ?? look.imageSrc}
+                      alt={look.garmentImageAlt ?? look.imageAlt}
+                      fill
+                      sizes="120px"
+                      className="object-contain object-center"
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Bottom-Left Active Look Caption (matches reference layout) */}
         <motion.div

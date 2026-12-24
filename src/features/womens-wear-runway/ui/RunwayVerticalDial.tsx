@@ -108,7 +108,10 @@ function DialGarmentNode({
         height: geometry.cardHeight,
         transformOrigin: "center center",
       }}
-      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform"
+      className={cn(
+        "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        isVisibleSlot && "will-change-transform",
+      )}
     >
       <button
         type="button"
@@ -147,9 +150,7 @@ function DialGarmentNode({
             sizes={DIAL_IMAGE_SIZES}
             className={cn(
               "object-contain object-center transition-transform duration-500 ease-out group-hover:scale-[1.05]",
-              isActive
-                ? "drop-shadow-[0_14px_24px_rgba(22,21,19,0.16)]"
-                : "drop-shadow-[0_6px_12px_rgba(22,21,19,0.08)]",
+              isActive && "drop-shadow-[0_14px_24px_rgba(22,21,19,0.16)]",
             )}
           />
         </div>
