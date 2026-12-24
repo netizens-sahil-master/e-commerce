@@ -10,8 +10,8 @@ export interface MensWearCategoryLook {
 }
 
 /**
- * Men's Wear category types featured on the interactive orbital carousel (/mens-wear).
- * Clicking the active garment or its explore link opens the collection page.
+ * Men's Wear category types featured on the studio turntable showcase (/mens-wear).
+ * Clicking the active look or its explore link opens the collection page.
  */
 export const mensWearRingLooks: MensWearCategoryLook[] = [
   {
@@ -20,9 +20,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Shirts",
     description: "Crisp yarn-dyed cotton, relaxed linen weaves & tonal panels.",
     href: "/categories/clothing",
-    imageSrc: "/media/studio/categories/mens-wear/shirts-v3.webp",
-    imageAlt: "Men's Wear — Shirts",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-shirts.webp",
+    imageAlt: "Model wearing Men's Wear striped linen shirt and tailored trousers",
+    imageFit: "cover",
   },
   {
     id: "mens-trousers",
@@ -30,9 +30,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Trousers & Pants",
     description: "Wide pleated linen trousers, raw selvedge denim & daily chinos.",
     href: "/categories/clothing",
-    imageSrc: "/media/studio/categories/mens-wear/pents-v2.webp",
-    imageAlt: "Men's Wear — Trousers and Pants",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-trousers.webp",
+    imageAlt: "Model wearing Men's Wear wide pleated linen trousers",
+    imageFit: "cover",
   },
   {
     id: "mens-overshirts",
@@ -40,9 +40,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Overshirts & Jackets",
     description: "Structured wool overshirts, chore jackets & transitional layers.",
     href: "/categories/clothing",
-    imageSrc: "/media/products/woolen-jacket.webp",
-    imageAlt: "Men's Wear — Overshirts and Jackets",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-overshirts.webp",
+    imageAlt: "Model wearing Men's Wear dark slate wool chore overshirt",
+    imageFit: "cover",
   },
   {
     id: "mens-suits",
@@ -50,29 +50,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Suits & Blazers",
     description: "Super 120s merino wool suiting with natural shoulder roll.",
     href: "/categories/clothing",
-    imageSrc: "/media/products/suit-green.webp",
-    imageAlt: "Men's Wear — Suits and Blazers",
-    imageFit: "contain",
-  },
-  {
-    id: "mens-kurta",
-    slug: "kurta",
-    categoryName: "Kurta & Ethnic",
-    description: "Silk-cotton embroidered kurtas crafted for festive calm.",
-    href: "/categories/clothing",
-    imageSrc: "/media/products/kurta-designer.webp",
-    imageAlt: "Men's Wear — Kurta and Ethnic",
-    imageFit: "contain",
-  },
-  {
-    id: "mens-tshirts",
-    slug: "t-shirts",
-    categoryName: "T-Shirts & Knits",
-    description: "Boxy 260 GSM organic cotton tees built to hold structure.",
-    href: "/categories/clothing",
-    imageSrc: "/media/products/designer-tshirt.webp",
-    imageAlt: "Men's Wear — T-Shirts and Knits",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-suits.webp",
+    imageAlt: "Model wearing Men's Wear forest-green merino wool suit",
+    imageFit: "cover",
   },
   {
     id: "mens-hoodies",
@@ -80,9 +60,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Hoodies & Sweatshirts",
     description: "Structured 440 GSM loopback French terry with double-lined hood.",
     href: "/categories/clothing",
-    imageSrc: "/media/products/hoodie.webp",
-    imageAlt: "Men's Wear — Hoodies and Sweatshirts",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-hoodies.webp",
+    imageAlt: "Model wearing Men's Wear forest-olive heavyweight hoodie",
+    imageFit: "cover",
   },
   {
     id: "mens-sherwani",
@@ -90,9 +70,9 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     categoryName: "Sherwani",
     description: "Structured bandhgala silhouettes & regal double-breasted sets.",
     href: "/categories/clothing",
-    imageSrc: "/media/studio/categories/mens-wear/sherwani.webp",
-    imageAlt: "Men's Wear — Sherwani",
-    imageFit: "contain",
+    imageSrc: "/media/studio/categories/mens-wear/models/model-sherwani.webp",
+    imageAlt: "Model wearing Men's Wear warm ivory bandhgala sherwani",
+    imageFit: "cover",
   },
 ];
 

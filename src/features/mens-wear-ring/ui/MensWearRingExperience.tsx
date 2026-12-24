@@ -8,7 +8,13 @@ import {
   useMotionValue,
   useSpring,
 } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Pause,
+  Play,
+} from "lucide-react";
 import {
   DEFAULT_MENS_RING_INDEX,
   type MensWearCategoryLook,
@@ -20,14 +26,14 @@ import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { cn } from "@/shared/lib/utils";
 import { AppLink } from "@/shared/ui";
 import {
-  DRAG_SENSITIVITY,
+  AUTO_ROTATE_INTERVAL_MS,
+  DRAG_SENSITIVITY_PX,
   DRAG_THRESHOLD_PX,
-  ORBIT_GEOMETRY,
-  ORBIT_TRACK,
+  TRACK_GEOMETRY,
+  formatSlideIndex,
   getEntranceTransition,
   getRingStepDistance,
-  getShortestRotationDelta,
-  getTrackPoint,
+  getSignedTrackOffset,
   normalizeIndex,
 } from "../model/orbit";
 import { OrbitModelNode } from "./OrbitModelNode";
@@ -39,14 +45,15 @@ export interface MensWearRingExperienceProps {
 interface DragSession {
   pointerId: number;
   startX: number;
-  startRot: number;
+  startPos: number;
   hasDragged: boolean;
 }
 
 /**
- * Interactive orbital ring showcasing Men's Wear styles.
- * Drag/swipe or use arrow controls to rotate; select the active style
- * to browse its full collection.
+ * 5-up horizontal depth carousel showcasing Men's Wear looks.
+ * Always displays 5 crisp, 100% solid opaque full-body studio models grouped
+ * tightly across the stage with subtle side blur, drag/keyboard navigation,
+ * gentle auto-advance, and a segmented hairline timeline bar.
  */
 export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
   const router = useRouter();
@@ -58,18 +65,19 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
 
   const total = looks.length;
   const safeTotal = Math.max(total, 1);
-  const stepDeg = 360 / safeTotal;
   const initialIndex = Math.min(DEFAULT_MENS_RING_INDEX, safeTotal - 1);
 
   const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [isDragging, setIsDragging] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(true);
 
-  const rotationTarget = useMotionValue(initialIndex * stepDeg);
-  const smoothRotation = useSpring(
-    rotationTarget,
+  const positionTarget = useMotionValue(initialIndex);
+  const smoothPosition = useSpring(
+    positionTarget,
     prefersReducedMotion
       ? animationConfig.mensWearRing.reducedSpring
-      : animationConfig.mensWearRing.spring,
+      : { stiffness: 115, damping: 24, mass: 0.95 },
   );
 
   const dragStartRef = useRef<DragSession | null>(null);
@@ -77,25 +85,60 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
 
   const activeLook = looks[activeIndex] ?? looks[0];
 
-  const rotateToIndex = useCallback(
+  const slideToIndex = useCallback(
     (targetIdx: number) => {
       if (total === 0) return;
       const normalized = normalizeIndex(targetIdx, total);
-      const currentRot = rotationTarget.get();
-      const delta = getShortestRotationDelta(currentRot, normalized * stepDeg);
-      rotationTarget.set(currentRot + delta);
+      const currentPos = positionTarget.get();
+      const delta = getSignedTrackOffset(normalized, currentPos, total);
+      positionTarget.set(currentPos + delta);
       setActiveIndex(normalized);
     },
-    [rotationTarget, stepDeg, total],
+    [positionTarget, total],
   );
 
   const handlePrev = useCallback(() => {
-    rotateToIndex(activeIndex - 1);
-  }, [activeIndex, rotateToIndex]);
+    const currentPos = positionTarget.get();
+    const nextPos = Math.round(currentPos) - 1;
+    positionTarget.set(nextPos);
+    setActiveIndex(normalizeIndex(nextPos, total));
+  }, [positionTarget, total]);
 
   const handleNext = useCallback(() => {
-    rotateToIndex(activeIndex + 1);
-  }, [activeIndex, rotateToIndex]);
+    const currentPos = positionTarget.get();
+    const nextPos = Math.round(currentPos) + 1;
+    positionTarget.set(nextPos);
+    setActiveIndex(normalizeIndex(nextPos, total));
+  }, [positionTarget, total]);
+
+  // Gentle auto-slide (pauses on drag, hover, reduced motion, or manual pause)
+  useEffect(() => {
+    if (
+      !hasHydrated ||
+      prefersReducedMotion ||
+      !isPlaying ||
+      isDragging ||
+      isHovered ||
+      total <= 1
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const nextPos = Math.round(positionTarget.get()) + 1;
+      positionTarget.set(nextPos);
+      setActiveIndex(normalizeIndex(nextPos, total));
+    }, AUTO_ROTATE_INTERVAL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [
+    hasHydrated,
+    prefersReducedMotion,
+    isPlaying,
+    isDragging,
+    isHovered,
+    positionTarget,
+    total,
+  ]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -117,15 +160,18 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         handleNext();
+      } else if (e.key === " ") {
+        if (target?.tagName !== "BUTTON" && target?.tagName !== "A") {
+          e.preventDefault();
+          setIsPlaying((prev) => !prev);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleNext, handlePrev]);
 
-  // Pointer Drag to Rotate — works from any garment or empty stage area.
-  // Pointer capture begins only after crossing DRAG_THRESHOLD_PX so normal clicks
-  // on the active garment (navigate) and inactive garments (bring to front) still work.
+  // Pointer Drag to Slide
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragStartRef.current) return;
     if ((e.target as HTMLElement).closest("a")) return;
@@ -133,7 +179,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     dragStartRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
-      startRot: rotationTarget.get(),
+      startPos: positionTarget.get(),
       hasDragged: false,
     };
   };
@@ -153,13 +199,13 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       setIsDragging(true);
     }
 
-    const sensitivity = isDesktop
-      ? DRAG_SENSITIVITY.desktop
-      : DRAG_SENSITIVITY.compact;
-    const nextRot = drag.startRot - dx * sensitivity;
-    rotationTarget.set(nextRot);
+    const pxPerCard = isDesktop
+      ? DRAG_SENSITIVITY_PX.desktop
+      : DRAG_SENSITIVITY_PX.compact;
+    const nextPos = drag.startPos - dx / pxPerCard;
+    positionTarget.set(nextPos);
 
-    const snappedIdx = normalizeIndex(Math.round(nextRot / stepDeg), total);
+    const snappedIdx = normalizeIndex(Math.round(nextPos), total);
     if (snappedIdx !== activeIndex) {
       setActiveIndex(snappedIdx);
     }
@@ -172,11 +218,9 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     if (drag.hasDragged) {
-      const currentRot = rotationTarget.get();
-      const snappedIdx = normalizeIndex(Math.round(currentRot / stepDeg), total);
-      const snappedRot = Math.round(currentRot / stepDeg) * stepDeg;
-      rotationTarget.set(snappedRot);
-      setActiveIndex(snappedIdx);
+      const snappedPos = Math.round(positionTarget.get());
+      positionTarget.set(snappedPos);
+      setActiveIndex(normalizeIndex(snappedPos, total));
     }
     dragStartRef.current = null;
     setIsDragging(false);
@@ -190,12 +234,13 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     }
   };
 
-  // Responsive ellipse geometry
-  const { radiusX, radiusY, cardWidth, cardHeight } = isDesktop
-    ? ORBIT_GEOMETRY.desktop
+  const { spacing, cardWidth, cardHeight } = isDesktop
+    ? TRACK_GEOMETRY.desktop
     : isTablet
-      ? ORBIT_GEOMETRY.tablet
-      : ORBIT_GEOMETRY.mobile;
+      ? TRACK_GEOMETRY.tablet
+      : TRACK_GEOMETRY.mobile;
+
+  const stageHeight = isDesktop ? 590 : isTablet ? 490 : 400;
 
   if (total === 0 || !activeLook) {
     return null;
@@ -215,7 +260,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             prefersReducedMotion,
             entrance.headerDuration,
           )}
-          className="flex flex-col gap-6 border-b border-fg/12 pb-6 lg:flex-row lg:items-end lg:justify-between"
+          className="flex flex-col gap-4 pb-6 lg:flex-row lg:items-end lg:justify-between"
         >
           <div className="max-w-2xl">
             <p className="font-mono text-[11px] font-medium tracking-[0.2em] text-fg-muted uppercase">
@@ -224,127 +269,46 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             <h1 className="mt-2 text-[clamp(2.4rem,5.2vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
               MEN&apos;S WARDROBE.
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-[15px]">
-              Browse every silhouette across our menswear range — drag or step
-              through to discover each style.
-            </p>
           </div>
 
-          {/* Right-aligned minimal navigation controls */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={handlePrev}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/20 bg-surface-elevated/75 px-4 py-2 font-mono text-[11px] font-medium tracking-[0.14em] text-fg uppercase backdrop-blur-xs transition-colors hover:border-fg hover:bg-fg hover:text-bg"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Previous</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-accent bg-accent px-4 py-2 font-mono text-[11px] font-medium tracking-[0.14em] text-accent-fg uppercase transition-colors hover:bg-accent/90"
-            >
-              <span>Next</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <p className="max-w-sm text-sm leading-relaxed text-fg-muted lg:text-right">
+            Browse every silhouette across our menswear line — select the
+            centered look to explore.
+          </p>
         </motion.div>
-      </div>
 
-      {/* Central Interactive Orbital Stage */}
-      <div className="relative mx-auto mt-4 max-w-[1440px] px-4 sm:px-6 lg:px-10">
-        <div
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onClickCapture={handleClickCapture}
-          style={{ perspective: "1200px" }}
-          className={cn(
-            "relative flex h-[390px] w-full select-none items-center justify-center touch-pan-y sm:h-[480px] lg:h-[600px]",
-            isDragging ? "cursor-grabbing" : "cursor-grab",
+        {/* Enclosed Studio Stage */}
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={getEntranceTransition(
+            prefersReducedMotion,
+            entrance.stageDuration,
+            entrance.stageDelay,
           )}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          className="relative overflow-hidden rounded-[24px] border border-fg/8 bg-[linear-gradient(180deg,#E8E8E6_0%,#EFEFED_58%,#F5F5F3_82%,#EBEBE9_100%)] shadow-[0_24px_60px_rgba(22,21,19,0.06)] sm:rounded-[32px]"
         >
-          {/* Ambient Daylight Radial Wash */}
+          {/* Studio Softbox Overhead Light */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_50%_at_50%_58%,rgba(255,255,255,0.88)_0%,color-mix(in_srgb,var(--color-bg)_0%,transparent)_72%)]"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_56%_at_50%_40%,rgba(255,255,255,0.68)_0%,rgba(255,255,255,0)_74%)]"
           />
 
-          {/* Orbital Floor Track (single middle dotted ellipse + tracking nodes) */}
-          {hasHydrated && (
-            <motion.svg
-              aria-hidden="true"
-              viewBox={`0 0 ${ORBIT_TRACK.viewBoxWidth} ${ORBIT_TRACK.viewBoxHeight}`}
-              initial={
-                prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }
-              }
-              animate={{ opacity: 1, scale: 1 }}
-              transition={getEntranceTransition(
-                prefersReducedMotion,
-                entrance.trackDuration,
-                entrance.trackDelay,
-              )}
-              className="pointer-events-none absolute bottom-[34px] left-1/2 z-[16] w-[96%] max-w-[1020px] -translate-x-1/2 overflow-visible sm:bottom-[46px] lg:bottom-[58px]"
-            >
-              <ellipse
-                cx={ORBIT_TRACK.cx}
-                cy={ORBIT_TRACK.cy}
-                rx={ORBIT_TRACK.rx}
-                ry={ORBIT_TRACK.ry}
-                fill="none"
-                stroke="var(--color-fg)"
-                strokeOpacity="0.28"
-                strokeWidth="1.2"
-                strokeDasharray="4 7"
-              />
-
-              {looks.map((look, i) => {
-                const point = getTrackPoint(i, activeIndex, stepDeg);
-                const isFront = i === activeIndex;
-                return (
-                  <circle
-                    key={look.id}
-                    cx={point.x}
-                    cy={point.y}
-                    r={isFront ? 6 : 3.5}
-                    fill={isFront ? "var(--color-fg)" : "var(--color-bg)"}
-                    stroke="var(--color-fg)"
-                    strokeWidth={isFront ? 1.5 : 1}
-                    opacity={isFront ? 0.9 : 0.45}
-                  />
-                );
-              })}
-            </motion.svg>
-          )}
-
-          {/* Illuminated Circular Concrete Low Pedestal */}
-          <motion.div
-            aria-hidden="true"
-            initial={
-              prefersReducedMotion
-                ? false
-                : { opacity: 0, y: 14, scale: 0.92 }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={getEntranceTransition(
-              prefersReducedMotion,
-              entrance.stageDuration,
-              entrance.stageDelay,
+          {/* Interactive 5-Up Linear Depth Track */}
+          <div
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onClickCapture={handleClickCapture}
+            style={{ height: stageHeight }}
+            className={cn(
+              "relative w-full select-none overflow-hidden touch-pan-y",
+              isDragging ? "cursor-grabbing" : "cursor-grab",
             )}
-            className="pointer-events-none absolute bottom-[30px] left-1/2 z-[15] -translate-x-1/2 sm:bottom-[42px] lg:bottom-[54px]"
           >
-            {/* Floor contact glow */}
-            <div className="h-[74px] w-[230px] rounded-[100%] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.95)_0%,rgba(22,21,19,0.08)_60%,transparent_78%)] sm:h-[88px] sm:w-[290px] lg:h-[104px] lg:w-[340px]" />
-            {/* Pedestal bevel side */}
-            <div className="absolute top-[22px] left-1/2 h-[26px] w-[176px] -translate-x-1/2 rounded-b-[100%] border-x border-b border-fg/14 bg-gradient-to-b from-border-strong to-surface shadow-[0_18px_36px_rgba(22,21,19,0.16)] sm:top-[26px] sm:h-[30px] sm:w-[228px] lg:top-[30px] lg:h-[34px] lg:w-[272px]" />
-            {/* Pedestal top surface */}
-            <div className="absolute top-[10px] left-1/2 h-[34px] w-[176px] -translate-x-1/2 rounded-[100%] border border-surface-elevated/80 bg-[radial-gradient(ellipse_at_50%_35%,var(--color-surface-elevated)_0%,var(--color-surface)_65%,var(--color-border-strong)_100%)] shadow-[inset_0_1px_12px_rgba(255,255,255,0.9)] sm:top-[12px] sm:h-[40px] sm:w-[228px] lg:top-[14px] lg:h-[46px] lg:w-[272px]" />
-          </motion.div>
-
-          {/* Orbiting Category Silhouettes — mount only after hydration so viewport geometry never jumps */}
-          <div className="relative h-full w-full">
             {hasHydrated &&
               looks.map((look, index) => (
                 <OrbitModelNode
@@ -356,38 +320,137 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                   isInitiallyActive={index === initialIndex}
                   ringStep={getRingStepDistance(index, initialIndex, total)}
                   prefersReducedMotion={prefersReducedMotion}
-                  smoothRotationDeg={smoothRotation}
-                  radiusX={radiusX}
-                  radiusY={radiusY}
+                  smoothPosition={smoothPosition}
+                  spacing={spacing}
                   cardWidth={cardWidth}
                   cardHeight={cardHeight}
-                  onSelect={() => rotateToIndex(index)}
+                  onSelect={() => slideToIndex(index)}
                   onOpenCategory={() => router.push(look.href)}
                 />
               ))}
           </div>
 
-          {/* Drag Hint Label */}
-          <motion.p
-            aria-hidden="true"
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={getEntranceTransition(
-              prefersReducedMotion,
-              entrance.hintDuration,
-              entrance.captionDelay,
-            )}
-            className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] tracking-[0.2em] text-fg-muted uppercase"
-          >
-            ← Drag to Rotate →
-          </motion.p>
-        </div>
+          {/* Bottom Hairline Segmented Timeline Bar */}
+          <div className="relative z-[120] flex items-center justify-between gap-3 px-4 pb-4 pt-1 sm:gap-5 sm:px-7 sm:pb-6 lg:px-9">
+            <button
+              type="button"
+              onClick={handlePrev}
+              aria-label="Previous style"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg/65 transition-colors hover:bg-fg/6 hover:text-fg focus-visible:outline-2 focus-visible:outline-fg"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
 
-        {/* Active Style Caption */}
+            <div
+              role="tablist"
+              aria-label="Men's wear style index"
+              className="flex min-w-0 flex-1 items-start gap-1.5 sm:gap-2.5"
+            >
+              {looks.map((look, index) => {
+                const isActive = index === activeIndex;
+                return (
+                  <button
+                    key={look.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`${formatSlideIndex(index)} ${look.categoryName}`}
+                    onClick={() => slideToIndex(index)}
+                    className={cn(
+                      "group flex min-w-0 cursor-pointer flex-col items-start gap-1.5 text-left transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg",
+                      isActive
+                        ? "flex-[2.8] sm:flex-[2.4]"
+                        : "flex-1 hover:opacity-80",
+                    )}
+                  >
+                    <span className="relative block h-[1.5px] w-full overflow-hidden rounded-full bg-fg/18">
+                      {isActive && (
+                        <motion.span
+                          key={
+                            isPlaying && !isHovered && !isDragging
+                              ? `playing-${activeIndex}`
+                              : `paused-${activeIndex}`
+                          }
+                          initial={{
+                            scaleX:
+                              isPlaying &&
+                              !isHovered &&
+                              !isDragging &&
+                              !prefersReducedMotion
+                                ? 0
+                                : 1,
+                          }}
+                          animate={{ scaleX: 1 }}
+                          transition={
+                            isPlaying &&
+                            !isHovered &&
+                            !isDragging &&
+                            !prefersReducedMotion
+                              ? {
+                                  duration: AUTO_ROTATE_INTERVAL_MS / 1000,
+                                  ease: "linear",
+                                }
+                              : { duration: 0.25 }
+                          }
+                          className="absolute inset-0 origin-left bg-fg"
+                        />
+                      )}
+                    </span>
+
+                    <span className="flex w-full min-w-0 items-center gap-1.5 font-mono text-[9.5px] tracking-[0.08em] uppercase sm:text-[10px]">
+                      <span
+                        className={cn(
+                          "shrink-0 transition-colors",
+                          isActive
+                            ? "font-semibold text-fg"
+                            : "text-fg/40 group-hover:text-fg/70",
+                        )}
+                      >
+                        {formatSlideIndex(index)}
+                      </span>
+                      {isActive && (
+                        <span className="truncate font-sans text-[10px] font-medium tracking-[0.06em] text-fg/80 sm:text-[10.5px]">
+                          {look.categoryName}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              {!prefersReducedMotion && (
+                <button
+                  type="button"
+                  onClick={() => setIsPlaying((prev) => !prev)}
+                  aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-fg/65 transition-colors hover:bg-fg/6 hover:text-fg focus-visible:outline-2 focus-visible:outline-fg"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-3 w-3 fill-current" />
+                  ) : (
+                    <Play className="h-3 w-3 fill-current" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="Next style"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-fg/65 transition-colors hover:bg-fg/6 hover:text-fg focus-visible:outline-2 focus-visible:outline-fg"
+              >
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Minimal Centered Active Caption & CTA */}
         <motion.div
           aria-live="polite"
           aria-atomic="true"
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={getEntranceTransition(
             prefersReducedMotion,
@@ -401,7 +464,9 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
               key={activeLook.id}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              exit={
+                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+              }
               transition={getEntranceTransition(
                 prefersReducedMotion,
                 animationConfig.duration.base,
