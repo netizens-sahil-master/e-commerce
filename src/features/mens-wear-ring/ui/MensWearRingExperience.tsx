@@ -298,7 +298,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
           )}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          className="relative overflow-hidden rounded-[24px] border border-fg/8 bg-[linear-gradient(180deg,#E8E8E6_0%,#EFEFED_58%,#F5F5F3_82%,#EBEBE9_100%)] shadow-[0_24px_60px_rgba(22,21,19,0.06)] sm:rounded-[32px]"
+          className="relative isolate z-0 overflow-hidden rounded-[24px] border border-fg/8 bg-[linear-gradient(180deg,#E8E8E6_0%,#EFEFED_58%,#F5F5F3_82%,#EBEBE9_100%)] shadow-[0_24px_60px_rgba(22,21,19,0.06)] sm:rounded-[32px]"
         >
           {/* Studio Softbox Overhead Light */}
           <div
