@@ -19,7 +19,7 @@ import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { getShortestCyclicDelta } from "@/shared/lib/carousel";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink } from "@/shared/ui";
+import { AppImage, AppLink, BackButton } from "@/shared/ui";
 import {
   DIAL_GEOMETRY,
   DRAG_THRESHOLD_PX,
@@ -239,9 +239,11 @@ export function WomensWearRunwayExperience({
           className="flex flex-col gap-6 border-b border-fg/12 pb-6 lg:flex-row lg:items-end lg:justify-between"
         >
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-[11px] font-medium tracking-[0.2em] text-fg-muted uppercase">
-              WOMEN&apos;S WEAR // RUNWAY
-            </p>
+            <BackButton
+              label="WOMEN'S WEAR // RUNWAY"
+              hoverLabel="Back to previous"
+              fallbackHref="/"
+            />
             <h1 className="mt-2 whitespace-nowrap text-[clamp(1.55rem,4.4vw,4.25rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
               WOMEN&apos;S WARDROBE.
             </h1>

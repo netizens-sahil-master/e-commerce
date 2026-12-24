@@ -43,6 +43,7 @@ import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import {
   AppImage,
+  BackButton,
   Container,
   Grid,
   ImageMagnifier,
@@ -1619,9 +1620,12 @@ export function CategoryRailExperience({
         <Container className="pt-8 pb-3 sm:pt-10 sm:pb-4">
           <div className="flex flex-col items-center justify-between gap-4 lg:flex-row lg:items-end">
             <div className="text-center lg:flex-1 lg:text-left">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-fg-muted">
-                {collection.eyebrow}
-              </p>
+              <BackButton
+                label={collection.eyebrow}
+                hoverLabel="Back to previous"
+                fallbackHref="/"
+                className="tracking-[0.24em]"
+              />
               <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-fg sm:text-4xl">
                 {collection.title}
               </h1>
