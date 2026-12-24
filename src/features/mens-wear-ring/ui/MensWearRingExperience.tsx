@@ -24,7 +24,7 @@ import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { cn } from "@/shared/lib/utils";
-import { AppLink } from "@/shared/ui";
+import { AppLink, BackButton } from "@/shared/ui";
 import {
   DRAG_SENSITIVITY_PX,
   DRAG_THRESHOLD_PX,
@@ -271,9 +271,11 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
           className="flex flex-col gap-4 pb-6 lg:flex-row lg:items-end lg:justify-between"
         >
           <div className="max-w-2xl">
-            <p className="font-mono text-[11px] font-medium tracking-[0.2em] text-fg-muted uppercase">
-              MEN&apos;S WEAR // COLLECTIONS
-            </p>
+            <BackButton
+              label="MEN'S WEAR // COLLECTIONS"
+              hoverLabel="Back to previous"
+              fallbackHref="/"
+            />
             <h1 className="mt-2 text-[clamp(2.4rem,5.2vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
               MEN&apos;S WARDROBE.
             </h1>
