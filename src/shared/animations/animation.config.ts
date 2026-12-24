@@ -47,8 +47,10 @@ export const animationConfig = {
     staggerStep: 0.04,
   },
   mensWearRing: {
-    spring: { stiffness: 120, damping: 24, mass: 0.9 },
+    spring: { stiffness: 115, damping: 24, mass: 0.95 },
     reducedSpring: { stiffness: 1000, damping: 100 },
+    autoRotateIntervalMs: 4000,
+    progressResetDuration: 0.25,
     entrance: {
       headerDuration: 0.58,
       stageDelay: 0.1,

@@ -1,3 +1,5 @@
+import { getShortestCyclicDelta } from "@/shared/lib/carousel";
+
 export {
   DRAG_THRESHOLD_PX,
   getEntranceTransition,
@@ -15,8 +17,6 @@ export const DRAG_SENSITIVITY_PX = {
   compact: 150,
 } as const;
 
-export const AUTO_ROTATE_INTERVAL_MS = 4000;
-
 export const ORBIT_IMAGE_SIZES =
   "(max-width: 767px) 180px, (max-width: 1023px) 240px, 320px";
 
@@ -30,10 +30,7 @@ export function getSignedTrackOffset(
   total: number,
 ): number {
   if (total <= 0) return 0;
-  let delta = (index - activeFloat) % total;
-  if (delta > total / 2) delta -= total;
-  if (delta < -total / 2) delta += total;
-  return delta;
+  return getShortestCyclicDelta(activeFloat, index, total);
 }
 
 /**
@@ -61,12 +58,11 @@ export function getTrackCardScale(offset: number): number {
   return Math.max(0.58, 0.86 - (abs - 1) * 0.14);
 }
 
-/** Camera depth-of-field blur: center razor sharp, sides gently out-of-focus. */
-export function getTrackCardBlur(offset: number): string {
-  const abs = Math.abs(offset);
-  if (abs <= 0.35) return "blur(0px)";
-  const blurPx = Math.min(4.2, (abs - 0.35) * 1.45);
-  return `blur(${blurPx.toFixed(2)}px)`;
+/** Discrete depth-of-field blur class to avoid per-frame GPU filter animation. */
+export function getTrackCardBlurClass(step: number): string {
+  if (step <= 0) return "";
+  if (step === 1) return "blur-[1.2px]";
+  return "blur-[2.8px]";
 }
 
 export function getTrackCardZIndex(offset: number): number {

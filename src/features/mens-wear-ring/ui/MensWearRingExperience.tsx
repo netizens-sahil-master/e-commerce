@@ -26,7 +26,6 @@ import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { cn } from "@/shared/lib/utils";
 import { AppLink } from "@/shared/ui";
 import {
-  AUTO_ROTATE_INTERVAL_MS,
   DRAG_SENSITIVITY_PX,
   DRAG_THRESHOLD_PX,
   TRACK_GEOMETRY,
@@ -61,7 +60,13 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const isTablet = useMediaQuery("(min-width: 768px)");
-  const { entrance } = animationConfig.mensWearRing;
+  const {
+    entrance,
+    spring,
+    reducedSpring,
+    autoRotateIntervalMs,
+    progressResetDuration,
+  } = animationConfig.mensWearRing;
 
   const total = looks.length;
   const safeTotal = Math.max(total, 1);
@@ -71,13 +76,12 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [isDocumentVisible, setIsDocumentVisible] = useState(true);
 
   const positionTarget = useMotionValue(initialIndex);
   const smoothPosition = useSpring(
     positionTarget,
-    prefersReducedMotion
-      ? animationConfig.mensWearRing.reducedSpring
-      : { stiffness: 115, damping: 24, mass: 0.95 },
+    prefersReducedMotion ? reducedSpring : spring,
   );
 
   const dragStartRef = useRef<DragSession | null>(null);
@@ -111,34 +115,39 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     setActiveIndex(normalizeIndex(nextPos, total));
   }, [positionTarget, total]);
 
-  // Gentle auto-slide (pauses on drag, hover, reduced motion, or manual pause)
+  // Pause auto-slide when the browser tab is hidden
   useEffect(() => {
-    if (
-      !hasHydrated ||
-      prefersReducedMotion ||
-      !isPlaying ||
-      isDragging ||
-      isHovered ||
-      total <= 1
-    ) {
-      return;
-    }
+    const handleVisibilityChange = () => {
+      setIsDocumentVisible(!document.hidden);
+    };
+    handleVisibilityChange();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  // Gentle auto-slide (pauses on drag, hover, hidden tab, reduced motion, or manual pause)
+  const isAutoPlaying =
+    hasHydrated &&
+    !prefersReducedMotion &&
+    isPlaying &&
+    isDocumentVisible &&
+    !isDragging &&
+    !isHovered &&
+    total > 1;
+
+  useEffect(() => {
+    if (!isAutoPlaying) return;
+
     const timer = window.setInterval(() => {
       const nextPos = Math.round(positionTarget.get()) + 1;
       positionTarget.set(nextPos);
       setActiveIndex(normalizeIndex(nextPos, total));
-    }, AUTO_ROTATE_INTERVAL_MS);
+    }, autoRotateIntervalMs);
 
     return () => window.clearInterval(timer);
-  }, [
-    hasHydrated,
-    prefersReducedMotion,
-    isPlaying,
-    isDragging,
-    isHovered,
-    positionTarget,
-    total,
-  ]);
+  }, [autoRotateIntervalMs, isAutoPlaying, positionTarget, total]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -160,7 +169,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         handleNext();
-      } else if (e.key === " ") {
+      } else if (e.key === " " && !prefersReducedMotion) {
         if (target?.tagName !== "BUTTON" && target?.tagName !== "A") {
           e.preventDefault();
           setIsPlaying((prev) => !prev);
@@ -169,7 +178,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleNext, handlePrev]);
+  }, [handleNext, handlePrev, prefersReducedMotion]);
 
   // Pointer Drag to Slide
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -240,8 +249,6 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
       ? TRACK_GEOMETRY.tablet
       : TRACK_GEOMETRY.mobile;
 
-  const stageHeight = isDesktop ? 590 : isTablet ? 490 : 400;
-
   if (total === 0 || !activeLook) {
     return null;
   }
@@ -303,9 +310,8 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
             onClickCapture={handleClickCapture}
-            style={{ height: stageHeight }}
             className={cn(
-              "relative w-full select-none overflow-hidden touch-pan-y",
+              "relative h-[400px] w-full select-none overflow-hidden touch-pan-y md:h-[490px] lg:h-[590px]",
               isDragging ? "cursor-grabbing" : "cursor-grab",
             )}
           >
@@ -342,7 +348,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             </button>
 
             <div
-              role="tablist"
+              role="group"
               aria-label="Men's wear style index"
               className="flex min-w-0 flex-1 items-start gap-1.5 sm:gap-2.5"
             >
@@ -352,8 +358,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                   <button
                     key={look.id}
                     type="button"
-                    role="tab"
-                    aria-selected={isActive}
+                    aria-current={isActive ? "true" : undefined}
                     aria-label={`${formatSlideIndex(index)} ${look.categoryName}`}
                     onClick={() => slideToIndex(index)}
                     className={cn(
@@ -367,30 +372,21 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                       {isActive && (
                         <motion.span
                           key={
-                            isPlaying && !isHovered && !isDragging
+                            isAutoPlaying
                               ? `playing-${activeIndex}`
                               : `paused-${activeIndex}`
                           }
                           initial={{
-                            scaleX:
-                              isPlaying &&
-                              !isHovered &&
-                              !isDragging &&
-                              !prefersReducedMotion
-                                ? 0
-                                : 1,
+                            scaleX: isAutoPlaying ? 0 : 1,
                           }}
                           animate={{ scaleX: 1 }}
                           transition={
-                            isPlaying &&
-                            !isHovered &&
-                            !isDragging &&
-                            !prefersReducedMotion
+                            isAutoPlaying
                               ? {
-                                  duration: AUTO_ROTATE_INTERVAL_MS / 1000,
+                                  duration: autoRotateIntervalMs / 1000,
                                   ease: "linear",
                                 }
-                              : { duration: 0.25 }
+                              : { duration: progressResetDuration }
                           }
                           className="absolute inset-0 origin-left bg-fg"
                         />

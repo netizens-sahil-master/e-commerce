@@ -3,12 +3,14 @@
 import { motion, useTransform, type MotionValue } from "motion/react";
 import type { MensWearCategoryLook } from "@/data/mens-wear/mens-wear.data";
 import { animationConfig } from "@/shared/animations";
+import { cn } from "@/shared/lib/utils";
 import { AppImage } from "@/shared/ui";
 import {
   ORBIT_IMAGE_SIZES,
   getEntranceTransition,
+  getRingStepDistance,
   getSignedTrackOffset,
-  getTrackCardBlur,
+  getTrackCardBlurClass,
   getTrackCardScale,
   getTrackCardX,
   getTrackCardY,
@@ -59,14 +61,11 @@ export function OrbitModelNode({
   const scale = useTransform(smoothPosition, (pos) =>
     getTrackCardScale(getSignedTrackOffset(index, pos, total)),
   );
-  const filter = useTransform(smoothPosition, (pos) =>
-    prefersReducedMotion
-      ? "none"
-      : getTrackCardBlur(getSignedTrackOffset(index, pos, total)),
-  );
   const zIndex = useTransform(smoothPosition, (pos) =>
     getTrackCardZIndex(getSignedTrackOffset(index, pos, total)),
   );
+  const activeStep = getRingStepDistance(index, activeIndex, total);
+  const blurClass = prefersReducedMotion ? "" : getTrackCardBlurClass(activeStep);
 
   return (
     <motion.div
@@ -74,13 +73,12 @@ export function OrbitModelNode({
         x,
         y,
         scale,
-        filter,
         zIndex,
         width: cardWidth,
         height: cardHeight,
         bottom: 64,
       }}
-      className="absolute left-1/2 origin-bottom -translate-x-1/2 will-change-[transform,filter]"
+      className="absolute left-1/2 origin-bottom -translate-x-1/2 will-change-transform"
     >
       <motion.div
         initial={
@@ -112,14 +110,24 @@ export function OrbitModelNode({
           className="group relative flex h-full w-full cursor-pointer flex-col items-center justify-end border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg"
         >
           {/* Seamless Full-Body Studio Model (No box background, 100% solid person) */}
-          <div className="relative h-full w-full overflow-hidden bg-transparent">
+          <div
+            className={cn(
+              "relative h-full w-full overflow-hidden bg-transparent",
+              blurClass,
+            )}
+          >
             <AppImage
               src={look.imageSrc}
               alt={look.imageAlt}
               fill
               sizes={ORBIT_IMAGE_SIZES}
               priority={isInitiallyActive}
-              className="object-contain object-bottom drop-shadow-[0_14px_24px_rgba(20,20,18,0.10)] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+              className={cn(
+                "drop-shadow-[0_14px_24px_rgba(20,20,18,0.10)] transition-transform duration-700 ease-out group-hover:scale-[1.03]",
+                look.imageFit === "cover"
+                  ? "object-cover object-top"
+                  : "object-contain object-bottom",
+              )}
             />
           </div>
 

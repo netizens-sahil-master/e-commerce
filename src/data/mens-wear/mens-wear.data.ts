@@ -22,7 +22,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-shirts.webp",
     imageAlt: "Model wearing Men's Wear striped linen shirt and tailored trousers",
-    imageFit: "cover",
+    imageFit: "contain",
   },
   {
     id: "mens-trousers",
@@ -32,7 +32,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-trousers.webp",
     imageAlt: "Model wearing Men's Wear wide pleated linen trousers",
-    imageFit: "cover",
+    imageFit: "contain",
   },
   {
     id: "mens-overshirts",
@@ -42,7 +42,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-overshirts.webp",
     imageAlt: "Model wearing Men's Wear dark slate wool chore overshirt",
-    imageFit: "cover",
+    imageFit: "contain",
   },
   {
     id: "mens-suits",
@@ -52,7 +52,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-suits.webp",
     imageAlt: "Model wearing Men's Wear forest-green merino wool suit",
-    imageFit: "cover",
+    imageFit: "contain",
   },
   {
     id: "mens-hoodies",
@@ -62,7 +62,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-hoodies.webp",
     imageAlt: "Model wearing Men's Wear forest-olive heavyweight hoodie",
-    imageFit: "cover",
+    imageFit: "contain",
   },
   {
     id: "mens-sherwani",
@@ -72,7 +72,7 @@ export const mensWearRingLooks: MensWearCategoryLook[] = [
     href: "/categories/clothing",
     imageSrc: "/media/studio/categories/mens-wear/models/model-sherwani.webp",
     imageAlt: "Model wearing Men's Wear warm ivory bandhgala sherwani",
-    imageFit: "cover",
+    imageFit: "contain",
   },
 ];
 
