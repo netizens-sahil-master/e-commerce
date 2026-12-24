@@ -1,40 +1,66 @@
+import { getShortestCyclicDelta } from "@/shared/lib/carousel";
+
 export {
   DRAG_THRESHOLD_PX,
   getEntranceTransition,
   normalizeIndex,
 } from "@/shared/lib/carousel";
 
-export const ORBIT_TRACK = {
-  viewBoxWidth: 1000,
-  viewBoxHeight: 320,
-  cx: 500,
-  cy: 160,
-  rx: 375,
-  ry: 170,
+export const TRACK_GEOMETRY = {
+  desktop: { spacing: 215, cardWidth: 310, cardHeight: 465 },
+  tablet: { spacing: 162, cardWidth: 236, cardHeight: 354 },
+  mobile: { spacing: 108, cardWidth: 176, cardHeight: 264 },
 } as const;
 
-export const ORBIT_GEOMETRY = {
-  desktop: { radiusX: 360, radiusY: 86, cardWidth: 252, cardHeight: 360 },
-  tablet: { radiusX: 235, radiusY: 64, cardWidth: 200, cardHeight: 286 },
-  mobile: { radiusX: 128, radiusY: 44, cardWidth: 156, cardHeight: 226 },
-} as const;
-
-export const DRAG_SENSITIVITY = {
-  desktop: 0.28,
-  compact: 0.42,
+export const DRAG_SENSITIVITY_PX = {
+  desktop: 220,
+  compact: 150,
 } as const;
 
 export const ORBIT_IMAGE_SIZES =
-  "(max-width: 767px) 160px, (max-width: 1023px) 200px, 260px";
+  "(max-width: 767px) 180px, (max-width: 1023px) 240px, 320px";
 
-const DEG_TO_RAD = Math.PI / 180;
-const FRONT_DEPTH_DROP_THRESHOLD = 0.75;
-const FRONT_DEPTH_DROP_MAX_PX = 18;
-const ORBIT_VERTICAL_OFFSET_PX = -46;
-const BACK_SCALE = 0.44;
-const SCALE_RANGE = 0.62;
-const MIN_Z_INDEX = 17;
-const Z_INDEX_RANGE = 83;
+/**
+ * Computes the shortest signed wrapped offset from the active float position
+ * so the visible models stay centered symmetrically around the active look.
+ */
+export function getSignedTrackOffset(
+  index: number,
+  activeFloat: number,
+  total: number,
+): number {
+  if (total <= 0) return 0;
+  return getShortestCyclicDelta(activeFloat, index, total);
+}
+
+/**
+ * Horizontal position with slight gentle compression on outer slots
+ * so all 5 solid models sit cleanly together with zero big gaps.
+ */
+export function getTrackCardX(offset: number, spacing: number): number {
+  const abs = Math.abs(offset);
+  if (abs <= 1) return offset * spacing;
+  const sign = offset < 0 ? -1 : 1;
+  // Slightly tighter step between slot 1 -> slot 2 -> offstage
+  return sign * (spacing + (abs - 1) * spacing * 0.82);
+}
+
+/** Subtle step lift so side models sit slightly higher in perspective. */
+export function getTrackCardY(offset: number): number {
+  const abs = Math.min(Math.abs(offset), 3);
+  return -abs * 12;
+}
+
+/** Clean focal scale: center = 1.0, inner pair = 0.86, outer pair = 0.72. */
+export function getTrackCardScale(offset: number): number {
+  const abs = Math.min(Math.abs(offset), 3);
+  if (abs <= 1) return 1 - abs * 0.14;
+  return Math.max(0.58, 0.86 - (abs - 1) * 0.14);
+}
+
+export function getTrackCardZIndex(offset: number): number {
+  return Math.max(1, 50 - Math.round(Math.abs(offset) * 12));
+}
 
 export function getRingStepDistance(
   index: number,
@@ -45,50 +71,6 @@ export function getRingStepDistance(
   return Math.min(rawDistance, total - rawDistance);
 }
 
-/** Finds the shortest signed angular delta (degrees) so the ring never spins the long way. */
-export function getShortestRotationDelta(
-  currentRot: number,
-  desiredMod: number,
-): number {
-  const delta = (((desiredMod - currentRot) % 360) + 540) % 360 - 180;
-  return delta === -180 ? 180 : delta;
+export function formatSlideIndex(index: number): string {
+  return String(index + 1).padStart(2, "0");
 }
-
-export function getOrbitNodeX(angleDeg: number, radiusX: number): number {
-  return Math.cos(angleDeg * DEG_TO_RAD) * radiusX;
-}
-
-export function getOrbitNodeY(angleDeg: number, radiusY: number): number {
-  const depth = Math.sin(angleDeg * DEG_TO_RAD); // -1 back, +1 front
-  const pedestalDrop =
-    depth > FRONT_DEPTH_DROP_THRESHOLD
-      ? ((depth - FRONT_DEPTH_DROP_THRESHOLD) / (1 - FRONT_DEPTH_DROP_THRESHOLD)) *
-        FRONT_DEPTH_DROP_MAX_PX
-      : 0;
-  return depth * radiusY + ORBIT_VERTICAL_OFFSET_PX + pedestalDrop;
-}
-
-function getNormalizedDepth(angleDeg: number): number {
-  return (Math.sin(angleDeg * DEG_TO_RAD) + 1) / 2;
-}
-
-export function getOrbitNodeScale(angleDeg: number): number {
-  return BACK_SCALE + getNormalizedDepth(angleDeg) * SCALE_RANGE;
-}
-
-export function getOrbitNodeZIndex(angleDeg: number): number {
-  return MIN_Z_INDEX + Math.round(getNormalizedDepth(angleDeg) * Z_INDEX_RANGE);
-}
-
-export function getTrackPoint(
-  index: number,
-  activeIndex: number,
-  stepDeg: number,
-): { x: number; y: number } {
-  const rad = (90 - (index - activeIndex) * stepDeg) * DEG_TO_RAD;
-  return {
-    x: ORBIT_TRACK.cx + Math.cos(rad) * ORBIT_TRACK.rx,
-    y: ORBIT_TRACK.cy + Math.sin(rad) * ORBIT_TRACK.ry,
-  };
-}
-
