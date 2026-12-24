@@ -63,6 +63,8 @@ export const animationConfig = {
       hintDuration: 0.48,
       captionDelay: 0.5,
       captionDuration: 0.56,
+      calloutDelay: 0.08,
+      calloutStagger: 0.08,
     },
   },
   womensWearRunway: {

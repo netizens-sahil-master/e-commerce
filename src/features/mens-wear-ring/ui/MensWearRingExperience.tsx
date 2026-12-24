@@ -35,6 +35,7 @@ import {
   getSignedTrackOffset,
   normalizeIndex,
 } from "../model/orbit";
+import { ActiveLookCallouts } from "./ActiveLookCallouts";
 import { OrbitModelNode } from "./OrbitModelNode";
 
 export interface MensWearRingExperienceProps {
@@ -334,6 +335,14 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
                   onOpenCategory={() => router.push(look.href)}
                 />
               ))}
+
+            {hasHydrated && (
+              <ActiveLookCallouts
+                look={activeLook}
+                isDragging={isDragging}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            )}
           </div>
 
           {/* Bottom Hairline Segmented Timeline Bar */}

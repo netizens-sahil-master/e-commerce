@@ -22,7 +22,7 @@ export const ORBIT_IMAGE_SIZES =
 
 /**
  * Computes the shortest signed wrapped offset from the active float position
- * so 5 models are always symmetrically visible across [-2, -1, 0, +1, +2].
+ * so the visible models stay centered symmetrically around the active look.
  */
 export function getSignedTrackOffset(
   index: number,
