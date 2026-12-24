@@ -1,4 +1,8 @@
-import { animationConfig } from "@/shared/animations";
+export {
+  DRAG_THRESHOLD_PX,
+  getEntranceTransition,
+  normalizeIndex,
+} from "@/shared/lib/carousel";
 
 export const ORBIT_TRACK = {
   viewBoxWidth: 1000,
@@ -20,8 +24,6 @@ export const DRAG_SENSITIVITY = {
   compact: 0.42,
 } as const;
 
-export const DRAG_THRESHOLD_PX = 6;
-
 export const ORBIT_IMAGE_SIZES =
   "(max-width: 767px) 160px, (max-width: 1023px) 200px, 260px";
 
@@ -33,10 +35,6 @@ const BACK_SCALE = 0.44;
 const SCALE_RANGE = 0.62;
 const MIN_Z_INDEX = 17;
 const Z_INDEX_RANGE = 83;
-
-export function normalizeIndex(raw: number, length: number): number {
-  return ((raw % length) + length) % length;
-}
 
 export function getRingStepDistance(
   index: number,
@@ -91,18 +89,6 @@ export function getTrackPoint(
   return {
     x: ORBIT_TRACK.cx + Math.cos(rad) * ORBIT_TRACK.rx,
     y: ORBIT_TRACK.cy + Math.sin(rad) * ORBIT_TRACK.ry,
-  };
-}
-
-export function getEntranceTransition(
-  prefersReducedMotion: boolean,
-  duration: number,
-  delay = 0,
-) {
-  return {
-    duration: prefersReducedMotion ? 0 : duration,
-    delay: prefersReducedMotion ? 0 : delay,
-    ease: animationConfig.ease.editorial,
   };
 }
 

@@ -63,6 +63,19 @@ export const animationConfig = {
       captionDuration: 0.56,
     },
   },
+  womensWearRunway: {
+    spring: { stiffness: 96, damping: 22, mass: 1.05 },
+    reducedSpring: { stiffness: 1000, damping: 100 },
+    entrance: {
+      headerDuration: 0.6,
+      stageDelay: 0.08,
+      stageDuration: 0.65,
+      lookStagger: 0.09,
+      lookDuration: 0.72,
+      captionDelay: 0.34,
+      captionDuration: 0.55,
+    },
+  },
   viewport: {
     once: true,
     amount: 0.08,

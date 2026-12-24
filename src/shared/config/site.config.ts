@@ -27,7 +27,7 @@ export const siteConfig: SiteConfig = {
   locale: "en-IN",
   navLinks: [
     { label: "Shop All", href: "/#lookbook" },
-    { label: "Women's Wear", href: "/#lookbook" },
+    { label: "Women's Wear", href: "/womens-wear" },
     { label: "Men's Wear", href: "/mens-wear" },
     { label: "Kids' Wear", href: "/#lookbook" },
     { label: "Footwear", href: "/#lookbook" },
