@@ -58,13 +58,6 @@ export function getTrackCardScale(offset: number): number {
   return Math.max(0.58, 0.86 - (abs - 1) * 0.14);
 }
 
-/** Discrete depth-of-field blur class to avoid per-frame GPU filter animation. */
-export function getTrackCardBlurClass(step: number): string {
-  if (step <= 0) return "";
-  if (step === 1) return "blur-[1.2px]";
-  return "blur-[2.8px]";
-}
-
 export function getTrackCardZIndex(offset: number): number {
   return Math.max(1, 50 - Math.round(Math.abs(offset) * 12));
 }

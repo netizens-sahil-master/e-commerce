@@ -8,9 +8,7 @@ import { AppImage } from "@/shared/ui";
 import {
   ORBIT_IMAGE_SIZES,
   getEntranceTransition,
-  getRingStepDistance,
   getSignedTrackOffset,
-  getTrackCardBlurClass,
   getTrackCardScale,
   getTrackCardX,
   getTrackCardY,
@@ -64,8 +62,6 @@ export function OrbitModelNode({
   const zIndex = useTransform(smoothPosition, (pos) =>
     getTrackCardZIndex(getSignedTrackOffset(index, pos, total)),
   );
-  const activeStep = getRingStepDistance(index, activeIndex, total);
-  const blurClass = prefersReducedMotion ? "" : getTrackCardBlurClass(activeStep);
 
   return (
     <motion.div
@@ -110,12 +106,7 @@ export function OrbitModelNode({
           className="group relative flex h-full w-full cursor-pointer flex-col items-center justify-end border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg"
         >
           {/* Seamless Full-Body Studio Model (No box background, 100% solid person) */}
-          <div
-            className={cn(
-              "relative h-full w-full overflow-hidden bg-transparent",
-              blurClass,
-            )}
-          >
+          <div className="relative h-full w-full overflow-hidden bg-transparent">
             <AppImage
               src={look.imageSrc}
               alt={look.imageAlt}
