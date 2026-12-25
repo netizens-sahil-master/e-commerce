@@ -32,6 +32,11 @@ export const animationConfig = {
   bagJourney: {
     centerHoldMs: 1050,
     unpackStagger: 0.15,
+    unpackOpenMs: 350,
+    unpackEmergeMs: 1650,
+    unpackCloseMs: 2500,
+    unpackSettleMs: 2850,
+    unpackFinishMs: 4150,
   },
   categoryRail: {
     batchExitMs: 820,
