@@ -26,6 +26,8 @@ import { EditorialBagIllustration } from "./EditorialBagIllustration";
 
 type UnpackBeat = "closed" | "open" | "emerge" | "closing" | "settle";
 
+const BROWSE_COLLECTION_HREF = siteConfig.navLinks[0]?.href ?? "/";
+
 /**
  * Dedicated /cart page:
  * - During active Bag journey: a fixed centered briefcase opens to show all products
@@ -61,35 +63,37 @@ export function CartPageView() {
   const subtotalMinor = useMemo(() => getCartSubtotalMinor(lines), [lines]);
   const currency = lines[0]?.unitPrice.currency;
 
-  // Unhurried, deliberate 5-beat centered briefcase timeline:
-  // 0–350ms:     "closed"  -> Closed briefcase rests calmly in center on /cart.
-  // 350–1650ms:  "open"    -> Briefcase opens smoothly & waits with products visible inside.
-  // 1650–2500ms: "emerge"  -> Products slowly glide out of the open briefcase to the left.
-  // 2500–3150ms: "closing" -> Briefcase closes slowly, shrinks, and fades away.
-  // 2800–4100ms: "settle"  -> Products & summary glide smoothly into their final cart positions.
+  // Unhurried, deliberate 5-beat centered briefcase timeline (configured in animationConfig.bagJourney).
   useEffect(() => {
     if (phase !== "unpacking") return;
     const currentJourney = journeyId;
+    const {
+      unpackOpenMs,
+      unpackEmergeMs,
+      unpackCloseMs,
+      unpackSettleMs,
+      unpackFinishMs,
+    } = animationConfig.bagJourney;
 
     const openTimer = window.setTimeout(() => {
       setBeatState({ journeyId: currentJourney, beat: "open" });
-    }, 350);
+    }, unpackOpenMs);
 
     const emergeTimer = window.setTimeout(() => {
       setBeatState({ journeyId: currentJourney, beat: "emerge" });
-    }, 1650);
+    }, unpackEmergeMs);
 
     const closeTimer = window.setTimeout(() => {
       setBeatState({ journeyId: currentJourney, beat: "closing" });
-    }, 2500);
+    }, unpackCloseMs);
 
     const settleStartTimer = window.setTimeout(() => {
       setBeatState({ journeyId: currentJourney, beat: "settle" });
-    }, 2850);
+    }, unpackSettleMs);
 
     const finishTimer = window.setTimeout(() => {
       clearJourney();
-    }, 4150);
+    }, unpackFinishMs);
 
     return () => {
       window.clearTimeout(openTimer);
@@ -221,7 +225,7 @@ export function CartPageView() {
                   here.
                 </p>
                 <AppLink
-                  href={siteConfig.navLinks[0]?.href ?? "/"}
+                  href={BROWSE_COLLECTION_HREF}
                   className="mt-8"
                 >
                   <Button variant="primary" size="md">
@@ -235,7 +239,7 @@ export function CartPageView() {
                 <div className="space-y-4 lg:col-span-7 xl:col-span-8">
                   <div className="flex items-center justify-between border-b border-border pb-3">
                     <span className="font-mono text-xs tracking-widest text-fg-muted uppercase">
-                      Entries ({lines.length})
+                      Items ({lines.length})
                     </span>
                     <button
                       type="button"
@@ -296,11 +300,11 @@ export function CartPageView() {
 
                   <dl className="mt-5 space-y-3 text-sm">
                     <div className="flex items-center justify-between text-fg-muted">
-                      <dt>Entries</dt>
+                      <dt>Items</dt>
                       <dd className="font-mono tabular-nums">{lines.length}</dd>
                     </div>
                     <div className="flex items-center justify-between text-fg-muted">
-                      <dt>Total items</dt>
+                      <dt>Total quantity</dt>
                       <dd className="font-mono tabular-nums">{itemCount}</dd>
                     </div>
                     <div className="flex items-center justify-between text-fg-muted">
@@ -325,7 +329,7 @@ export function CartPageView() {
                       </Button>
                     </AppLink>
                     <AppLink
-                      href={siteConfig.navLinks[0]?.href ?? "/"}
+                      href={BROWSE_COLLECTION_HREF}
                       className="block w-full"
                     >
                       <Button variant="ghost" size="md" fullWidth>
