@@ -75,23 +75,33 @@ export function CartPageView() {
       unpackFinishMs,
     } = animationConfig.bagJourney;
 
+    const isCurrentUnpack = () => {
+      const store = useCartTransitionStore.getState();
+      return store.journeyId === currentJourney && store.phase === "unpacking";
+    };
+
     const openTimer = window.setTimeout(() => {
+      if (!isCurrentUnpack()) return;
       setBeatState({ journeyId: currentJourney, beat: "open" });
     }, unpackOpenMs);
 
     const emergeTimer = window.setTimeout(() => {
+      if (!isCurrentUnpack()) return;
       setBeatState({ journeyId: currentJourney, beat: "emerge" });
     }, unpackEmergeMs);
 
     const closeTimer = window.setTimeout(() => {
+      if (!isCurrentUnpack()) return;
       setBeatState({ journeyId: currentJourney, beat: "closing" });
     }, unpackCloseMs);
 
     const settleStartTimer = window.setTimeout(() => {
+      if (!isCurrentUnpack()) return;
       setBeatState({ journeyId: currentJourney, beat: "settle" });
     }, unpackSettleMs);
 
     const finishTimer = window.setTimeout(() => {
+      if (!isCurrentUnpack()) return;
       clearJourney();
     }, unpackFinishMs);
 
@@ -103,14 +113,6 @@ export function CartPageView() {
       window.clearTimeout(finishTimer);
     };
   }, [phase, journeyId, clearJourney]);
-
-  useEffect(() => {
-    return () => {
-      if (useCartTransitionStore.getState().phase === "unpacking") {
-        clearJourney();
-      }
-    };
-  }, [clearJourney]);
 
   const currentBeat: UnpackBeat =
     phase === "unpacking" && beatState.journeyId === journeyId
@@ -141,7 +143,7 @@ export function CartPageView() {
       {/* Centered Fixed Briefcase Stage (zero vertical layout space!) */}
       <AnimatePresence>
         {showCenteredBriefcase && (
-          <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center overflow-hidden">
+          <div className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center overflow-hidden">
             <motion.div
               key="centered-briefcase-stage"
               initial={{ scale: 1, opacity: 1 }}

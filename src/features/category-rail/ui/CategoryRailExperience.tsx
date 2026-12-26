@@ -336,14 +336,14 @@ function QuickInspectShowcase({
 
   const activeColorSrc = variantRealImage?.src ?? item.cutoutSrc;
 
-  const sizeScale =
-    selectedOptions.size === "m"
-      ? 0.96
-      : selectedOptions.size === "xl"
-        ? 1.05
-        : 1;
+  const nonSizeOptions = useMemo(() => {
+    const entries = Object.entries(selectedOptions)
+      .filter(([groupId]) => groupId !== "size")
+      .sort(([a], [b]) => a.localeCompare(b));
+    return Object.fromEntries(entries);
+  }, [selectedOptions]);
 
-  const variantKey = `${activeVariant?.id ?? item.id}-${JSON.stringify(selectedOptions)}`;
+  const variantKey = `${item.id}-${activeColorSrc}-${JSON.stringify(nonSizeOptions)}`;
 
   const resolvedPrice = product
     ? resolveVariantPrice(product, activeVariant)
@@ -696,7 +696,6 @@ function QuickInspectShowcase({
                   <ThreeInspectModel
                     colorSrc={activeColorSrc}
                     variantKey={variantKey}
-                    sizeScale={sizeScale}
                     glbSrc={item.glbSrc}
                   />
                 </motion.div>

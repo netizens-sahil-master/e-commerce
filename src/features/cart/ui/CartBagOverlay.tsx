@@ -83,19 +83,25 @@ export function CartBagOverlay() {
     setPhase("unpacking");
   }, [phase, centerHoldDone, pathname, setPhase]);
 
-  // Cancel immediately if the user navigates away to any route other than origin or /cart.
+  // Cancel immediately if the user navigates away to any route other than origin or /cart,
+  // or leaves /cart while unpacking (StrictMode-safe because this overlay lives in layout).
   useEffect(() => {
-    if (phase !== "entering" && phase !== "navigating") return;
-    if (fromPathname === null || pathname === "/cart" || pathname === fromPathname) return;
-    clearJourney();
+    if (phase === "entering" || phase === "navigating") {
+      if (fromPathname === null || pathname === "/cart" || pathname === fromPathname) return;
+      clearJourney();
+      return;
+    }
+    if (phase === "unpacking" && pathname !== "/cart") {
+      clearJourney();
+    }
   }, [phase, pathname, fromPathname, clearJourney]);
 
-  // Safety net (8s) in case navigation fails completely.
+  // Safety net (12s) in case navigation fails completely; Escape and route changes cancel immediately.
   useEffect(() => {
     if (phase === "idle" || phase === "unpacking") return;
     const safetyTimer = window.setTimeout(() => {
       clearJourney();
-    }, 8000);
+    }, 12000);
 
     return () => window.clearTimeout(safetyTimer);
   }, [phase, clearJourney]);
@@ -146,9 +152,9 @@ export function CartBagOverlay() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.22, ease: animationConfig.ease.editorial } }}
             transition={{
-              duration: 0.55,
+              duration: 0.45,
               ease: animationConfig.ease.editorial,
             }}
             className="absolute inset-0 bg-bg/80 backdrop-blur-md"
@@ -158,6 +164,7 @@ export function CartBagOverlay() {
           <motion.div
             initial={initialTransform}
             animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
             transition={animationConfig.spring.bagCenter}
             className="relative z-10 w-[250px] origin-center sm:w-[310px] md:w-[340px]"
           >
