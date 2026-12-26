@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
+import { animationConfig } from "@/shared/animations";
 import { HangerRailStageSkeleton } from "./CategoryRailSkeleton";
 import {
   attachClothFlutterShader,
@@ -158,6 +159,8 @@ export function ThreeHangerRail({
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneCtxRef = useRef<PersistentRailContext | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [showBatchLoader, setShowBatchLoader] = useState(false);
+  const hasLoadedOnceRef = useRef(false);
 
   const stateRef = useRef({
     selectedIndex,
@@ -566,11 +569,11 @@ export function ThreeHangerRail({
           const exitSign = exitDir === "next" ? -1 : 1;
           const leadOrder =
             exitDir === "next" ? idx : ctx.rigs.length - 1 - idx;
-          const stagger = Math.min(leadOrder, 12) * 0.06;
+          const stagger = Math.min(leadOrder, 12) * 0.035;
 
           if (exitTime >= stagger) {
             const exitTargetX = rig.baseX + exitSign * 8.2;
-            const forceX = (exitTargetX - rig.currentX) * 11.5;
+            const forceX = (exitTargetX - rig.currentX) * 18;
             rig.velX = (rig.velX + forceX * dt) * Math.exp(-4.2 * dt);
             rig.currentX += rig.velX * dt;
 
@@ -935,6 +938,24 @@ export function ThreeHangerRail({
     ctx.entranceTime = 0;
     callbacksRef.current.onSettledChange?.(false);
 
+    let batchLoaderTimer: number | null = null;
+    const clearBatchLoader = () => {
+      if (batchLoaderTimer !== null) {
+        window.clearTimeout(batchLoaderTimer);
+        batchLoaderTimer = null;
+      }
+      setShowBatchLoader(false);
+    };
+
+    if (hasLoadedOnceRef.current) {
+      batchLoaderTimer = window.setTimeout(() => {
+        batchLoaderTimer = null;
+        if (ctx.batchGeneration === currentGen && !ctx.templateReady) {
+          setShowBatchLoader(true);
+        }
+      }, animationConfig.categoryRail.batchLoaderDelayMs);
+    }
+
     const width = container.clientWidth || window.innerWidth;
     ctx.camera.position.z =
       width < 640
@@ -961,7 +982,7 @@ export function ThreeHangerRail({
 
     items.forEach((item, index) => {
       const baseX = -totalWidth / 2 + index * spacing;
-      const startX = baseX + dirSign * (7.2 + Math.min(index, 12) * 0.32);
+      const startX = baseX + dirSign * (4.6 + Math.min(index, 12) * 0.22);
 
       const root = new THREE.Group();
       root.position.set(startX, 0, getRailZ(startX));
@@ -1132,7 +1153,7 @@ export function ThreeHangerRail({
         velSwing: 0,
         windImpulse: -0.22 * dirSign,
         velWind: 0,
-        entranceDelay: 0.1 + Math.min(index, 14) * 0.09,
+        entranceDelay: 0.02 + Math.min(index, 14) * 0.045,
         currentZ: 0,
         currentScale: 1,
         baseX,
@@ -1173,10 +1194,13 @@ export function ThreeHangerRail({
         });
       }
       ctx.templateReady = true;
+      hasLoadedOnceRef.current = true;
+      clearBatchLoader();
       setIsReady(true);
     });
 
     return () => {
+      clearBatchLoader();
       ctx.batchGeneration += 1;
       ctx.disposeCurrentRigs();
     };
@@ -1195,6 +1219,49 @@ export function ThreeHangerRail({
             className="pointer-events-none absolute inset-0 z-30"
           >
             <HangerRailStageSkeleton />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Minimal studio pill only if a subsequent batch genuinely takes > batchLoaderDelayMs */}
+      <AnimatePresence>
+        {isReady && showBatchLoader && (
+          <motion.div
+            key="rail-batch-loader"
+            initial={{ opacity: 0, y: 6, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: animationConfig.ease.editorial }}
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+          >
+            <div className="inline-flex items-center gap-2.5 rounded-pill border border-border-strong/80 bg-surface-elevated/92 px-4 py-2 shadow-sm backdrop-blur-sm">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-4 w-4 animate-spin text-fg motion-reduce:animate-none"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="9"
+                  stroke="currentColor"
+                  strokeOpacity="0.2"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M21 12a9 9 0 0 0-9-9"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.16em] text-fg">
+                Loading rack…
+              </span>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

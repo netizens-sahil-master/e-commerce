@@ -39,7 +39,8 @@ export const animationConfig = {
     unpackFinishMs: 4150,
   },
   categoryRail: {
-    batchExitMs: 820,
+    batchExitMs: 460,
+    batchLoaderDelayMs: 120,
     inspectScrollDelayMs: 120,
     closeScrollDurationMs: 500,
   },
