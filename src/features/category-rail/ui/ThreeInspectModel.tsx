@@ -20,7 +20,6 @@ import {
 export interface ThreeInspectModelProps {
   colorSrc: string;
   variantKey: string;
-  sizeScale?: number;
   glbSrc?: string;
 }
 
@@ -28,20 +27,17 @@ export interface ThreeInspectModelProps {
  * Transparent 360° Interactive 3D Garment Viewer for Section 2 Quick-Inspect:
  * - Zero background (transparent WebGL alpha).
  * - Smooth 360° drag-to-spin + gentle idle rotation.
- * - On Size/Colour variant change: performs a 180° evaporate-turn and swaps cleanly in place.
+ * - On Colour/appearance variant change: performs a 360° turn and swaps cleanly in place.
  */
 export function ThreeInspectModel({
   colorSrc,
   variantKey,
-  sizeScale = 1,
   glbSrc,
 }: ThreeInspectModelProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
   const stateRef = useRef({
     colorSrc,
-    sizeScale,
-    targetSizeScale: sizeScale,
     spinBoost: 0,
     pendingSwap: false,
     isDragging: false,
@@ -54,12 +50,31 @@ export function ThreeInspectModel({
   });
 
   const prevVariantRef = useRef(variantKey);
+  const prevColorSrcRef = useRef(colorSrc);
 
-  // Trigger 360° turn when variant (size or colour) changes
+  // Trigger 360° turn and/or texture swap when colour/appearance variant changes
   useEffect(() => {
+    const variantChanged = prevVariantRef.current !== variantKey;
+    const colorChanged = prevColorSrcRef.current !== colorSrc;
+
+    if (!variantChanged && !colorChanged) {
+      return;
+    }
+
+    prevVariantRef.current = variantKey;
+    prevColorSrcRef.current = colorSrc;
     stateRef.current.colorSrc = colorSrc;
-    stateRef.current.targetSizeScale = sizeScale;
+
+    if (variantChanged) {
+      stateRef.current.spinBoost = Math.PI * 2;
+    }
+
+    if (!colorChanged) {
+      return;
+    }
+
     stateRef.current.pendingTexture = null;
+    stateRef.current.pendingSwap = true;
 
     let cancelled = false;
     void Promise.allSettled([getGarmentFabricTexture(colorSrc)]).then(
@@ -70,16 +85,10 @@ export function ThreeInspectModel({
       },
     );
 
-    if (prevVariantRef.current !== variantKey) {
-      prevVariantRef.current = variantKey;
-      stateRef.current.pendingSwap = true;
-      stateRef.current.spinBoost = Math.PI * 2;
-    }
-
     return () => {
       cancelled = true;
     };
-  }, [colorSrc, variantKey, sizeScale]);
+  }, [colorSrc, variantKey]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -326,7 +335,7 @@ export function ThreeInspectModel({
         st.rotX += (0.04 - st.rotX) * 0.05;
       }
 
-      // Smooth, unhurried 360° turn on variant (size or colour) change — always solid opaque
+      // Smooth, unhurried 360° turn on colour/appearance variant change — always solid opaque
       if (st.spinBoost > 0.001) {
         const step = st.spinBoost * Math.min(1, dt * 3.1);
         st.rotY += step;
@@ -338,12 +347,9 @@ export function ThreeInspectModel({
         st.pendingSwap = false;
       }
 
-      st.sizeScale += (st.targetSizeScale - st.sizeScale) * 0.08;
-
       modelGroup.rotation.y = st.rotY;
       modelGroup.rotation.x = st.rotX;
       modelGroup.position.y = 0;
-      modelGroup.scale.setScalar(st.sizeScale);
 
       renderer.render(scene, camera);
     };
