@@ -168,13 +168,34 @@ export function getAllCategoryRailSlugs(): string[] {
   return categoryRailCollections.map((col) => col.slug);
 }
 
+/**
+ * Maps each Men's Wear category slug strictly to existing standalone garment cutout
+ * items in the clothing rail. Never references full-body model images on the hanger.
+ */
+const MENS_WEAR_RAIL_ITEM_IDS: Record<string, readonly string[]> = {
+  shirts: ["cloth-multi-color-shirt"],
+  "t-shirts": ["cloth-designer-tshirt"],
+  "suits-blazers": ["cloth-suit-green", "cloth-suit-white"],
+  kurta: ["cloth-kurta-designer"],
+  "overshirts-jackets": ["cloth-woolen-jacket", "cloth-3d-product1"],
+  "hoodies-sweatshirts": ["cloth-hoodie"],
+  "pants-trousers": [],
+  sherwani: [],
+};
+
+function getClothingItemsByIds(ids: readonly string[]): CategoryRailItem[] {
+  const clothingItems = categoryRailCollections[0]?.items ?? [];
+  const itemById = new Map(clothingItems.map((item) => [item.id, item]));
+  return ids
+    .map((id) => itemById.get(id))
+    .filter((item): item is CategoryRailItem => item !== undefined);
+}
+
 interface DepartmentCollectionSeed {
-  id: string;
   slug: string;
   categoryName: string;
   description: string;
-  imageSrc: string;
-  imageAlt: string;
+  items: CategoryRailItem[];
 }
 
 function buildDepartmentCollection(
@@ -189,18 +210,7 @@ function buildDepartmentCollection(
     description: entry.description,
     displayMode: "hanger-rail",
     holderLabel: "Hanger Rail",
-    items: [
-      {
-        id: entry.id,
-        name: entry.categoryName,
-        subtitle: entry.description,
-        priceMinor: 0,
-        currency: "INR",
-        cutoutSrc: entry.imageSrc,
-        alt: entry.imageAlt,
-        productSlug: entry.slug,
-      },
-    ],
+    items: entry.items,
   };
 }
 
@@ -213,7 +223,13 @@ export function getMensWearRailBySlug(
 ): CategoryRailCollection | undefined {
   const look = mensWearRingLooks.find((item) => item.slug === slug);
   if (!look) return undefined;
-  return buildDepartmentCollection("Men's Wear", look);
+  const itemIds = MENS_WEAR_RAIL_ITEM_IDS[look.slug] ?? [];
+  return buildDepartmentCollection("Men's Wear", {
+    slug: look.slug,
+    categoryName: look.categoryName,
+    description: look.description,
+    items: getClothingItemsByIds(itemIds),
+  });
 }
 
 export function getAllWomensWearRailSlugs(): string[] {
@@ -225,12 +241,24 @@ export function getWomensWearRailBySlug(
 ): CategoryRailCollection | undefined {
   const look = womensWearRunwayLooks.find((item) => item.slug === slug);
   if (!look) return undefined;
+  const items: CategoryRailItem[] = look.garmentImageSrc
+    ? [
+        {
+          id: look.id,
+          name: look.categoryName,
+          subtitle: look.description,
+          priceMinor: 0,
+          currency: "INR",
+          cutoutSrc: look.garmentImageSrc,
+          alt: look.garmentImageAlt ?? look.categoryName,
+          productSlug: look.slug,
+        },
+      ]
+    : [];
   return buildDepartmentCollection("Women's Wear", {
-    id: look.id,
     slug: look.slug,
     categoryName: look.categoryName,
     description: look.description,
-    imageSrc: look.garmentImageSrc ?? look.imageSrc,
-    imageAlt: look.garmentImageAlt ?? look.imageAlt,
+    items,
   });
 }

@@ -1658,7 +1658,8 @@ export function CategoryRailExperience({
             </div>
 
             {/* Prev / Next Batch Navigation */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {items.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
               <div className="inline-flex items-center gap-1 rounded-pill border border-border-strong bg-surface-elevated/90 p-1 shadow-sm">
                 <button
                   type="button"
@@ -1703,57 +1704,77 @@ export function CategoryRailExperience({
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
-            </div>
+              </div>
+            )}
           </div>
         </Container>
 
-        <ThreeHangerRail
-          items={items}
-          selectedIndex={selectedIndex}
-          hoveredIndex={hoveredIndex}
-          enterFrom={enterFrom}
-          exitDirection={exitDirection}
-          onSettledChange={setIsRailSettled}
-          onHoverChange={setHoveredIndex}
-          onSelect={handleSelectGarment}
-        />
+        {items.length > 0 ? (
+          <>
+            <ThreeHangerRail
+              items={items}
+              selectedIndex={selectedIndex}
+              hoveredIndex={hoveredIndex}
+              enterFrom={enterFrom}
+              exitDirection={exitDirection}
+              onSettledChange={setIsRailSettled}
+              onHoverChange={setHoveredIndex}
+              onSelect={handleSelectGarment}
+            />
 
-        {/* Minimal Hovered Product Name & Price */}
-        <Container className="mt-2 min-h-[64px] text-center">
-          <AnimatePresence mode="wait">
-            {hoveredItem ? (
-              <motion.div
-                key={`hover-${hoveredItem.id}`}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16 }}
-                className="mx-auto max-w-md"
-              >
-                <p className="text-base font-medium text-fg">
-                  {hoveredItem.name}
-                </p>
-                <p className="mt-0.5 font-mono text-xs text-fg-muted tabular-nums">
-                  {hoveredItem.priceMinor > 0
-                    ? `${formatMoney(hoveredItem.priceMinor, {
-                        currency: hoveredItem.currency,
-                      })} · Click to inspect below`
-                    : "Collection Preview · Click to inspect below"}
-                </p>
-              </motion.div>
-            ) : (
-              <motion.p
-                key="idle-hint"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="pt-2 font-mono text-[10px] uppercase tracking-[0.22em] text-fg-muted"
-              >
-                Hover to preview front · Click any garment to bring it below
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </Container>
+            {/* Minimal Hovered Product Name & Price */}
+            <Container className="mt-2 min-h-[64px] text-center">
+              <AnimatePresence mode="wait">
+                {hoveredItem ? (
+                  <motion.div
+                    key={`hover-${hoveredItem.id}`}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="mx-auto max-w-md"
+                  >
+                    <p className="text-base font-medium text-fg">
+                      {hoveredItem.name}
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs text-fg-muted tabular-nums">
+                      {hoveredItem.priceMinor > 0
+                        ? `${formatMoney(hoveredItem.priceMinor, {
+                            currency: hoveredItem.currency,
+                          })} · Click to inspect below`
+                        : "Collection Preview · Click to inspect below"}
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.p
+                    key="idle-hint"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="pt-2 font-mono text-[10px] uppercase tracking-[0.22em] text-fg-muted"
+                  >
+                    Hover to preview front · Click any garment to bring it below
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </Container>
+          </>
+        ) : (
+          <Container className="py-16 sm:py-24">
+            <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-border-strong/70 bg-surface/40 px-6 py-14 text-center">
+              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-fg-muted">
+                Collection Coming Soon
+              </p>
+              <h2 className="mt-2 font-serif text-2xl font-medium tracking-tight text-fg sm:text-3xl">
+                {collection.title} pieces are on the way
+              </h2>
+              <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-fg-muted">
+                New studio garment cutouts for this collection are being prepared.
+                Check back shortly or explore our other departments.
+              </p>
+            </div>
+          </Container>
+        )}
       </section>
 
       {/* Container-Relative Flying Garment Copy (scroll-independent, always lands on exact stage center) */}
@@ -1820,10 +1841,11 @@ export function CategoryRailExperience({
       </AnimatePresence>
 
       {/* SECTION 2: Dedicated Quick-Inspect Section Below the Rail */}
-      <div
-        ref={inspectSectionRef}
-        className="mt-6 scroll-mt-20 border-t border-border/70 pt-6"
-      >
+      {items.length > 0 && (
+        <div
+          ref={inspectSectionRef}
+          className="mt-6 scroll-mt-20 border-t border-border/70 pt-6"
+        >
         {selectedItem && selectedIndex !== null ? (
           <QuickInspectShowcase
             key={`inspect-${selectedItem.id}`}
@@ -1860,7 +1882,8 @@ export function CategoryRailExperience({
             </Container>
           </motion.section>
         )}
-      </div>
+        </div>
+      )}
       {/* SECTION 3: Continue Exploring (Related Pieces) */}
       <ContinueExploringSection
         products={products
