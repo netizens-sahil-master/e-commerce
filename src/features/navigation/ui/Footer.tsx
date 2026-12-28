@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { motion } from "motion/react";
 import { animationConfig } from "@/shared/animations";
+import { ROUTES } from "@/shared/config/routes";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { AppLink } from "@/shared/ui";
 
@@ -16,55 +17,55 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
   {
     title: "WOMEN'S WEAR",
     links: [
-      { label: "Wool Coats", href: "/#lookbook" },
-      { label: "Knitwear", href: "/#lookbook" },
-      { label: "Dresses", href: "/#lookbook" },
-      { label: "Tailored Tops", href: "/#lookbook" },
+      { label: "Wool Coats", href: ROUTES.womensWearCategory("coats-knitwear") },
+      { label: "Knitwear", href: ROUTES.womensWearCategory("coats-knitwear") },
+      { label: "Dresses", href: ROUTES.womensWearCategory("maxi-dresses") },
+      { label: "Tailored Tops", href: ROUTES.womensWearCategory("blazers-suiting") },
     ],
   },
   {
     title: "MEN'S WEAR",
     links: [
-      { label: "Overshirts", href: "/categories/clothing" },
-      { label: "Shirts", href: "/categories/clothing" },
-      { label: "Suiting", href: "/categories/clothing" },
-      { label: "Outerwear", href: "/categories/clothing" },
+      { label: "Overshirts", href: ROUTES.mensWearCategory("overshirts-jackets") },
+      { label: "Shirts", href: ROUTES.mensWearCategory("shirts") },
+      { label: "Suiting", href: ROUTES.mensWearCategory("suits-blazers") },
+      { label: "Outerwear", href: ROUTES.mensWearCategory("overshirts-jackets") },
     ],
   },
   {
     title: "KIDS' WEAR",
     links: [
-      { label: "Ribbed Knits", href: "/#lookbook" },
-      { label: "Cotton Basics", href: "/#lookbook" },
-      { label: "Easy Trousers", href: "/#lookbook" },
-      { label: "Sets", href: "/#lookbook" },
+      { label: "Ribbed Knits", href: ROUTES.lookbook },
+      { label: "Cotton Basics", href: ROUTES.lookbook },
+      { label: "Easy Trousers", href: ROUTES.lookbook },
+      { label: "Sets", href: ROUTES.lookbook },
     ],
   },
   {
     title: "FOOTWEAR",
     links: [
-      { label: "Suede Trainers", href: "/#lookbook" },
-      { label: "Court Sneakers", href: "/#lookbook" },
-      { label: "Daily Classics", href: "/#lookbook" },
-      { label: "New Arrivals", href: "/#lookbook" },
+      { label: "Suede Trainers", href: ROUTES.lookbook },
+      { label: "Court Sneakers", href: ROUTES.lookbook },
+      { label: "Daily Classics", href: ROUTES.lookbook },
+      { label: "New Arrivals", href: ROUTES.lookbook },
     ],
   },
   {
     title: "ACCESSORIES",
     links: [
-      { label: "Watches", href: "/#lookbook" },
-      { label: "Timepieces", href: "/#lookbook" },
-      { label: "Bags & Carry", href: "/#lookbook" },
-      { label: "Canvas Totes", href: "/#lookbook" },
+      { label: "Watches", href: ROUTES.lookbook },
+      { label: "Timepieces", href: ROUTES.lookbook },
+      { label: "Bags & Carry", href: ROUTES.lookbook },
+      { label: "Canvas Totes", href: ROUTES.lookbook },
     ],
   },
   {
     title: "STORE",
     links: [
-      { label: "About", href: "/#lookbook" },
-      { label: "Shipping", href: "/#featured" },
-      { label: "Returns", href: "/#featured" },
-      { label: "Contact", href: "/checkout" },
+      { label: "About", href: ROUTES.lookbook },
+      { label: "Shipping", href: ROUTES.featured },
+      { label: "Returns", href: ROUTES.featured },
+      { label: "Contact", href: ROUTES.checkout },
     ],
   },
 ];
@@ -223,15 +224,15 @@ export function Footer() {
             WOMEN&apos;S • MEN&apos;S • KIDS&apos; • FOOTWEAR • WATCHES • BAGS
           </p>
           <div className="flex items-center gap-3">
-            <AppLink href="/#featured" className="hover:text-white/80">
+            <AppLink href={ROUTES.featured} className="hover:text-white/80">
               PRIVACY POLICY
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href="/#featured" className="hover:text-white/80">
+            <AppLink href={ROUTES.featured} className="hover:text-white/80">
               TERMS
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href="/#lookbook" className="hover:text-white/80">
+            <AppLink href={ROUTES.lookbook} className="hover:text-white/80">
               STORES & LOCATIONS
             </AppLink>
           </div>

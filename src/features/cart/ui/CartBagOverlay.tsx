@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { animationConfig } from "@/shared/animations/animation.config";
+import { ROUTES } from "@/shared/config/routes";
 import { EditorialBagIllustration } from "./EditorialBagIllustration";
 
 /**
@@ -33,7 +34,7 @@ export function CartBagOverlay() {
   // Reduced-motion fast path: navigate cleanly without flying geometry.
   useEffect(() => {
     if (phase !== "entering" || !prefersReducedMotion) return;
-    router.push("/cart");
+    router.push(ROUTES.cart);
     clearJourney();
   }, [phase, prefersReducedMotion, router, clearJourney]);
 
@@ -47,7 +48,7 @@ export function CartBagOverlay() {
         return;
       }
       setPhase("navigating");
-      router.push("/cart");
+      router.push(ROUTES.cart);
     }, 100);
 
     return () => window.clearTimeout(navTimer);
@@ -79,7 +80,7 @@ export function CartBagOverlay() {
   // Once center hold is done AND /cart is mounted, hand off directly at viewport center.
   useEffect(() => {
     if (phase !== "navigating") return;
-    if (!centerHoldDone || pathname !== "/cart") return;
+    if (!centerHoldDone || pathname !== ROUTES.cart) return;
     setPhase("unpacking");
   }, [phase, centerHoldDone, pathname, setPhase]);
 
@@ -87,11 +88,11 @@ export function CartBagOverlay() {
   // or leaves /cart while unpacking (StrictMode-safe because this overlay lives in layout).
   useEffect(() => {
     if (phase === "entering" || phase === "navigating") {
-      if (fromPathname === null || pathname === "/cart" || pathname === fromPathname) return;
+      if (fromPathname === null || pathname === ROUTES.cart || pathname === fromPathname) return;
       clearJourney();
       return;
     }
-    if (phase === "unpacking" && pathname !== "/cart") {
+    if (phase === "unpacking" && pathname !== ROUTES.cart) {
       clearJourney();
     }
   }, [phase, pathname, fromPathname, clearJourney]);

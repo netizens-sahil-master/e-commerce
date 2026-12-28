@@ -6,6 +6,7 @@ import { getCartItemCount } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { CartBagOverlay } from "@/features/cart/ui/CartBagOverlay";
+import { ROUTES } from "@/shared/config/routes";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { Header } from "./Header";
 
@@ -23,7 +24,7 @@ export function StorefrontHeaderShell() {
 
   // Prefetch /cart so first click is fast and compilation happens early.
   useEffect(() => {
-    router.prefetch("/cart");
+    router.prefetch(ROUTES.cart);
   }, [router]);
 
   const cartCount = hasHydrated ? getCartItemCount(items) : 0;
@@ -31,7 +32,7 @@ export function StorefrontHeaderShell() {
   const handleOpenCart = useCallback(() => {
     if (phase !== "idle") return;
 
-    if (pathname === "/cart") {
+    if (pathname === ROUTES.cart) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }

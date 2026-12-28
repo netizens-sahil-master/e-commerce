@@ -20,6 +20,7 @@ import {
   type MensWearCategoryLook,
 } from "@/data/mens-wear/mens-wear.data";
 import { animationConfig } from "@/shared/animations";
+import { ROUTES } from "@/shared/config/routes";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
@@ -274,7 +275,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
             <BackButton
               label="MEN'S WEAR // COLLECTIONS"
               hoverLabel="Back to previous"
-              fallbackHref="/"
+              fallbackHref={ROUTES.home}
             />
             <h1 className="mt-2 text-[clamp(2.4rem,5.2vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
               MEN&apos;S WARDROBE.

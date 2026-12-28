@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import type { CheckoutFormValues } from "@/features/checkout/model/checkout.schema";
+import { ROUTES } from "@/shared/config/routes";
 import { AppLink, Badge, Button } from "@/shared/ui";
 
 export interface DemoResultBannerProps {
@@ -50,7 +51,7 @@ export function DemoResultBanner({ submission }: DemoResultBannerProps) {
       </div>
 
       <div className="mt-7 flex justify-center">
-        <AppLink href="/">
+        <AppLink href={ROUTES.home}>
           <Button variant="primary">Continue Shopping</Button>
         </AppLink>
       </div>

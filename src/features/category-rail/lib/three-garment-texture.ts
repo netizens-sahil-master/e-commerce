@@ -276,12 +276,22 @@ function buildCrispFrontBackCanvases(img: HTMLImageElement): {
         const lx = nearestLeft[srcX];
         const rx = nearestRight[srcX];
         if (lx !== -1 && rx !== -1) {
+          // Fill internal transparent gaps (e.g. open air between sleeves and torso)
+          // by mirroring real fabric inward from the closer valid edge and softly
+          // cross-fading near the center. This prevents horizontal barcode streaks
+          // on patterned/floral shirts without modifying the GLB mesh.
           const distL = srcX - lx;
           const distR = rx - srcX;
-          const wR = distL / Math.max(1, distL + distR);
+          const gapSpan = Math.max(1, distL + distR);
+          const sampleLX = Math.max(left, lx - Math.min(distL, 36));
+          const sampleRX = Math.min(right, rx + Math.min(distR, 36));
+          const safeLX = rowValid[sampleLX] ? sampleLX : lx;
+          const safeRX = rowValid[sampleRX] ? sampleRX : rx;
+          const t = distL / gapSpan;
+          const wR = t * t * (3 - 2 * t);
           const wL = 1 - wR;
-          const lIdx = (resolvedY * size + lx) * 4;
-          const rIdx = (resolvedY * size + rx) * 4;
+          const lIdx = (resolvedY * size + safeLX) * 4;
+          const rIdx = (resolvedY * size + safeRX) * 4;
           fOut[dIdx] = Math.round(srcData[lIdx] * wL + srcData[rIdx] * wR);
           fOut[dIdx + 1] = Math.round(
             srcData[lIdx + 1] * wL + srcData[rIdx + 1] * wR,

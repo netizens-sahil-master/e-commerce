@@ -13,6 +13,7 @@ import { animationConfig } from "@/shared/animations/animation.config";
 import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { formatMoney } from "@/shared/lib/formatters";
+import { ROUTES } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/utils";
 import {
   AppLink,
@@ -324,7 +325,7 @@ export function CartPageView() {
                   </dl>
 
                   <div className="mt-6 space-y-3">
-                    <AppLink href="/checkout" className="block w-full">
+                    <AppLink href={ROUTES.checkout} className="block w-full">
                       <Button variant="primary" size="lg" fullWidth>
                         <span>Proceed to Checkout</span>
                         <ArrowRight className="ml-2 h-4 w-4" />

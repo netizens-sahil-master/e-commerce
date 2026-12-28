@@ -1,4 +1,5 @@
 import type { HomeSectionConfig } from "@/features/home/model/homepage.types";
+import { ROUTES } from "@/shared/config/routes";
 
 export const homepageData: HomeSectionConfig[] = [
   {
@@ -9,7 +10,7 @@ export const homepageData: HomeSectionConfig[] = [
     subtitle:
       "Small-batch women's, men's, and kids' clothing alongside refined footwear, leather watches, and everyday carry.",
     ctaLabel: "Explore Collection",
-    ctaHref: "/#lookbook",
+    ctaHref: ROUTES.lookbook,
     desktopImage: {
       src: "/media/studio/banners/hero-desktop.webp",
       alt: "Editorial collection banner",

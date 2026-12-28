@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { StorefrontShell } from "@/features/navigation/ui/StorefrontShell";
+import { ROUTES } from "@/shared/config/routes";
 import { siteConfig } from "@/shared/config/site.config";
 import { AppLink } from "@/shared/ui";
 
@@ -9,9 +10,9 @@ export const metadata: Metadata = {
 };
 
 const TAG_LINKS = [
-  { label: "New Arrivals", href: siteConfig.navLinks[1]?.href ?? "/" },
-  { label: "Best Sellers", href: siteConfig.navLinks[0]?.href ?? "/" },
-  { label: "Essentials", href: siteConfig.navLinks[2]?.href ?? "/" },
+  { label: "New Arrivals", href: siteConfig.navLinks[1]?.href ?? ROUTES.home },
+  { label: "Best Sellers", href: siteConfig.navLinks[0]?.href ?? ROUTES.home },
+  { label: "Essentials", href: siteConfig.navLinks[2]?.href ?? ROUTES.home },
 ] as const;
 
 const HANGTAG_CLIP_PATH =
@@ -74,7 +75,7 @@ export default function NotFound() {
                 </span>
 
                 <AppLink
-                  href="/"
+                  href={ROUTES.home}
                   className="font-mono text-[8.5px] font-medium tracking-[0.12em] text-accent-fg uppercase transition-opacity hover:opacity-75 sm:text-[9.5px]"
                 >
                   Best of {siteConfig.name}
