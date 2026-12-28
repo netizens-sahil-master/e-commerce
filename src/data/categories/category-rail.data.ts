@@ -1,3 +1,6 @@
+import { mensWearRingLooks } from "@/data/mens-wear/mens-wear.data";
+import { womensWearRunwayLooks } from "@/data/womens-wear/womens-wear.data";
+
 export const CATEGORY_RAIL_ITEMS_PER_BATCH = 5;
 
 export type CategoryGarmentType =
@@ -163,4 +166,71 @@ export function getCategoryRailBySlug(
 
 export function getAllCategoryRailSlugs(): string[] {
   return categoryRailCollections.map((col) => col.slug);
+}
+
+interface DepartmentCollectionSeed {
+  id: string;
+  slug: string;
+  categoryName: string;
+  description: string;
+  imageSrc: string;
+  imageAlt: string;
+}
+
+function buildDepartmentCollection(
+  departmentLabel: string,
+  entry: DepartmentCollectionSeed,
+): CategoryRailCollection {
+  return {
+    slug: entry.slug,
+    title: entry.categoryName,
+    eyebrow: `${departmentLabel.toUpperCase()} · ${entry.categoryName.toUpperCase()}`,
+    tagline: entry.categoryName,
+    description: entry.description,
+    displayMode: "hanger-rail",
+    holderLabel: "Hanger Rail",
+    items: [
+      {
+        id: entry.id,
+        name: entry.categoryName,
+        subtitle: entry.description,
+        priceMinor: 0,
+        currency: "INR",
+        cutoutSrc: entry.imageSrc,
+        alt: entry.imageAlt,
+        productSlug: entry.slug,
+      },
+    ],
+  };
+}
+
+export function getAllMensWearRailSlugs(): string[] {
+  return mensWearRingLooks.map((look) => look.slug);
+}
+
+export function getMensWearRailBySlug(
+  slug: string,
+): CategoryRailCollection | undefined {
+  const look = mensWearRingLooks.find((item) => item.slug === slug);
+  if (!look) return undefined;
+  return buildDepartmentCollection("Men's Wear", look);
+}
+
+export function getAllWomensWearRailSlugs(): string[] {
+  return womensWearRunwayLooks.map((look) => look.slug);
+}
+
+export function getWomensWearRailBySlug(
+  slug: string,
+): CategoryRailCollection | undefined {
+  const look = womensWearRunwayLooks.find((item) => item.slug === slug);
+  if (!look) return undefined;
+  return buildDepartmentCollection("Women's Wear", {
+    id: look.id,
+    slug: look.slug,
+    categoryName: look.categoryName,
+    description: look.description,
+    imageSrc: look.garmentImageSrc ?? look.imageSrc,
+    imageAlt: look.garmentImageAlt ?? look.imageAlt,
+  });
 }

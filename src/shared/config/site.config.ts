@@ -1,3 +1,5 @@
+import { ROUTES } from "./routes";
+
 export interface NavLinkItem {
   label: string;
   href: string;
@@ -26,26 +28,26 @@ export const siteConfig: SiteConfig = {
   currency: "INR",
   locale: "en-IN",
   navLinks: [
-    { label: "Shop All", href: "/#lookbook" },
-    { label: "Women's Wear", href: "/womens-wear" },
-    { label: "Men's Wear", href: "/mens-wear" },
-    { label: "Kids' Wear", href: "/#lookbook" },
-    { label: "Footwear", href: "/#lookbook" },
+    { label: "Shop All", href: ROUTES.lookbook },
+    { label: "Women's Wear", href: ROUTES.womensWear },
+    { label: "Men's Wear", href: ROUTES.mensWear },
+    { label: "Kids' Wear", href: ROUTES.lookbook },
+    { label: "Footwear", href: ROUTES.lookbook },
   ],
   footerColumns: [
     {
       title: "Explore",
       links: [
-        { label: "Shop All", href: "/#lookbook" },
-        { label: "Curated Index", href: "/#featured" },
-        { label: "Checkout", href: "/checkout" },
+        { label: "Shop All", href: ROUTES.lookbook },
+        { label: "Curated Index", href: ROUTES.featured },
+        { label: "Checkout", href: ROUTES.checkout },
       ],
     },
     {
       title: "Support",
       links: [
-        { label: "Checkout Demo", href: "/checkout" },
-        { label: "Shipping & Returns", href: "/#featured" },
+        { label: "Checkout Demo", href: ROUTES.checkout },
+        { label: "Shipping & Returns", href: ROUTES.featured },
       ],
     },
   ],

@@ -29,6 +29,7 @@ import type { Product } from "@/entities/product/model/product.types";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import { useCartTransitionStore } from "@/features/cart/model/cart-transition.store";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
+import { ROUTES } from "@/shared/config/routes";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import {
   animationConfig,
@@ -80,6 +81,8 @@ const ThreeBagDrop = dynamic(
 export interface CategoryRailExperienceProps {
   collection: CategoryRailCollection;
   products: Product[];
+  backFallbackHref?: string;
+  backHoverLabel?: string;
 }
 
 /**
@@ -895,25 +898,37 @@ function QuickInspectShowcase({
                     {item.name}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5">
-                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
-                      {formatMoney(
-                        resolvedPrice?.price.amountMinor ?? item.priceMinor,
-                        {
-                          currency:
-                            resolvedPrice?.price.currency ?? item.currency,
-                        },
-                      )}
-                    </p>
-                    {resolvedPrice?.compareAtPrice && (
-                      <p className="font-mono text-xs text-white/45 line-through tabular-nums">
-                        {formatMoney(resolvedPrice.compareAtPrice.amountMinor, {
-                          currency: resolvedPrice.compareAtPrice.currency,
-                        })}
+                    {(resolvedPrice?.price.amountMinor ?? item.priceMinor) >
+                    0 ? (
+                      <>
+                        <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                          {formatMoney(
+                            resolvedPrice?.price.amountMinor ?? item.priceMinor,
+                            {
+                              currency:
+                                resolvedPrice?.price.currency ?? item.currency,
+                            },
+                          )}
+                        </p>
+                        {resolvedPrice?.compareAtPrice && (
+                          <p className="font-mono text-xs text-white/45 line-through tabular-nums">
+                            {formatMoney(
+                              resolvedPrice.compareAtPrice.amountMinor,
+                              {
+                                currency: resolvedPrice.compareAtPrice.currency,
+                              },
+                            )}
+                          </p>
+                        )}
+                        <span className="font-sans text-[11px] text-white/45">
+                          Inclusive of all taxes
+                        </span>
+                      </>
+                    ) : (
+                      <p className="font-mono text-xs uppercase tracking-[0.16em] text-white/55">
+                        Collection Preview
                       </p>
                     )}
-                    <span className="font-sans text-[11px] text-white/45">
-                      Inclusive of all taxes
-                    </span>
                   </div>
                 </div>
 
@@ -1137,7 +1152,11 @@ function QuickInspectShowcase({
                   {activeSessionQty === 0 ? (
                     <button
                       type="button"
-                      disabled={activeVariant ? !activeVariant.available : false}
+                      disabled={
+                        (activeVariant ? !activeVariant.available : false) ||
+                        (resolvedPrice?.price.amountMinor ?? item.priceMinor) <=
+                          0
+                      }
                       onClick={handleAddToBag}
                       className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-pill bg-white px-5 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-neutral-950 transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
@@ -1146,17 +1165,20 @@ function QuickInspectShowcase({
                         aria-hidden="true"
                       />
                       <span className="truncate">
-                        {activeVariant && !activeVariant.available
-                          ? "Out of Stock"
-                          : `Add to Bag — ${formatMoney(
-                              resolvedPrice?.price.amountMinor ??
-                                item.priceMinor,
-                              {
-                                currency:
-                                  resolvedPrice?.price.currency ??
-                                  item.currency,
-                              },
-                            )}`}
+                        {(resolvedPrice?.price.amountMinor ??
+                          item.priceMinor) <= 0
+                          ? "Coming Soon"
+                          : activeVariant && !activeVariant.available
+                            ? "Out of Stock"
+                            : `Add to Bag — ${formatMoney(
+                                resolvedPrice?.price.amountMinor ??
+                                  item.priceMinor,
+                                {
+                                  currency:
+                                    resolvedPrice?.price.currency ??
+                                    item.currency,
+                                },
+                              )}`}
                       </span>
                     </button>
                   ) : (
@@ -1329,6 +1351,8 @@ interface FlyingGarmentState {
 export function CategoryRailExperience({
   collection,
   products,
+  backFallbackHref = ROUTES.home,
+  backHoverLabel = "Back to previous",
 }: CategoryRailExperienceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inspectSectionRef = useRef<HTMLDivElement>(null);
@@ -1621,8 +1645,8 @@ export function CategoryRailExperience({
             <div className="text-center lg:flex-1 lg:text-left">
               <BackButton
                 label={collection.eyebrow}
-                hoverLabel="Back to previous"
-                fallbackHref="/"
+                hoverLabel={backHoverLabel}
+                fallbackHref={backFallbackHref}
                 className="tracking-[0.24em]"
               />
               <h1 className="mt-2 font-serif text-3xl font-medium tracking-tight text-fg sm:text-4xl">
@@ -1710,10 +1734,11 @@ export function CategoryRailExperience({
                   {hoveredItem.name}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-fg-muted tabular-nums">
-                  {formatMoney(hoveredItem.priceMinor, {
-                    currency: hoveredItem.currency,
-                  })}{" "}
-                  · Click to inspect below
+                  {hoveredItem.priceMinor > 0
+                    ? `${formatMoney(hoveredItem.priceMinor, {
+                        currency: hoveredItem.currency,
+                      })} · Click to inspect below`
+                    : "Collection Preview · Click to inspect below"}
                 </p>
               </motion.div>
             ) : (

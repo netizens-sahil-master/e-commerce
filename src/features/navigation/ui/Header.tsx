@@ -6,6 +6,7 @@ import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
 import { OMNI_FLIGHT_EVENTS } from "@/shared/animations";
+import { ROUTES } from "@/shared/config/routes";
 import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { cn } from "@/shared/lib/utils";
@@ -23,7 +24,7 @@ export interface HeaderProps {
  */
 export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
   const pathname = usePathname();
-  const isHome = pathname === "/";
+  const isHome = pathname === ROUTES.home;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -242,7 +243,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             </button>
 
             <AppLink
-              href="/"
+              href={ROUTES.home}
               className="truncate text-sm font-bold tracking-[0.06em] text-white sm:text-base"
             >
               {siteConfig.name}
@@ -359,7 +360,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                 </button>
               ) : (
                 <AppLink
-                  href="/checkout"
+                  href={ROUTES.checkout}
                   aria-label={`Go to checkout (${bagCountLabel})`}
                   data-bag-target="true"
                   className={cn(

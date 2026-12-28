@@ -1,3 +1,5 @@
+import { ROUTES } from "@/shared/config/routes";
+
 export interface WomensWearCategoryLook {
   id: string;
   slug: string;
@@ -23,7 +25,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "festive-coord-sets",
     categoryName: "Festive Co-ord Sets",
     description: "Marigold tiered tops, block-printed palazzos & sheer forest-green layers.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("festive-coord-sets"),
     imageSrc: "/media/studio/categories/womens-wear/festive-coord.webp",
     imageAlt: "Women's Wear — Festive Co-ord Sets",
     imageFit: "contain",
@@ -35,7 +37,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "maxi-dresses",
     categoryName: "Maxi Dresses",
     description: "Airy sky-blue floral block-print cotton dresses with flutter sleeves.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("maxi-dresses"),
     imageSrc: "/media/studio/categories/womens-wear/maxi-dress.webp",
     imageAlt: "Women's Wear — Maxi Dresses",
     imageFit: "contain",
@@ -47,7 +49,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "kurta-sets",
     categoryName: "Kurta & Ethnic Sets",
     description: "Rich terracotta silk-cotton kurtas finished with fine ivory threadwork.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("kurta-sets"),
     imageSrc: "/media/studio/categories/womens-wear/kurta-set.webp",
     imageAlt: "Women's Wear — Kurta and Ethnic Sets",
     imageFit: "contain",
@@ -59,7 +61,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "sarees",
     categoryName: "Sarees",
     description: "Fluid dusty-rose georgette silk draped with antique-gold zari borders.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("sarees"),
     imageSrc: "/media/studio/categories/womens-wear/saree.webp",
     imageAlt: "Women's Wear — Sarees",
     imageFit: "contain",
@@ -71,7 +73,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "blazers-suiting",
     categoryName: "Blazers & Suiting",
     description: "Ivory linen single-breasted tailoring paired with wide-leg trousers.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("blazers-suiting"),
     imageSrc: "/media/studio/categories/womens-wear/blazer-suit.webp",
     imageAlt: "Women's Wear — Blazers and Suiting",
     imageFit: "contain",
@@ -83,7 +85,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "coats-knitwear",
     categoryName: "Coats & Knitwear",
     description: "Longline warm-oatmeal wool trenches layered over ribbed-knit dresses.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("coats-knitwear"),
     imageSrc: "/media/studio/categories/womens-wear/coat-knit.webp",
     imageAlt: "Women's Wear — Coats and Knitwear",
     imageFit: "contain",
@@ -95,7 +97,7 @@ export const womensWearRunwayLooks: WomensWearCategoryLook[] = [
     slug: "indo-western",
     categoryName: "Indo-Western Capes",
     description: "Flowing dusty-sage pleated chiffon capes over sculpted ivory jumpsuits.",
-    href: "/categories/clothing",
+    href: ROUTES.womensWearCategory("indo-western"),
     imageSrc: "/media/studio/categories/womens-wear/indo-western.webp",
     imageAlt: "Women's Wear — Indo-Western Capes",
     imageFit: "contain",

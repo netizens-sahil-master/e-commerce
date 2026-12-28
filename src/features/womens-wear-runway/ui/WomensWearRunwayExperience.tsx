@@ -14,6 +14,7 @@ import {
   type WomensWearCategoryLook,
 } from "@/data/womens-wear/womens-wear.data";
 import { animationConfig } from "@/shared/animations";
+import { ROUTES } from "@/shared/config/routes";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
@@ -242,7 +243,7 @@ export function WomensWearRunwayExperience({
             <BackButton
               label="WOMEN'S WEAR // RUNWAY"
               hoverLabel="Back to previous"
-              fallbackHref="/"
+              fallbackHref={ROUTES.home}
             />
             <h1 className="mt-2 whitespace-nowrap text-[clamp(1.55rem,4.4vw,4.25rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
               WOMEN&apos;S WARDROBE.

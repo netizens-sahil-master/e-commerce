@@ -1,3 +1,5 @@
+import { ROUTES } from "@/shared/config/routes";
+
 export interface CategoryAttribute {
   label: string;
   value: string;
@@ -35,7 +37,7 @@ export const looksData: EditorialLook[] = [
       { label: "Craft", value: "Small-Batch Tailored" },
       { label: "Season", value: "All-Year Core" },
     ],
-    href: "/categories/clothing",
+    href: ROUTES.womensWear,
     cutoutSrc: "/media/category/womans-wear.webp",
     cutoutAltSrc: "/media/category/womans-wear.webp",
     isFramedMedia: true,
@@ -57,7 +59,7 @@ export const looksData: EditorialLook[] = [
       { label: "Fit", value: "Relaxed Tailored" },
       { label: "Season", value: "All-Year Core" },
     ],
-    href: "/mens-wear",
+    href: ROUTES.mensWear,
     cutoutSrc: "/media/category/mens-wear.webp",
     cutoutAltSrc: "/media/category/mens-wear.webp",
     isFramedMedia: true,
@@ -79,7 +81,7 @@ export const looksData: EditorialLook[] = [
       { label: "Strap", value: "Full-Grain Leather" },
       { label: "Style", value: "Timeless Dress" },
     ],
-    href: "/categories/clothing",
+    href: ROUTES.category("clothing"),
     cutoutSrc: "/media/category/watches.webp",
     cutoutAltSrc: "/media/category/watches.webp",
     isFramedMedia: true,
@@ -101,7 +103,7 @@ export const looksData: EditorialLook[] = [
       { label: "Sole", value: "Cushioned Rubber" },
       { label: "Comfort", value: "All-Day Wear" },
     ],
-    href: "/categories/clothing",
+    href: ROUTES.category("clothing"),
     cutoutSrc: "/media/category/footwears.webp",
     cutoutAltSrc: "/media/category/footwears.webp",
     isFramedMedia: true,
@@ -123,7 +125,7 @@ export const looksData: EditorialLook[] = [
       { label: "Feel", value: "Soft & Breathable" },
       { label: "Care", value: "Easy Machine Wash" },
     ],
-    href: "/categories/clothing",
+    href: ROUTES.category("clothing"),
     cutoutSrc: "/media/category/kidswear.webp",
     cutoutAltSrc: "/media/category/kidswear.webp",
     isFramedMedia: true,
@@ -145,7 +147,7 @@ export const looksData: EditorialLook[] = [
       { label: "Hardware", value: "Solid Brass" },
       { label: "Straps", value: "Bridle Leather" },
     ],
-    href: "/categories/clothing",
+    href: ROUTES.category("clothing"),
     cutoutSrc: "/media/category/bags.webp",
     cutoutAltSrc: "/media/category/bags.webp",
     isFramedMedia: true,

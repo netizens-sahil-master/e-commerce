@@ -10,6 +10,7 @@ import {
   DELIVERY_FEES_MINOR,
   type CheckoutFormValues,
 } from "@/features/checkout/model/checkout.schema";
+import { ROUTES } from "@/shared/config/routes";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { formatMoney } from "@/shared/lib/formatters";
 import {
@@ -83,7 +84,7 @@ export function CheckoutPage() {
               title="Your bag is empty"
               description="Add a product to your bag before proceeding to demo checkout."
               action={
-                <AppLink href="/">
+                <AppLink href={ROUTES.home}>
                   <Button variant="primary">Explore Storefront</Button>
                 </AppLink>
               }
