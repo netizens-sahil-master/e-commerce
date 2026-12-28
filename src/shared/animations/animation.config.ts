@@ -86,6 +86,17 @@ export const animationConfig = {
       captionDuration: 0.55,
     },
   },
+  runwayArc: {
+    spring: { stiffness: 78, damping: 20, mass: 1.05 },
+    tiltSpring: { stiffness: 180, damping: 24, mass: 0.65 },
+    dragPxPerStep: 195,
+    wheelPxPerStep: 260,
+    wheelSnapDelayMs: 150,
+    watermarkDuration: 0.55,
+    readoutDuration: 0.32,
+    tiltMaxDegX: 5,
+    tiltMaxDegY: 7,
+  },
   viewport: {
     once: true,
     amount: 0.08,

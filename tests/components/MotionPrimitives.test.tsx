@@ -12,7 +12,6 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 import { looksData } from "@/data/looks/looks.data";
-import { getAllProducts } from "@/data/products/product.repository";
 import { RunwayShowcase } from "@/features/home/ui/sections/RunwayShowcase";
 import {
   HairlineRule,
@@ -72,7 +71,6 @@ describe("Editorial motion primitives & RunwayShowcase", () => {
             subtitle: "Curated seasonal looks",
           }}
           looks={looksData}
-          products={getAllProducts()}
         />,
       );
 

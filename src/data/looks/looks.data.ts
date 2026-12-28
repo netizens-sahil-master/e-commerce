@@ -16,7 +16,6 @@ export interface EditorialLook {
   href: string;
   cutoutSrc: string;
   cutoutAltSrc: string;
-  isFramedMedia?: boolean;
   image: {
     src: string;
     alt: string;
@@ -38,9 +37,8 @@ export const looksData: EditorialLook[] = [
       { label: "Season", value: "All-Year Core" },
     ],
     href: ROUTES.womensWear,
-    cutoutSrc: "/media/category/womans-wear.webp",
-    cutoutAltSrc: "/media/category/womans-wear.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/womans-wear-cutout.webp",
+    cutoutAltSrc: "/media/category/womans-wear-cutout.webp",
     image: {
       src: "/media/category/womans-wear.webp",
       alt: "Women's Wear — tailored coat and knitwear category",
@@ -60,9 +58,8 @@ export const looksData: EditorialLook[] = [
       { label: "Season", value: "All-Year Core" },
     ],
     href: ROUTES.mensWear,
-    cutoutSrc: "/media/category/mens-wear.webp",
-    cutoutAltSrc: "/media/category/mens-wear.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/mens-wear-cutout.webp",
+    cutoutAltSrc: "/media/category/mens-wear-cutout.webp",
     image: {
       src: "/media/category/mens-wear.webp",
       alt: "Men's Wear — structured overshirt and tailoring category",
@@ -82,9 +79,8 @@ export const looksData: EditorialLook[] = [
       { label: "Style", value: "Timeless Dress" },
     ],
     href: ROUTES.category("clothing"),
-    cutoutSrc: "/media/category/watches.webp",
-    cutoutAltSrc: "/media/category/watches.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/watches-cutout.webp",
+    cutoutAltSrc: "/media/category/watches-cutout.webp",
     image: {
       src: "/media/category/watches.webp",
       alt: "Watches and Timepieces — leather strap wristwatch category",
@@ -104,9 +100,8 @@ export const looksData: EditorialLook[] = [
       { label: "Comfort", value: "All-Day Wear" },
     ],
     href: ROUTES.category("clothing"),
-    cutoutSrc: "/media/category/footwears.webp",
-    cutoutAltSrc: "/media/category/footwears.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/footwears-cutout.webp",
+    cutoutAltSrc: "/media/category/footwears-cutout.webp",
     image: {
       src: "/media/category/footwears.webp",
       alt: "Footwear — minimalist suede and leather sneakers category",
@@ -126,9 +121,8 @@ export const looksData: EditorialLook[] = [
       { label: "Care", value: "Easy Machine Wash" },
     ],
     href: ROUTES.category("clothing"),
-    cutoutSrc: "/media/category/kidswear.webp",
-    cutoutAltSrc: "/media/category/kidswear.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/kidswear-cutout.webp",
+    cutoutAltSrc: "/media/category/kidswear-cutout.webp",
     image: {
       src: "/media/category/kidswear.webp",
       alt: "Kids' Wear — soft cotton knits and everyday basics category",
@@ -148,9 +142,8 @@ export const looksData: EditorialLook[] = [
       { label: "Straps", value: "Bridle Leather" },
     ],
     href: ROUTES.category("clothing"),
-    cutoutSrc: "/media/category/bags.webp",
-    cutoutAltSrc: "/media/category/bags.webp",
-    isFramedMedia: true,
+    cutoutSrc: "/media/category/bags-cutout.webp",
+    cutoutAltSrc: "/media/category/bags-cutout.webp",
     image: {
       src: "/media/category/bags.webp",
       alt: "Bags and Carry — waxed canvas tote bags category",

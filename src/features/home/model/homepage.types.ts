@@ -26,8 +26,17 @@ export interface RunwayShowcaseConfig {
   subtitle: string;
 }
 
+export interface PartnersShowcaseConfig {
+  type: "partners-showcase";
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}
+
 export type HomeSectionConfig =
   | HeroSectionConfig
   | FeaturedProductsConfig
-  | RunwayShowcaseConfig;
+  | RunwayShowcaseConfig
+  | PartnersShowcaseConfig;
 

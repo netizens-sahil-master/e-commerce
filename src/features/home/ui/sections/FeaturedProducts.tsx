@@ -18,7 +18,7 @@ export function FeaturedProducts({
   products,
 }: FeaturedProductsProps) {
   return (
-    <Section id={config.id} className="scroll-mt-20">
+    <Section id={config.id} className="scroll-mt-20 pt-4 sm:pt-6 lg:pt-8">
       <div className="w-full px-5 sm:px-8 lg:px-12 xl:px-16">
         <FeaturedIndexShowcase products={products} />
       </div>

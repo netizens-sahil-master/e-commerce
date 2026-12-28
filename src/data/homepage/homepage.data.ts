@@ -34,4 +34,12 @@ export const homepageData: HomeSectionConfig[] = [
     title: "Curated Index",
     subtitle: "Discover our signature pieces across apparel, footwear, watches, and carry.",
   },
+  {
+    type: "partners-showcase",
+    id: "partners",
+    eyebrow: "ATELIER PARTNERS · MILLS & HOUSES",
+    title: "CRAFTED WITH OUR PARTNERS.",
+    subtitle:
+      "Hover or swipe to explore the heritage mills, tailoring houses, and design studios behind every piece.",
+  },
 ];
