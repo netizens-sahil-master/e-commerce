@@ -1,3 +1,4 @@
+import { getProductRailHref } from "@/data/categories/category-rail.data";
 import { getProductById } from "@/data/products/product.repository";
 import { resolveVariantPrice } from "@/entities/product/model/product.selectors";
 import type { Product, ProductVariant } from "@/entities/product/model/product.types";
@@ -5,6 +6,7 @@ import type {
   CartLineItem,
   HydratedCartLine,
 } from "./cart.types";
+import { sanitizeInternalHref } from "./cart.utils";
 
 function formatVariantLabel(
   product: Product,
@@ -50,6 +52,16 @@ function resolveCatalogCartItem(item: CartLineItem): {
   return { product, variant };
 }
 
+function resolveCartLineHref(
+  item: CartLineItem,
+  product: Product,
+): string {
+  return (
+    sanitizeInternalHref(item.sourceHref) ??
+    getProductRailHref(product.slug, product.categoryId)
+  );
+}
+
 /**
  * Joins raw persisted cart items with live catalog product & variant metadata.
  */
@@ -70,6 +82,7 @@ export function resolveCartLines(items: CartLineItem[]): HydratedCartLine[] {
       swatch: getVariantSwatch(product, variant),
       unitPrice: price,
       lineTotalMinor: price.amountMinor * item.quantity,
+      href: resolveCartLineHref(item, product),
     });
   }
 

@@ -5,6 +5,8 @@ export interface CartLineItem {
   productId: string;
   variantId: string;
   quantity: number;
+  /** Internal storefront route where this line was last added (e.g. /womens-wear/sarees). */
+  sourceHref?: string;
 }
 
 export interface HydratedCartLine {
@@ -15,4 +17,6 @@ export interface HydratedCartLine {
   swatch?: string;
   unitPrice: Money;
   lineTotalMinor: number;
+  /** Destination route when clicking this item in the bag to return to its collection page. */
+  href: string;
 }

@@ -5,7 +5,7 @@ import { getProductMediaForVariant } from "@/entities/product/model/product.sele
 import { getPrimaryImage } from "@/entities/product/model/product.utils";
 import type { HydratedCartLine } from "@/features/cart/model/cart.types";
 import { formatMoney } from "@/shared/lib/formatters";
-import { AppImage, IconButton, MediaFrame } from "@/shared/ui";
+import { AppImage, AppLink, IconButton, MediaFrame } from "@/shared/ui";
 
 export interface CartLineRowProps {
   line: HydratedCartLine;
@@ -24,7 +24,12 @@ export function CartLineRow({ line, onRemove }: CartLineRowProps) {
 
   return (
     <div className="flex gap-4 rounded-lg border border-border bg-surface/55 p-4 transition-colors hover:border-border-strong sm:gap-5 sm:p-5">
-      <div className="w-20 shrink-0 overflow-hidden rounded-sm sm:w-24">
+      <AppLink
+        href={line.href}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="group w-20 shrink-0 overflow-hidden rounded-sm sm:w-24"
+      >
         <MediaFrame ratio="4/5">
           {thumb && (
             <AppImage
@@ -32,16 +37,22 @@ export function CartLineRow({ line, onRemove }: CartLineRowProps) {
               alt={thumb.alt}
               fill
               sizes="96px"
+              className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:group-hover:scale-[1.04]"
             />
           )}
         </MediaFrame>
-      </div>
+      </AppLink>
 
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="font-serif text-base leading-snug font-medium text-fg">
-              {line.product.name}
+              <AppLink
+                href={line.href}
+                className="underline-offset-4 transition-colors hover:text-fg-muted hover:underline"
+              >
+                {line.product.name}
+              </AppLink>
             </h3>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
               {line.swatch && (

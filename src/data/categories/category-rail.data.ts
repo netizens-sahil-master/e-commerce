@@ -1,5 +1,8 @@
+import type { Product } from "@/entities/product/model/product.types";
+import { ROUTES } from "@/shared/config/routes";
 import { mensWearRingLooks } from "@/data/mens-wear/mens-wear.data";
 import { mensWearExtraProducts } from "@/data/products/mens-wear-products.data";
+import { womensWearExtraProducts } from "@/data/products/womens-wear-products.data";
 import { womensWearRunwayLooks } from "@/data/womens-wear/womens-wear.data";
 
 export const CATEGORY_RAIL_ITEMS_PER_BATCH = 5;
@@ -225,38 +228,44 @@ const MENS_WEAR_EXTRA_GARMENT_TYPES: Record<string, CategoryGarmentType> = {
   "prod-champagne-brocade-sherwani": "kurta",
 };
 
-function getMensWearExtraRailItems(): CategoryRailItem[] {
-  return mensWearExtraProducts.map((product) => {
-    const primaryMedia = product.media[0];
-    return {
-      id: product.id,
-      name: product.name,
-      subtitle: product.shortDescription ?? product.description,
-      badge: product.isNew ? "NEW" : undefined,
-      priceMinor: product.basePrice.amountMinor,
-      currency: "INR",
-      cutoutSrc: primaryMedia?.src ?? "",
-      garmentType: MENS_WEAR_EXTRA_GARMENT_TYPES[product.id],
-      alt: primaryMedia?.alt ?? product.name,
-      productSlug: product.slug,
-      variantId: product.variants[0]?.id,
-    };
-  });
+function productToRailItem(
+  product: Product,
+  garmentType?: CategoryGarmentType,
+): CategoryRailItem {
+  const primaryMedia = product.media[0];
+  return {
+    id: product.id,
+    name: product.name,
+    subtitle: product.shortDescription ?? product.description,
+    badge: product.isNew ? "NEW" : undefined,
+    priceMinor: product.basePrice.amountMinor,
+    currency: "INR",
+    cutoutSrc: primaryMedia?.src ?? "",
+    ...(garmentType ? { garmentType } : {}),
+    alt: primaryMedia?.alt ?? product.name,
+    productSlug: product.slug,
+    variantId: product.variants[0]?.id,
+  };
+}
+
+function getItemsByIds(
+  itemMap: ReadonlyMap<string, CategoryRailItem>,
+  ids: readonly string[],
+): CategoryRailItem[] {
+  return ids
+    .map((id) => itemMap.get(id))
+    .filter((item): item is CategoryRailItem => item !== undefined);
 }
 
 const MENS_WEAR_RAIL_ITEM_BY_ID: ReadonlyMap<string, CategoryRailItem> =
   new Map(
     [
       ...(categoryRailCollections[0]?.items ?? []),
-      ...getMensWearExtraRailItems(),
+      ...mensWearExtraProducts.map((product) =>
+        productToRailItem(product, MENS_WEAR_EXTRA_GARMENT_TYPES[product.id]),
+      ),
     ].map((item) => [item.id, item]),
   );
-
-function getClothingItemsByIds(ids: readonly string[]): CategoryRailItem[] {
-  return ids
-    .map((id) => MENS_WEAR_RAIL_ITEM_BY_ID.get(id))
-    .filter((item): item is CategoryRailItem => item !== undefined);
-}
 
 interface DepartmentCollectionSeed {
   slug: string;
@@ -295,9 +304,39 @@ export function getMensWearRailBySlug(
     slug: look.slug,
     categoryName: look.categoryName,
     description: look.description,
-    items: getClothingItemsByIds(itemIds),
+    items: getItemsByIds(MENS_WEAR_RAIL_ITEM_BY_ID, itemIds),
   });
 }
+
+const WOMENS_WEAR_RAIL_ITEM_IDS: Record<string, readonly string[]> = {
+  "festive-coord-sets": ["prod-mustard-mirror-coord"],
+  "maxi-dresses": [
+    "prod-coral-eyelet-maxi-dress",
+    "prod-indigo-blockprint-maxi",
+  ],
+  "kurta-sets": [
+    "prod-maroon-chanderi-kurta-set",
+    "prod-sage-chanderi-anarkali-set",
+  ],
+  sarees: [
+    "prod-royal-teal-banarasi-saree",
+    "prod-wine-satin-silk-saree",
+  ],
+  "blazers-suiting": [
+    "prod-camel-tailored-blazer-suit",
+    "prod-charcoal-pinstripe-suit",
+  ],
+  "coats-knitwear": ["prod-burgundy-belted-wool-coat"],
+  "indo-western": ["prod-navy-embroidered-cape-set"],
+};
+
+const WOMENS_WEAR_RAIL_ITEM_BY_ID: ReadonlyMap<string, CategoryRailItem> =
+  new Map(
+    womensWearExtraProducts.map((product) => [
+      product.id,
+      productToRailItem(product),
+    ]),
+  );
 
 export function getAllWomensWearRailSlugs(): string[] {
   return womensWearRunwayLooks.map((look) => look.slug);
@@ -308,24 +347,83 @@ export function getWomensWearRailBySlug(
 ): CategoryRailCollection | undefined {
   const look = womensWearRunwayLooks.find((item) => item.slug === slug);
   if (!look) return undefined;
-  const items: CategoryRailItem[] = look.garmentImageSrc
-    ? [
-        {
-          id: look.id,
-          name: look.categoryName,
-          subtitle: look.description,
-          priceMinor: 0,
-          currency: "INR",
-          cutoutSrc: look.garmentImageSrc,
-          alt: look.garmentImageAlt ?? look.categoryName,
-          productSlug: look.slug,
-        },
-      ]
-    : [];
+  const itemIds = WOMENS_WEAR_RAIL_ITEM_IDS[look.slug] ?? [];
+  const productItems = getItemsByIds(WOMENS_WEAR_RAIL_ITEM_BY_ID, itemIds);
+  const items: CategoryRailItem[] =
+    productItems.length > 0
+      ? productItems
+      : look.garmentImageSrc
+        ? [
+            {
+              id: look.id,
+              name: look.categoryName,
+              subtitle: look.description,
+              priceMinor: 0,
+              currency: "INR",
+              cutoutSrc: look.garmentImageSrc,
+              alt: look.garmentImageAlt ?? look.categoryName,
+              productSlug: look.slug,
+            },
+          ]
+        : [];
   return buildDepartmentCollection("Women's Wear", {
     slug: look.slug,
     categoryName: look.categoryName,
     description: look.description,
     items,
   });
+}
+
+function buildProductSlugToHrefMap(): ReadonlyMap<string, string> {
+  const map = new Map<string, string>();
+  const sources: ReadonlyArray<{
+    itemIdsBySlug: Record<string, readonly string[]>;
+    itemMap: ReadonlyMap<string, CategoryRailItem>;
+    buildHref: (slug: string) => string;
+  }> = [
+    {
+      itemIdsBySlug: WOMENS_WEAR_RAIL_ITEM_IDS,
+      itemMap: WOMENS_WEAR_RAIL_ITEM_BY_ID,
+      buildHref: ROUTES.womensWearCategory,
+    },
+    {
+      itemIdsBySlug: MENS_WEAR_RAIL_ITEM_IDS,
+      itemMap: MENS_WEAR_RAIL_ITEM_BY_ID,
+      buildHref: ROUTES.mensWearCategory,
+    },
+  ];
+
+  for (const source of sources) {
+    for (const [slug, itemIds] of Object.entries(source.itemIdsBySlug)) {
+      const href = source.buildHref(slug);
+      for (const item of getItemsByIds(source.itemMap, itemIds)) {
+        if (!map.has(item.productSlug)) {
+          map.set(item.productSlug, href);
+        }
+      }
+    }
+  }
+
+  return map;
+}
+
+const PRODUCT_SLUG_TO_RAIL_HREF = buildProductSlugToHrefMap();
+
+const DEPARTMENT_ROOT_HREFS: Readonly<Record<string, string>> = {
+  "mens-wear": ROUTES.mensWear,
+  "womens-wear": ROUTES.womensWear,
+};
+
+/**
+ * Resolves the fallback collection/hanger-rail route for a product when no explicit
+ * `sourceHref` was recorded in persisted cart state. Scales naturally as new
+ * departments (e.g. kids-wear) and sub-collections are added to ROUTES and rails.
+ */
+export function getProductRailHref(
+  productSlug: string,
+  categoryId: string,
+): string {
+  const railHref = PRODUCT_SLUG_TO_RAIL_HREF.get(productSlug);
+  if (railHref) return railHref;
+  return DEPARTMENT_ROOT_HREFS[categoryId] ?? ROUTES.category(categoryId);
 }
