@@ -49,7 +49,7 @@ export function CartLineRow({ line, onRemove }: CartLineRowProps) {
             <h3 className="font-serif text-base leading-snug font-medium text-fg">
               <AppLink
                 href={line.href}
-                className="underline-offset-4 transition-colors hover:text-fg-muted hover:underline"
+                className="underline-offset-4 hover:underline"
               >
                 {line.product.name}
               </AppLink>

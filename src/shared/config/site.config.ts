@@ -28,11 +28,10 @@ export const siteConfig: SiteConfig = {
   currency: "INR",
   locale: "en-IN",
   navLinks: [
-    { label: "Departments", href: ROUTES.departments },
+    { label: "Lookbook", href: ROUTES.lookbook },
     { label: "Men's Wear", href: ROUTES.mensWear },
     { label: "Women's Wear", href: ROUTES.womensWear },
     { label: "Kids' Wear", href: ROUTES.kidsWear },
-    { label: "Curated", href: ROUTES.featured },
   ],
   footerColumns: [
     {
@@ -42,6 +41,7 @@ export const siteConfig: SiteConfig = {
         { label: "Women's Wear", href: ROUTES.womensWear },
         { label: "Kids' Wear", href: ROUTES.kidsWear },
         { label: "Curated Index", href: ROUTES.featured },
+        { label: "Favourites", href: ROUTES.favourites },
       ],
     },
     {
