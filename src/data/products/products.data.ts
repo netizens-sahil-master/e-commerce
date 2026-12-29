@@ -1,6 +1,7 @@
 import type { Product } from "@/entities/product/model/product.types";
 import { productSchema } from "@/entities/product/model/product.schema";
 import { mensWearExtraProducts } from "./mens-wear-products.data";
+import { womensWearExtraProducts } from "./womens-wear-products.data";
 
 const rawProducts: Product[] = [
   {
@@ -794,5 +795,6 @@ const rawProducts: Product[] = [
 export const productsData: Product[] = [
   ...rawProducts,
   ...mensWearExtraProducts,
+  ...womensWearExtraProducts,
 ].map((product) => productSchema.parse(product));
 
