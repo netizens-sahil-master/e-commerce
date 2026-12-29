@@ -110,6 +110,22 @@ const UNBOX_TIMELINE = {
   totalSec: 4.35,
 } as const;
 const UNBOX_TOTAL_SEC = UNBOX_TIMELINE.totalSec;
+
+/** Shortened closed-box glide + sleeve reveal used on PREV / NEXT batch swaps. */
+const QUICK_UNBOX_TIMELINE = {
+  /** Horizontal starting offset for the incoming closed box. */
+  slideStartOffsetX: 4.2,
+  /** Phase 1: closed box glides smoothly into center at hero angle. */
+  boxSlideInEndSec: 0.42,
+  /** Phase 2: leather sleeve slides open to reveal the new batch. */
+  sleeveSlideDurationSec: 1.3,
+  sleevePhaseEndSec: 1.72,
+  /** Fade lid during the final portion of sleeve travel. */
+  lidFadeStartProgress: 0.78,
+  /** Unlock hover/active tilt slightly before full settle. */
+  interactiveReadySec: 1.65,
+  totalSec: 1.85,
+} as const;
 const MAX_FRAME_DELTA_SEC = 0.05;
 const RIG_SMOOTH_RATE = 7.0;
 
@@ -209,6 +225,11 @@ export function ThreeWatchDisplayBox({
     notified: false,
   });
   const slideOffsetRef = useRef<number>(0);
+  const quickUnboxRef = useRef<{
+    active: boolean;
+    startMs: number;
+    fromX: number;
+  }>({ active: false, startMs: 0, fromX: 0 });
 
   useEffect(() => {
     activeIdRef.current = activeProductId;
@@ -233,6 +254,8 @@ export function ThreeWatchDisplayBox({
   // Trigger clean unboxing replay whenever replayKey increments without recreating WebGL
   useEffect(() => {
     if (replayKey === 0) return;
+    quickUnboxRef.current.active = false;
+    slideOffsetRef.current = 0;
     unboxClockRef.current = {
       start: performance.now(),
       notified: prefersReducedMotion,
@@ -708,86 +731,154 @@ export function ThreeWatchDisplayBox({
       const endY = getEndY(currW);
       const endZ = getEndZ(currW);
 
-      // Smooth drawer slide settling on PREV / NEXT batch switch
-      if (Math.abs(slideOffsetRef.current) > 0.002) {
-        slideOffsetRef.current += (0 - slideOffsetRef.current) * smoothFactor;
-        boxGroup.position.x = slideOffsetRef.current;
-      } else {
-        slideOffsetRef.current = 0;
-        boxGroup.position.x = 0;
-      }
+      const quick = quickUnboxRef.current;
+      let quickUnboxReady = true;
+      let quickUnboxSettled = true;
 
-      if (!reduceMotion && elapsedSec < UNBOX_TOTAL_SEC) {
-        if (elapsedSec < UNBOX_TIMELINE.topHoldEndSec) {
+      if (!reduceMotion && quick.active) {
+        const qElapsed = (nowMs - quick.startMs) / 1000;
+        camera.position.set(0, endY, endZ);
+        camera.lookAt(0, -0.04, 0.08);
+
+        if (qElapsed < QUICK_UNBOX_TIMELINE.boxSlideInEndSec) {
+          // Phase 1: closed leather box glides in from left/right to center
+          const slideInP = easeOutCubic(
+            qElapsed / QUICK_UNBOX_TIMELINE.boxSlideInEndSec,
+          );
+          const nextX = quick.fromX * (1 - slideInP);
+          slideOffsetRef.current = nextX;
+          boxGroup.position.x = nextX;
           sleeveGroup.visible = true;
           sleeveGroup.position.set(0, 0, 0);
           revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
           lidSideMat.opacity = 1;
           lidTopMat.opacity = 1;
-          camera.position.set(0, startY, startZ);
-          camera.lookAt(0, 0, 0);
-        } else if (elapsedSec < UNBOX_TIMELINE.topTiltEndSec) {
-          const p = easeInOutQuart(
-            (elapsedSec - UNBOX_TIMELINE.topHoldEndSec) /
-              UNBOX_TIMELINE.topTiltDurationSec,
-          );
-          sleeveGroup.visible = true;
-          sleeveGroup.position.set(0, 0, 0);
-          revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
-          lidSideMat.opacity = 1;
-          lidTopMat.opacity = 1;
-          camera.position.set(
-            0,
-            startY + (midY - startY) * p,
-            startZ + (midZ - startZ) * p,
-          );
-          camera.lookAt(0, p * 0.08, p * 0.06);
-        } else if (elapsedSec < UNBOX_TIMELINE.sleevePhaseEndSec) {
+          quickUnboxReady = false;
+          quickUnboxSettled = false;
+        } else if (qElapsed < QUICK_UNBOX_TIMELINE.sleevePhaseEndSec) {
+          // Phase 2: sleeve slides open to reveal the new watch batch
+          slideOffsetRef.current = 0;
+          boxGroup.position.x = 0;
           const slideP = easeInOutQuart(
-            (elapsedSec - UNBOX_TIMELINE.topTiltEndSec) /
-              UNBOX_TIMELINE.sleeveSlideDurationSec,
+            (qElapsed - QUICK_UNBOX_TIMELINE.boxSlideInEndSec) /
+              QUICK_UNBOX_TIMELINE.sleeveSlideDurationSec,
           );
           const sleeveX = slideP * (SLEEVE_W + 1.8);
           sleeveGroup.visible = true;
           sleeveGroup.position.set(sleeveX, 0, 0);
           revealClipPlane.constant = sleeveX - SLEEVE_W / 2 - 0.05;
+          const fadeStart = QUICK_UNBOX_TIMELINE.lidFadeStartProgress;
           const fadeOut =
-            slideP > 0.78 ? Math.max(0, 1 - (slideP - 0.78) / 0.22) : 1;
+            slideP > fadeStart
+              ? Math.max(0, 1 - (slideP - fadeStart) / (1 - fadeStart))
+              : 1;
           lidSideMat.opacity = fadeOut;
           lidTopMat.opacity = fadeOut;
-          camera.position.set(0, midY, midZ);
-          camera.lookAt(0, 0.08, 0.06);
+          quickUnboxReady =
+            qElapsed >= QUICK_UNBOX_TIMELINE.interactiveReadySec;
+          quickUnboxSettled = false;
+        } else if (qElapsed < QUICK_UNBOX_TIMELINE.totalSec) {
+          slideOffsetRef.current = 0;
+          boxGroup.position.x = 0;
+          sleeveGroup.visible = false;
+          revealClipPlane.constant = 100;
+          quickUnboxReady =
+            qElapsed >= QUICK_UNBOX_TIMELINE.interactiveReadySec;
+          quickUnboxSettled = false;
+        } else {
+          quick.active = false;
+          slideOffsetRef.current = 0;
+          boxGroup.position.x = 0;
+          sleeveGroup.visible = false;
+          revealClipPlane.constant = 100;
+        }
+      } else {
+        if (quick.active) {
+          quick.active = false;
+        }
+        // Smooth drawer slide settling when not running quick unbox
+        if (Math.abs(slideOffsetRef.current) > 0.002) {
+          slideOffsetRef.current += (0 - slideOffsetRef.current) * smoothFactor;
+          boxGroup.position.x = slideOffsetRef.current;
+        } else {
+          slideOffsetRef.current = 0;
+          boxGroup.position.x = 0;
+        }
+
+        if (!reduceMotion && elapsedSec < UNBOX_TOTAL_SEC) {
+          if (elapsedSec < UNBOX_TIMELINE.topHoldEndSec) {
+            sleeveGroup.visible = true;
+            sleeveGroup.position.set(0, 0, 0);
+            revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+            lidSideMat.opacity = 1;
+            lidTopMat.opacity = 1;
+            camera.position.set(0, startY, startZ);
+            camera.lookAt(0, 0, 0);
+          } else if (elapsedSec < UNBOX_TIMELINE.topTiltEndSec) {
+            const p = easeInOutQuart(
+              (elapsedSec - UNBOX_TIMELINE.topHoldEndSec) /
+                UNBOX_TIMELINE.topTiltDurationSec,
+            );
+            sleeveGroup.visible = true;
+            sleeveGroup.position.set(0, 0, 0);
+            revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+            lidSideMat.opacity = 1;
+            lidTopMat.opacity = 1;
+            camera.position.set(
+              0,
+              startY + (midY - startY) * p,
+              startZ + (midZ - startZ) * p,
+            );
+            camera.lookAt(0, p * 0.08, p * 0.06);
+          } else if (elapsedSec < UNBOX_TIMELINE.sleevePhaseEndSec) {
+            const slideP = easeInOutQuart(
+              (elapsedSec - UNBOX_TIMELINE.topTiltEndSec) /
+                UNBOX_TIMELINE.sleeveSlideDurationSec,
+            );
+            const sleeveX = slideP * (SLEEVE_W + 1.8);
+            sleeveGroup.visible = true;
+            sleeveGroup.position.set(sleeveX, 0, 0);
+            revealClipPlane.constant = sleeveX - SLEEVE_W / 2 - 0.05;
+            const fadeOut =
+              slideP > 0.78 ? Math.max(0, 1 - (slideP - 0.78) / 0.22) : 1;
+            lidSideMat.opacity = fadeOut;
+            lidTopMat.opacity = fadeOut;
+            camera.position.set(0, midY, midZ);
+            camera.lookAt(0, 0.08, 0.06);
+          } else {
+            sleeveGroup.visible = false;
+            revealClipPlane.constant = 100;
+            const tiltP = easeOutCubic(
+              Math.max(
+                0,
+                (elapsedSec - UNBOX_TIMELINE.finalTiltStartSec) /
+                  UNBOX_TIMELINE.finalTiltDurationSec,
+              ),
+            );
+            camera.position.set(
+              0,
+              midY + (endY - midY) * tiltP,
+              midZ + (endZ - midZ) * tiltP,
+            );
+            camera.lookAt(0, 0.08 - tiltP * 0.12, 0.06 + tiltP * 0.02);
+          }
         } else {
           sleeveGroup.visible = false;
           revealClipPlane.constant = 100;
-          const tiltP = easeOutCubic(
-            Math.max(
-              0,
-              (elapsedSec - UNBOX_TIMELINE.finalTiltStartSec) /
-                UNBOX_TIMELINE.finalTiltDurationSec,
-            ),
-          );
-          camera.position.set(
-            0,
-            midY + (endY - midY) * tiltP,
-            midZ + (endZ - midZ) * tiltP,
-          );
-          camera.lookAt(0, 0.08 - tiltP * 0.12, 0.06 + tiltP * 0.02);
-        }
-      } else {
-        sleeveGroup.visible = false;
-        revealClipPlane.constant = 100;
-        camera.position.set(0, endY, endZ);
-        camera.lookAt(0, -0.04, 0.08);
-        if (!unboxClockRef.current.notified) {
-          unboxClockRef.current.notified = true;
-          onUnboxCompleteRef.current?.();
+          camera.position.set(0, endY, endZ);
+          camera.lookAt(0, -0.04, 0.08);
+          if (!unboxClockRef.current.notified) {
+            unboxClockRef.current.notified = true;
+            onUnboxCompleteRef.current?.();
+          }
         }
       }
 
       // Per-slot 3D tilt-up presentation on hover and active selection
       const unboxReady =
-        elapsedSec > UNBOX_TIMELINE.interactiveReadySec || reduceMotion;
+        (quickUnboxReady &&
+          elapsedSec > UNBOX_TIMELINE.interactiveReadySec) ||
+        reduceMotion;
       const rigs = sceneCtx.rigs;
       for (let i = 0; i < rigs.length; i++) {
         const rig = rigs[i];
@@ -842,7 +933,8 @@ export function ThreeWatchDisplayBox({
 
       const slideSettled = Math.abs(slideOffsetRef.current) <= 0.02;
       const unboxSettled = reduceMotion || elapsedSec >= UNBOX_TOTAL_SEC;
-      const isNowAnimating = !slideSettled || !unboxSettled;
+      const isNowAnimating =
+        !slideSettled || !unboxSettled || !quickUnboxSettled;
       if (isNowAnimating !== lastAnimating) {
         lastAnimating = isNowAnimating;
         onAnimatingChangeRef.current?.(isNowAnimating);
@@ -904,7 +996,7 @@ export function ThreeWatchDisplayBox({
       resetHover,
     } = ctx;
 
-    // Clear previous batch hover state and skip unbox on drawer swap
+    // Clear previous batch hover state and run quick unbox on PREV / NEXT swap
     resetHover();
     const width = container.clientWidth || 1280;
     const skipUnbox = prefersReducedMotion || batchDirection !== null;
@@ -913,17 +1005,34 @@ export function ThreeWatchDisplayBox({
         start: performance.now() - 8000,
         notified: true,
       };
-      sleeveGroup.visible = false;
-      revealClipPlane.constant = 100;
       camera.position.set(0, getEndY(width), getEndZ(width));
       camera.lookAt(0, -0.04, 0.08);
-    } else {
-      revealClipPlane.constant = -(sleeveW / 2) - 0.5;
-    }
 
-    if (!prefersReducedMotion && batchDirection) {
-      slideOffsetRef.current = batchDirection === "next" ? 4.2 : -4.2;
-      boxGroup.position.x = slideOffsetRef.current;
+      if (!prefersReducedMotion && batchDirection) {
+        const fromX =
+          batchDirection === "next"
+            ? QUICK_UNBOX_TIMELINE.slideStartOffsetX
+            : -QUICK_UNBOX_TIMELINE.slideStartOffsetX;
+        quickUnboxRef.current = {
+          active: true,
+          startMs: performance.now(),
+          fromX,
+        };
+        slideOffsetRef.current = fromX;
+        boxGroup.position.x = fromX;
+        sleeveGroup.visible = true;
+        sleeveGroup.position.set(0, 0, 0);
+        revealClipPlane.constant = -(sleeveW / 2) - 0.5;
+      } else {
+        quickUnboxRef.current.active = false;
+        slideOffsetRef.current = 0;
+        boxGroup.position.x = 0;
+        sleeveGroup.visible = false;
+        revealClipPlane.constant = 100;
+      }
+    } else {
+      quickUnboxRef.current.active = false;
+      revealClipPlane.constant = -(sleeveW / 2) - 0.5;
     }
 
     const slotCount = entries.length;
