@@ -16,5 +16,6 @@ export const ROUTES = {
   kidsWear: "/kids-wear",
   kidsWearCategory: (slug: string) => `/kids-wear/${slug}`,
   category: (slug: string) => `/categories/${slug}`,
+  favourites: "/favourites",
 } as const;
 

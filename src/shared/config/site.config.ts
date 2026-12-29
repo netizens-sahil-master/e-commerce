@@ -42,6 +42,7 @@ export const siteConfig: SiteConfig = {
         { label: "Women's Wear", href: ROUTES.womensWear },
         { label: "Kids' Wear", href: ROUTES.kidsWear },
         { label: "Curated Index", href: ROUTES.featured },
+        { label: "Favourites", href: ROUTES.favourites },
       ],
     },
     {
