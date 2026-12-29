@@ -2,6 +2,20 @@ import type { Product } from "@/entities/product/model/product.types";
 
 export type WatchFilterKey = "chronograph" | "dress" | "field";
 
+export interface WatchFinishPalette {
+  dialHex: string;
+  caseHex: string;
+  strapHex: string;
+  /** Optional luminance multiplier for dial zone so light ivory/cream/champagne dials read bright & crisp. */
+  dialBrightness?: number;
+  /** Optional luminance multiplier for strap zone so cognac/olive/bracelet tones stay rich. */
+  strapBrightness?: number;
+  /** Optional material roughness factor (0..1) applied to the cloned watch material. */
+  roughness?: number;
+  /** Optional material metalness factor (0..1) applied to the cloned watch material. */
+  metalness?: number;
+}
+
 export interface WatchShowcaseMeta {
   productId: string;
   refCode: string;
@@ -12,8 +26,10 @@ export interface WatchShowcaseMeta {
   powerReserve: string;
   caseMaterial: string;
   strapNote: string;
-  /** Optional 3D .glb watch model URL; automatically replaces image when present. */
+  /** Optional 3D .glb watch model URL; automatically replaces default model when present. */
   glbSrc?: string;
+  /** Product-matched PBR color palette applied to the 3D watch dial, case, and strap. */
+  swatchFinish?: WatchFinishPalette;
 }
 
 export const watchesExtraProducts: Product[] = [
@@ -576,6 +592,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "48H",
     caseMaterial: "316L Steel",
     strapNote: "Cognac bridle leather",
+    swatchFinish: {
+      dialHex: "#1d5b3b",
+      caseHex: "#d5d8dc",
+      strapHex: "#924c25",
+      dialBrightness: 1.55,
+      strapBrightness: 1.65,
+      roughness: 0.72,
+      metalness: 0.78,
+    },
   },
   {
     productId: "prod-steel-field-39",
@@ -587,6 +612,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "52H",
     caseMaterial: "Brushed Steel",
     strapNote: "Solid end-link bracelet",
+    swatchFinish: {
+      dialHex: "#202429",
+      caseHex: "#cbcfd4",
+      strapHex: "#b2b6bb",
+      dialBrightness: 1.0,
+      strapBrightness: 1.85,
+      roughness: 0.62,
+      metalness: 0.88,
+    },
   },
   {
     productId: "prod-chronos-fluted-01",
@@ -598,6 +632,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "46H",
     caseMaterial: "Fluted Steel",
     strapNote: "Hand-stitched cognac calf",
+    swatchFinish: {
+      dialHex: "#f1ece2",
+      caseHex: "#cdd0d4",
+      strapHex: "#9e5c33",
+      dialBrightness: 2.35,
+      strapBrightness: 1.75,
+      roughness: 0.78,
+      metalness: 0.62,
+    },
   },
   {
     productId: "prod-solstice-gold-36",
@@ -609,6 +652,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "42H",
     caseMaterial: "Champagne Gold",
     strapNote: "Integrated brushed links",
+    swatchFinish: {
+      dialHex: "#e8d5ad",
+      caseHex: "#d3b272",
+      strapHex: "#c9a562",
+      dialBrightness: 2.1,
+      strapBrightness: 1.85,
+      roughness: 0.58,
+      metalness: 0.88,
+    },
   },
   {
     productId: "prod-titanium-pilot-39",
@@ -620,6 +672,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "56H",
     caseMaterial: "Matte Titanium",
     strapNote: "Olive woven canvas",
+    swatchFinish: {
+      dialHex: "#eee6ce",
+      caseHex: "#aba89f",
+      strapHex: "#55613e",
+      dialBrightness: 2.25,
+      strapBrightness: 1.7,
+      roughness: 0.88,
+      metalness: 0.55,
+    },
   },
   {
     productId: "prod-chrono-edition-ii",
@@ -631,6 +692,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "60H",
     caseMaterial: "316L Steel",
     strapNote: "Hand-stitched cognac calf",
+    swatchFinish: {
+      dialHex: "#184d32",
+      caseHex: "#cfd3d8",
+      strapHex: "#7c3f1d",
+      dialBrightness: 1.48,
+      strapBrightness: 1.6,
+      roughness: 0.72,
+      metalness: 0.8,
+    },
   },
   {
     productId: "prod-field-noir-41",
@@ -642,6 +712,15 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "52H",
     caseMaterial: "Brushed Steel",
     strapNote: "Solid end-link bracelet",
+    swatchFinish: {
+      dialHex: "#24282e",
+      caseHex: "#c2c7cc",
+      strapHex: "#a7acb2",
+      dialBrightness: 1.05,
+      strapBrightness: 1.8,
+      roughness: 0.64,
+      metalness: 0.86,
+    },
   },
   {
     productId: "prod-atelier-gold-38",
@@ -653,5 +732,14 @@ export const watchShowcaseMeta: WatchShowcaseMeta[] = [
     powerReserve: "44H",
     caseMaterial: "Satin Gold",
     strapNote: "Butterfly clasp bracelet",
+    swatchFinish: {
+      dialHex: "#ebd8b2",
+      caseHex: "#d7b676",
+      strapHex: "#cca966",
+      dialBrightness: 2.15,
+      strapBrightness: 1.9,
+      roughness: 0.56,
+      metalness: 0.9,
+    },
   },
 ];

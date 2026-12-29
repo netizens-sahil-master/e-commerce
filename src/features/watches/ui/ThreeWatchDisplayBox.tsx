@@ -12,9 +12,9 @@ import {
   createLidTopTexture,
   createSoftShadowTexture,
   createSuedeTextures,
-  loadWatchPlaneTexture,
 } from "../lib/watch-box-textures";
 import {
+  createRecoloredWatchBaseColorTexture,
   DEFAULT_WATCH_GLB_SRC,
   getCachedWatchGlbTemplate,
 } from "../lib/watch-glb.utils";
@@ -39,13 +39,16 @@ interface SlotRig {
   productId: string;
   itemGroup: THREE.Group;
   modelGroup: THREE.Group;
-  modelMaterials: THREE.Material[];
-  photoMat: THREE.MeshBasicMaterial | null;
   shadowMesh: THREE.Mesh;
   baseY: number;
+  baseZ: number;
+  restRotX: number;
+  focusRotY: number;
   currentLift: number;
+  currentZ: number;
+  currentRotX: number;
+  currentRotY: number;
   currentScale: number;
-  currentPhotoMix: number;
 }
 
 interface SharedBoxScene {
@@ -67,7 +70,6 @@ interface SharedBoxScene {
     cavityFloorGeo: THREE.ExtrudeGeometry;
     innerCushionGeo: THREE.ExtrudeGeometry;
     watchShadowGeo: THREE.PlaneGeometry;
-    watchPlaneGeo: THREE.PlaneGeometry;
     hitGeo: THREE.BoxGeometry;
   };
   sharedMats: {
@@ -92,6 +94,28 @@ const OUTER_W = TRAY_INNER_W + WALL_THICK * 2;
 const OUTER_D = TRAY_DEPTH + WALL_THICK * 2;
 const SLEEVE_W = OUTER_W + 0.14;
 const UNBOX_TOTAL_SEC = 6.1;
+const MAX_FRAME_DELTA_SEC = 0.05;
+const RIG_SMOOTH_RATE = 7.0;
+
+const SLOT_RIG_POSE = {
+  baseY: 0.42,
+  baseZ: 0.16,
+  restRotX: -0.68,
+  hoverRotX: -0.44,
+  activeRotX: -0.34,
+  hoverLift: 0.12,
+  activeLift: 0.18,
+  hoverZ: 0.08,
+  activeZ: 0.12,
+  restScale: 0.88,
+  hoverScale: 0.92,
+  activeScale: 0.95,
+  hoverFocusYawFactor: 0.6,
+  maxFocusYaw: 0.18,
+  focusYawPerUnitX: 0.06,
+  minShadowScale: 0.78,
+  shadowLiftShrink: 0.65,
+} as const;
 
 function easeInOutQuart(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -391,7 +415,6 @@ export function ThreeWatchDisplayBox({
       0.12,
     );
     const watchShadowGeo = new THREE.PlaneGeometry(1.24, 0.78);
-    const watchPlaneGeo = new THREE.PlaneGeometry(1.82, 1.82);
     const hitGeo = new THREE.BoxGeometry(
       SLOT_WIDTH * 0.96,
       2.1,
@@ -405,7 +428,6 @@ export function ThreeWatchDisplayBox({
       cavityFloorGeo,
       innerCushionGeo,
       watchShadowGeo,
-      watchPlaneGeo,
       hitGeo,
     ];
     const disposableMats: THREE.Material[] = [
@@ -589,7 +611,6 @@ export function ThreeWatchDisplayBox({
         cavityFloorGeo,
         innerCushionGeo,
         watchShadowGeo,
-        watchPlaneGeo,
         hitGeo,
       },
       sharedMats: {
@@ -653,21 +674,27 @@ export function ThreeWatchDisplayBox({
     let rafId = 0;
     let signalledReady = false;
     let lastAnimating = !reduceAtMount;
+    let prevFrameMs = performance.now();
     onAnimatingChangeRef.current?.(lastAnimating);
 
     const animate = () => {
       if (disposed) return;
       rafId = requestAnimationFrame(animate);
 
+      const nowMs = performance.now();
+      const dt = Math.min(MAX_FRAME_DELTA_SEC, Math.max(0.001, (nowMs - prevFrameMs) / 1000));
+      prevFrameMs = nowMs;
+      const smoothFactor = 1 - Math.exp(-RIG_SMOOTH_RATE * dt);
+
       const reduceMotion = prefersReducedMotionRef.current;
-      const elapsedSec = (performance.now() - unboxClockRef.current.start) / 1000;
+      const elapsedSec = (nowMs - unboxClockRef.current.start) / 1000;
       const currW = container.clientWidth || 1280;
       const endY = getEndY(currW);
       const endZ = getEndZ(currW);
 
       // Smooth drawer slide settling on PREV / NEXT batch switch
       if (Math.abs(slideOffsetRef.current) > 0.002) {
-        slideOffsetRef.current += (0 - slideOffsetRef.current) * 0.11;
+        slideOffsetRef.current += (0 - slideOffsetRef.current) * smoothFactor;
         boxGroup.position.x = slideOffsetRef.current;
       } else {
         slideOffsetRef.current = 0;
@@ -730,7 +757,7 @@ export function ThreeWatchDisplayBox({
         }
       }
 
-      // Per-slot active/hover lift physics & 3D -> real photo crossfade
+      // Per-slot 3D tilt-up presentation on hover and active selection
       const unboxReady = elapsedSec > 5.85 || reduceMotion;
       const rigs = sceneCtx.rigs;
       for (let i = 0; i < rigs.length; i++) {
@@ -738,36 +765,49 @@ export function ThreeWatchDisplayBox({
         const isActive = unboxReady && rig.productId === activeIdRef.current;
         const isHovered = unboxReady && rig.productId === hoveredId;
 
-        const targetLift = isActive ? 0.24 : isHovered ? 0.12 : 0;
-        const targetScale = isActive ? 1.12 : isHovered ? 1.05 : 1.0;
-        const hasPhoto = rig.photoMat !== null;
-        const targetPhotoMix = hasPhoto && (isActive || isHovered) ? 1 : 0;
+        const targetLift = isActive
+          ? SLOT_RIG_POSE.activeLift
+          : isHovered
+            ? SLOT_RIG_POSE.hoverLift
+            : 0;
+        const targetZ = isActive
+          ? SLOT_RIG_POSE.activeZ
+          : isHovered
+            ? SLOT_RIG_POSE.hoverZ
+            : 0;
+        const targetRotX = isActive
+          ? SLOT_RIG_POSE.activeRotX
+          : isHovered
+            ? SLOT_RIG_POSE.hoverRotX
+            : rig.restRotX;
+        const targetRotY = isActive
+          ? rig.focusRotY
+          : isHovered
+            ? rig.focusRotY * SLOT_RIG_POSE.hoverFocusYawFactor
+            : 0;
+        const targetScale = isActive
+          ? SLOT_RIG_POSE.activeScale
+          : isHovered
+            ? SLOT_RIG_POSE.hoverScale
+            : SLOT_RIG_POSE.restScale;
 
-        rig.currentLift += (targetLift - rig.currentLift) * 0.12;
-        rig.currentScale += (targetScale - rig.currentScale) * 0.12;
-        rig.currentPhotoMix += (targetPhotoMix - rig.currentPhotoMix) * 0.14;
+        rig.currentLift += (targetLift - rig.currentLift) * smoothFactor;
+        rig.currentZ += (targetZ - rig.currentZ) * smoothFactor;
+        rig.currentRotX += (targetRotX - rig.currentRotX) * smoothFactor;
+        rig.currentRotY += (targetRotY - rig.currentRotY) * smoothFactor;
+        rig.currentScale += (targetScale - rig.currentScale) * smoothFactor;
 
         rig.itemGroup.position.y = rig.baseY + rig.currentLift;
-        rig.itemGroup.scale.setScalar(rig.currentScale);
-
-        const modelOpacity = Math.max(0, 1 - rig.currentPhotoMix);
-        const photoOpacity = Math.max(0, Math.min(1, rig.currentPhotoMix));
-
-        rig.modelGroup.visible = modelOpacity > 0.01;
-        for (let m = 0; m < rig.modelMaterials.length; m++) {
-          const mat = rig.modelMaterials[m];
-          mat.transparent = modelOpacity < 0.995;
-          mat.depthWrite = modelOpacity > 0.5;
-          mat.opacity = modelOpacity;
-        }
-
-        if (rig.photoMat) {
-          rig.photoMat.opacity = photoOpacity;
-          rig.photoMat.visible = photoOpacity > 0.01;
-        }
+        rig.itemGroup.position.z = rig.baseZ + rig.currentZ;
+        rig.modelGroup.rotation.x = rig.currentRotX;
+        rig.modelGroup.rotation.y = rig.currentRotY;
+        rig.modelGroup.scale.setScalar(rig.currentScale);
 
         rig.shadowMesh.scale.setScalar(
-          Math.max(0.7, 1 - rig.currentLift * 0.85),
+          Math.max(
+            SLOT_RIG_POSE.minShadowScale,
+            1 - rig.currentLift * SLOT_RIG_POSE.shadowLiftShrink,
+          ),
         );
       }
 
@@ -935,17 +975,21 @@ export function ThreeWatchDisplayBox({
       cradleGroup.add(watchShadow);
 
       const itemGroup = new THREE.Group();
-      const baseY = 0.44;
-      itemGroup.position.set(slotX, baseY, 0.16);
+      const { baseY, baseZ, restRotX, restScale } = SLOT_RIG_POSE;
+      const focusRotY = Math.max(
+        -SLOT_RIG_POSE.maxFocusYaw,
+        Math.min(SLOT_RIG_POSE.maxFocusYaw, -slotX * SLOT_RIG_POSE.focusYawPerUnitX),
+      );
+      itemGroup.position.set(slotX, baseY, baseZ);
       slotsGroup.add(itemGroup);
 
       const modelGroup = new THREE.Group();
-      modelGroup.rotation.x = -0.66;
-      modelGroup.scale.setScalar(0.88);
+      modelGroup.rotation.x = restRotX;
+      modelGroup.scale.setScalar(restScale);
       itemGroup.add(modelGroup);
 
       const hitMesh = new THREE.Mesh(sharedGeos.hitGeo, sharedMats.hitMat);
-      hitMesh.position.set(slotX, 0.45, 0.16);
+      hitMesh.position.set(slotX, 0.45, baseZ);
       hitMesh.userData = { productId: entry.product.id };
       slotsGroup.add(hitMesh);
       hitTargets.push(hitMesh);
@@ -954,17 +998,21 @@ export function ThreeWatchDisplayBox({
         productId: entry.product.id,
         itemGroup,
         modelGroup,
-        modelMaterials: [],
-        photoMat: null,
         shadowMesh: watchShadow,
         baseY,
+        baseZ,
+        restRotX,
+        focusRotY,
         currentLift: 0,
-        currentScale: 1,
-        currentPhotoMix: 0,
+        currentZ: 0,
+        currentRotX: restRotX,
+        currentRotY: 0,
+        currentScale: restScale,
       };
       rigs.push(rig);
 
       const glbSrc = entry.meta.glbSrc ?? DEFAULT_WATCH_GLB_SRC;
+      const finish = entry.meta.swatchFinish;
       void getCachedWatchGlbTemplate(glbSrc)
         .then((template) => {
           if (cancelled) return;
@@ -979,8 +1027,29 @@ export function ThreeWatchDisplayBox({
               const clonedMats = rawMats.map((m) => {
                 const clone = m.clone();
                 clone.clippingPlanes = [revealClipPlane];
+
+                if (clone instanceof THREE.MeshStandardMaterial && finish) {
+                  if (clone.map) {
+                    const tintedMap = createRecoloredWatchBaseColorTexture(
+                      clone.map,
+                      clone.metalnessMap ?? clone.roughnessMap ?? null,
+                      finish,
+                    );
+                    if (tintedMap) {
+                      clone.map = tintedMap;
+                      batchTex.push(tintedMap);
+                    }
+                  }
+                  if (finish.roughness !== undefined) {
+                    clone.roughness = finish.roughness;
+                  }
+                  if (finish.metalness !== undefined) {
+                    clone.metalness = finish.metalness;
+                  }
+                  clone.needsUpdate = true;
+                }
+
                 batchMats.push(clone);
-                rig.modelMaterials.push(clone);
                 return clone;
               });
               child.material = Array.isArray(child.material)
@@ -990,43 +1059,14 @@ export function ThreeWatchDisplayBox({
           });
           modelGroup.add(instance);
         })
-        .catch(() => {
+        .catch((err) => {
           if (!cancelled) {
-            rig.currentPhotoMix = 1;
+            console.warn(
+              `Failed to load 3D watch model for ${entry.product.id} (${glbSrc}):`,
+              err,
+            );
           }
         });
-
-      const src = entry.product.media[0]?.src;
-      if (src) {
-        void loadWatchPlaneTexture(src)
-          .then((tex) => {
-            if (cancelled) {
-              tex.dispose();
-              return;
-            }
-            batchTex.push(tex);
-            const mat = new THREE.MeshBasicMaterial({
-              map: tex,
-              transparent: true,
-              opacity: 0,
-              alphaTest: 0.02,
-              depthWrite: false,
-              toneMapped: false,
-              side: THREE.DoubleSide,
-              clippingPlanes: [revealClipPlane],
-            });
-            mat.visible = false;
-            batchMats.push(mat);
-            rig.photoMat = mat;
-            const plane = new THREE.Mesh(sharedGeos.watchPlaneGeo, mat);
-            plane.position.set(0, 0.1, 0.08);
-            plane.lookAt(0, getEndY(width) - baseY, getEndZ(width));
-            itemGroup.add(plane);
-          })
-          .catch(() => {
-            // Keep 3D model visible if studio photo fails to load
-          });
-      }
     });
 
     ctx.rigs = rigs;
