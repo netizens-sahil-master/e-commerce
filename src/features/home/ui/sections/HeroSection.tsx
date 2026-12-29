@@ -20,6 +20,7 @@ import {
   resolveVariantPrice,
 } from "@/entities/product/model/product.selectors";
 import { getPrimaryImage } from "@/entities/product/model/product.utils";
+import { ROUTES } from "@/shared/config/routes";
 import { useCartStore } from "@/features/cart/model/cart.store";
 import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
@@ -218,7 +219,7 @@ export function HeroSection({ config }: HeroSectionProps) {
     const sel = getDefaultSelection(product);
     const variant = findMatchingVariant(product, sel) ?? product.variants[0];
     if (!variant || !variant.available) return;
-    useCartStore.getState().addItem(product.id, variant.id, 1);
+    useCartStore.getState().addItem(product.id, variant.id, 1, ROUTES.home);
     setAddedSlug(slug);
     if (addedSlugTimerRef.current !== null) {
       window.clearTimeout(addedSlugTimerRef.current);

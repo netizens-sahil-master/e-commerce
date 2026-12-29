@@ -3,10 +3,16 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CartLineItem } from "./cart.types";
+import { sanitizeInternalHref } from "./cart.utils";
 
 export interface CartState {
   items: CartLineItem[];
-  addItem: (productId: string, variantId: string, quantity?: number) => void;
+  addItem: (
+    productId: string,
+    variantId: string,
+    quantity?: number,
+    sourceHref?: string,
+  ) => void;
   updateQuantity: (
     productId: string,
     variantId: string,
@@ -21,9 +27,10 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       items: [],
 
-      addItem: (productId, variantId, quantity = 1) => {
+      addItem: (productId, variantId, quantity = 1, sourceHref) => {
         if (!Number.isFinite(quantity)) return;
         const safeQty = Math.max(1, Math.floor(quantity));
+        const safeHref = sanitizeInternalHref(sourceHref);
         set((state) => {
           const existingIndex = state.items.findIndex(
             (item) =>
@@ -34,14 +41,23 @@ export const useCartStore = create<CartState>()(
             return {
               items: [
                 ...state.items,
-                { productId, variantId, quantity: safeQty },
+                {
+                  productId,
+                  variantId,
+                  quantity: safeQty,
+                  ...(safeHref ? { sourceHref: safeHref } : {}),
+                },
               ],
             };
           }
 
           const updated = state.items.map((item, idx) =>
             idx === existingIndex
-              ? { ...item, quantity: item.quantity + safeQty }
+              ? {
+                  ...item,
+                  quantity: item.quantity + safeQty,
+                  ...(safeHref ? { sourceHref: safeHref } : {}),
+                }
               : item,
           );
           return { items: updated };

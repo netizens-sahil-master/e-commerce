@@ -1,4 +1,5 @@
 import type { Product } from "@/entities/product/model/product.types";
+import { ROUTES } from "@/shared/config/routes";
 import { mensWearRingLooks } from "@/data/mens-wear/mens-wear.data";
 import { mensWearExtraProducts } from "@/data/products/mens-wear-products.data";
 import { womensWearExtraProducts } from "@/data/products/womens-wear-products.data";
@@ -371,4 +372,55 @@ export function getWomensWearRailBySlug(
     description: look.description,
     items,
   });
+}
+
+function buildProductSlugToHrefMap(): ReadonlyMap<string, string> {
+  const map = new Map<string, string>();
+  const sources: ReadonlyArray<{
+    itemIdsBySlug: Record<string, readonly string[]>;
+    itemMap: ReadonlyMap<string, CategoryRailItem>;
+    buildHref: (slug: string) => string;
+  }> = [
+    {
+      itemIdsBySlug: WOMENS_WEAR_RAIL_ITEM_IDS,
+      itemMap: WOMENS_WEAR_RAIL_ITEM_BY_ID,
+      buildHref: ROUTES.womensWearCategory,
+    },
+    {
+      itemIdsBySlug: MENS_WEAR_RAIL_ITEM_IDS,
+      itemMap: MENS_WEAR_RAIL_ITEM_BY_ID,
+      buildHref: ROUTES.mensWearCategory,
+    },
+  ];
+
+  for (const source of sources) {
+    for (const [slug, itemIds] of Object.entries(source.itemIdsBySlug)) {
+      const href = source.buildHref(slug);
+      for (const item of getItemsByIds(source.itemMap, itemIds)) {
+        if (!map.has(item.productSlug)) {
+          map.set(item.productSlug, href);
+        }
+      }
+    }
+  }
+
+  return map;
+}
+
+const PRODUCT_SLUG_TO_RAIL_HREF = buildProductSlugToHrefMap();
+
+/**
+ * Resolves the fallback collection/hanger-rail route for a product when no explicit
+ * `sourceHref` was recorded in persisted cart state. Scales naturally as new
+ * departments (e.g. kids-wear) and sub-collections are added to ROUTES and rails.
+ */
+export function getProductRailHref(
+  productSlug: string,
+  categoryId: string,
+): string {
+  const railHref = PRODUCT_SLUG_TO_RAIL_HREF.get(productSlug);
+  if (railHref) return railHref;
+  if (categoryId === "mens-wear") return ROUTES.mensWear;
+  if (categoryId === "womens-wear") return ROUTES.womensWear;
+  return ROUTES.category(categoryId);
 }

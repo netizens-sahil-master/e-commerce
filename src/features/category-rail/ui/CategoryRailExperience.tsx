@@ -522,7 +522,9 @@ function QuickInspectShowcase({
     const pendingBagEventId = `bag-${product.id}-${activeVariant.id}-${currentSession}`;
     pendingBagEventIdRef.current = pendingBagEventId;
 
-    useCartStore.getState().addItem(product.id, activeVariant.id, qtyToAdd);
+    useCartStore
+      .getState()
+      .addItem(product.id, activeVariant.id, qtyToAdd, pathname);
     setVariantSessionQty(activeVariant.id, activeSessionQty + qtyToAdd);
     window.dispatchEvent(
       new CustomEvent(OMNI_FLIGHT_EVENTS.bagStart, {
@@ -604,7 +606,9 @@ function QuickInspectShowcase({
 
     if (delta > 0) {
       if (!activeVariant.available) return;
-      useCartStore.getState().addItem(product.id, activeVariant.id, delta);
+      useCartStore
+        .getState()
+        .addItem(product.id, activeVariant.id, delta, pathname);
     } else {
       const currentCartQty =
         useCartStore
