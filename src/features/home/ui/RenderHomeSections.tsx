@@ -1,7 +1,9 @@
+import { mainDepartments } from "@/data/departments/departments.data";
 import type { EditorialLook } from "@/data/looks/looks.data";
 import type { Category } from "@/entities/category/model/category.types";
 import type { Product } from "@/entities/product/model/product.types";
 import type { HomeSectionConfig } from "@/features/home/model/homepage.types";
+import { DepartmentDepthCarousel } from "./sections/DepartmentDepthCarousel";
 import { FeaturedProducts } from "./sections/FeaturedProducts";
 import { HeroSection } from "./sections/HeroSection";
 import { RunwayShowcase } from "./sections/RunwayShowcase";
@@ -46,6 +48,14 @@ export function RenderHomeSections({
                 config={section}
                 looks={looks}
                 products={products}
+              />
+            );
+          case "department-carousel":
+            return (
+              <DepartmentDepthCarousel
+                key={section.id}
+                config={section}
+                departments={mainDepartments}
               />
             );
         }

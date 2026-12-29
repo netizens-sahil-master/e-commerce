@@ -28,19 +28,20 @@ export const siteConfig: SiteConfig = {
   currency: "INR",
   locale: "en-IN",
   navLinks: [
-    { label: "Shop All", href: ROUTES.lookbook },
-    { label: "Women's Wear", href: ROUTES.womensWear },
+    { label: "Departments", href: ROUTES.departments },
     { label: "Men's Wear", href: ROUTES.mensWear },
-    { label: "Kids' Wear", href: ROUTES.lookbook },
-    { label: "Footwear", href: ROUTES.lookbook },
+    { label: "Women's Wear", href: ROUTES.womensWear },
+    { label: "Kids' Wear", href: ROUTES.kidsWear },
+    { label: "Curated", href: ROUTES.featured },
   ],
   footerColumns: [
     {
-      title: "Explore",
+      title: "Departments",
       links: [
-        { label: "Shop All", href: ROUTES.lookbook },
+        { label: "Men's Wear", href: ROUTES.mensWear },
+        { label: "Women's Wear", href: ROUTES.womensWear },
+        { label: "Kids' Wear", href: ROUTES.kidsWear },
         { label: "Curated Index", href: ROUTES.featured },
-        { label: "Checkout", href: ROUTES.checkout },
       ],
     },
     {

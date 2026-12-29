@@ -21,11 +21,11 @@ export const homepageData: HomeSectionConfig[] = [
     },
   },
   {
-    type: "runway-showcase",
+    type: "department-carousel",
     id: "lookbook",
-    eyebrow: "MAIN CATEGORIES · CURATED DEPARTMENTS",
-    title: "EXPLORE BY CATEGORY.",
-    subtitle: "Browse our core departments — spin to explore or click to open.",
+    eyebrow: "DEPARTMENTS · CURATED COLLECTIONS",
+    title: "Shop by Department",
+    subtitle: "Drag or navigate through our core seasonal collections.",
   },
   {
     type: "featured-products",

@@ -200,6 +200,7 @@ export function RunwayVerticalDial({
         clearTimeout(wheelSnapTimerRef.current);
       }
       wheelSnapTimerRef.current = setTimeout(() => {
+        wheelSnapTimerRef.current = null;
         const rounded = Math.round(progressTarget.get());
         progressTarget.set(rounded);
         onActiveChange(normalizeIndex(rounded, total));
@@ -211,6 +212,7 @@ export function RunwayVerticalDial({
       el.removeEventListener("wheel", handleWheel);
       if (wheelSnapTimerRef.current) {
         clearTimeout(wheelSnapTimerRef.current);
+        wheelSnapTimerRef.current = null;
       }
     };
   }, [onActiveChange, progressTarget, total]);
