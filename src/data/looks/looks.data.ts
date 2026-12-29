@@ -81,7 +81,7 @@ export const looksData: EditorialLook[] = [
       { label: "Strap", value: "Full-Grain Leather" },
       { label: "Style", value: "Timeless Dress" },
     ],
-    href: ROUTES.category("clothing"),
+    href: ROUTES.watches,
     cutoutSrc: "/media/category/watches.webp",
     cutoutAltSrc: "/media/category/watches.webp",
     isFramedMedia: true,

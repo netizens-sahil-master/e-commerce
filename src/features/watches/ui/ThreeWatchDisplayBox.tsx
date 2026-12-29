@@ -1,0 +1,1061 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as THREE from "three";
+import type { WatchShowcaseMeta } from "@/data/products/watches-products.data";
+import type { Product } from "@/entities/product/model/product.types";
+import { getDeviceRenderTier } from "@/features/category-rail/lib/three-garment.utils";
+import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import {
+  createLeatherTextures,
+  createLidTopTexture,
+  createSoftShadowTexture,
+  createSuedeTextures,
+  loadWatchPlaneTexture,
+} from "../lib/watch-box-textures";
+import {
+  DEFAULT_WATCH_GLB_SRC,
+  getCachedWatchGlbTemplate,
+} from "../lib/watch-glb.utils";
+import { WatchBoxSkeleton } from "./WatchBoxSkeleton";
+
+export interface WatchSlotEntry {
+  product: Product;
+  meta: WatchShowcaseMeta;
+}
+
+export interface ThreeWatchDisplayBoxProps {
+  entries: WatchSlotEntry[];
+  activeProductId: string | null;
+  batchDirection?: "next" | "prev" | null;
+  replayKey?: number;
+  onSelect: (productId: string) => void;
+  onUnboxComplete?: () => void;
+  onAnimatingChange?: (animating: boolean) => void;
+}
+
+interface SlotRig {
+  productId: string;
+  itemGroup: THREE.Group;
+  modelGroup: THREE.Group;
+  modelMaterials: THREE.Material[];
+  photoMat: THREE.MeshBasicMaterial | null;
+  shadowMesh: THREE.Mesh;
+  baseY: number;
+  currentLift: number;
+  currentScale: number;
+  currentPhotoMix: number;
+}
+
+interface SharedBoxScene {
+  slotsGroup: THREE.Group;
+  rigs: SlotRig[];
+  hitTargets: THREE.Object3D[];
+  revealClipPlane: THREE.Plane;
+  boxGroup: THREE.Group;
+  sleeveGroup: THREE.Group;
+  sleeveW: number;
+  camera: THREE.PerspectiveCamera;
+  container: HTMLDivElement;
+  getEndY: (w: number) => number;
+  getEndZ: (w: number) => number;
+  sharedGeos: {
+    dividerGeo: THREE.BoxGeometry;
+    outerSideBolsterGeo: THREE.ExtrudeGeometry;
+    endLipGeo: THREE.ExtrudeGeometry;
+    cavityFloorGeo: THREE.ExtrudeGeometry;
+    innerCushionGeo: THREE.ExtrudeGeometry;
+    watchShadowGeo: THREE.PlaneGeometry;
+    watchPlaneGeo: THREE.PlaneGeometry;
+    hitGeo: THREE.BoxGeometry;
+  };
+  sharedMats: {
+    suedeMat: THREE.MeshStandardMaterial;
+    bolsterMat: THREE.MeshStandardMaterial;
+    recessMat: THREE.MeshStandardMaterial;
+    watchShadowMat: THREE.MeshBasicMaterial;
+    hitMat: THREE.MeshBasicMaterial;
+  };
+  resetHover: () => void;
+}
+
+const BOX_MAX_SLOTS = 4;
+const SLOT_WIDTH = 2.02;
+const SLOT_GAP = 0.22;
+const TRAY_DEPTH = 3.04;
+const WALL_THICK = 0.28;
+const WALL_H = 0.8;
+const TRAY_INNER_W =
+  BOX_MAX_SLOTS * SLOT_WIDTH + (BOX_MAX_SLOTS - 1) * SLOT_GAP + 0.56;
+const OUTER_W = TRAY_INNER_W + WALL_THICK * 2;
+const OUTER_D = TRAY_DEPTH + WALL_THICK * 2;
+const SLEEVE_W = OUTER_W + 0.14;
+const UNBOX_TOTAL_SEC = 6.1;
+
+function easeInOutQuart(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 8 * c * c * c * c : 1 - Math.pow(-2 * c + 2, 4) / 2;
+}
+
+function easeOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function createRoundedBoxGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  radius: number,
+): THREE.ExtrudeGeometry {
+  const hw = Math.max(0.05, width / 2 - radius);
+  const hd = Math.max(0.05, depth / 2 - radius);
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hd - radius);
+  shape.lineTo(hw, -hd - radius);
+  shape.quadraticCurveTo(hw + radius, -hd - radius, hw + radius, -hd);
+  shape.lineTo(hw + radius, hd);
+  shape.quadraticCurveTo(hw + radius, hd + radius, hw, hd + radius);
+  shape.lineTo(-hw, hd + radius);
+  shape.quadraticCurveTo(-hw - radius, hd + radius, -hw - radius, hd);
+  shape.lineTo(-hw - radius, -hd);
+  shape.quadraticCurveTo(-hw - radius, -hd - radius, -hw, -hd - radius);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: true,
+    bevelThickness: Math.min(radius * 0.4, 0.06),
+    bevelSize: Math.min(radius * 0.4, 0.06),
+    bevelSegments: 4,
+    curveSegments: 8,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.center();
+  return geo;
+}
+
+/**
+ * Commanding 3D Collector's Watch Display Box with 5-Beat Unboxing Choreography.
+ *
+ * Lifecycle invariant (05-memory-and-lifecycle.md):
+ * - Mount effect (`[]`) creates WebGLRenderer, Scene, Camera, lights, leather box,
+ *   sleeve, shared PBR textures/materials/geometries, observers, and RAF loop ONCE.
+ * - Data effect (`[entries, batchDirection, prefersReducedMotion]`) swaps ONLY per-slot
+ *   rigs inside `slotsGroup` and disposes removed batch materials/textures without
+ *   recreating the WebGL context.
+ */
+export function ThreeWatchDisplayBox({
+  entries,
+  activeProductId,
+  batchDirection = null,
+  replayKey = 0,
+  onSelect,
+  onUnboxComplete,
+  onAnimatingChange,
+}: ThreeWatchDisplayBoxProps) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const sceneCtxRef = useRef<SharedBoxScene | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const [isReady, setIsReady] = useState(false);
+
+  const activeIdRef = useRef(activeProductId);
+  const prefersReducedMotionRef = useRef(prefersReducedMotion);
+  const onSelectRef = useRef(onSelect);
+  const onUnboxCompleteRef = useRef(onUnboxComplete);
+  const onAnimatingChangeRef = useRef(onAnimatingChange);
+  const unboxClockRef = useRef<{ start: number; notified: boolean }>({
+    start: 0,
+    notified: false,
+  });
+  const slideOffsetRef = useRef<number>(0);
+
+  useEffect(() => {
+    activeIdRef.current = activeProductId;
+  }, [activeProductId]);
+
+  useEffect(() => {
+    prefersReducedMotionRef.current = prefersReducedMotion;
+  }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  useEffect(() => {
+    onUnboxCompleteRef.current = onUnboxComplete;
+  }, [onUnboxComplete]);
+
+  useEffect(() => {
+    onAnimatingChangeRef.current = onAnimatingChange;
+  }, [onAnimatingChange]);
+
+  // Trigger clean unboxing replay whenever replayKey increments without recreating WebGL
+  useEffect(() => {
+    if (replayKey === 0) return;
+    unboxClockRef.current = {
+      start: performance.now(),
+      notified: prefersReducedMotion,
+    };
+    if (prefersReducedMotion) {
+      onUnboxCompleteRef.current?.();
+    }
+  }, [replayKey, prefersReducedMotion]);
+
+  // ── 1. MOUNT EFFECT: create WebGLRenderer, scene, box frame, lights & loop ONCE ──
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    let disposed = false;
+    const tier = getDeviceRenderTier();
+
+    const width = container.clientWidth || 1280;
+    const height = container.clientHeight || 480;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(27, width / height, 0.1, 60);
+    const getEndZ = (w: number) =>
+      w < 640
+        ? OUTER_W * 1.15
+        : w < 1024
+          ? OUTER_W * 0.84
+          : Math.max(5.55, OUTER_W * 0.635);
+    const getEndY = (w: number) => (w < 640 ? 8.2 : w < 1024 ? 7.0 : 6.15);
+
+    const startY = width < 640 ? 15.5 : width < 1024 ? 12.8 : 11.4;
+    const startZ = 0.35;
+    const midY = 3.2;
+    const midZ = getEndZ(width) * 1.2;
+
+    const reduceAtMount = prefersReducedMotionRef.current;
+    camera.position.set(
+      0,
+      reduceAtMount ? getEndY(width) : startY,
+      reduceAtMount ? getEndZ(width) : startZ,
+    );
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.maxPixelRatio));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.94;
+    renderer.localClippingEnabled = true;
+    renderer.shadowMap.enabled = tier.enableShadows;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const revealClipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -10);
+
+    // Balanced warm 3-point boutique lighting (shadow map capped at 512x512 per memory rule)
+    const ambient = new THREE.AmbientLight("#fff7eb", 0.62);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight("#fffbf5", 1.12);
+    keyLight.position.set(3.2, 8.2, 5.4);
+    keyLight.castShadow = tier.enableShadows;
+    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 26;
+    keyLight.shadow.camera.left = -9;
+    keyLight.shadow.camera.right = 9;
+    keyLight.shadow.camera.top = 7;
+    keyLight.shadow.camera.bottom = -7;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const frontBounce = new THREE.DirectionalLight("#f5e6d3", 0.54);
+    frontBounce.position.set(0, 2.2, 7.5);
+    scene.add(frontBounce);
+
+    const rimLight = new THREE.DirectionalLight("#ffffff", 0.36);
+    rimLight.position.set(-5.0, 5.5, -3.5);
+    scene.add(rimLight);
+
+    // Shared procedural PBR textures (painted ONCE on mount, never on batch swap)
+    const leatherTex = createLeatherTextures();
+    const lidTopTex = createLidTopTexture();
+    const suedeBayTex = createSuedeTextures("#cdc0ae");
+    const bolsterTex = createSuedeTextures("#e2d8c9");
+    const recessTex = createSuedeTextures("#2d2722");
+    const trayShadowTex = createSoftShadowTexture(0.28);
+    const watchShadowTex = createSoftShadowTexture(0.42);
+
+    const leatherMat = new THREE.MeshStandardMaterial({
+      map: leatherTex.map,
+      bumpMap: leatherTex.bumpMap,
+      bumpScale: 0.028,
+      roughness: 0.68,
+      metalness: 0.05,
+    });
+
+    const lidSideMat = new THREE.MeshStandardMaterial({
+      map: leatherTex.map,
+      bumpMap: leatherTex.bumpMap,
+      bumpScale: 0.026,
+      roughness: 0.66,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 1,
+    });
+
+    const lidTopMat = new THREE.MeshStandardMaterial({
+      map: lidTopTex,
+      bumpMap: leatherTex.bumpMap,
+      bumpScale: 0.02,
+      roughness: 0.64,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 1,
+    });
+
+    const suedeMat = new THREE.MeshStandardMaterial({
+      map: suedeBayTex.map,
+      bumpMap: suedeBayTex.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.95,
+      metalness: 0,
+    });
+
+    const bolsterMat = new THREE.MeshStandardMaterial({
+      map: bolsterTex.map,
+      bumpMap: bolsterTex.bumpMap,
+      bumpScale: 0.016,
+      roughness: 0.96,
+      metalness: 0,
+    });
+
+    const recessMat = new THREE.MeshStandardMaterial({
+      map: recessTex.map,
+      bumpMap: recessTex.bumpMap,
+      bumpScale: 0.018,
+      roughness: 0.98,
+      metalness: 0,
+    });
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: "#c8ab7c",
+      roughness: 0.28,
+      metalness: 0.88,
+    });
+
+    const trayShadowMat = new THREE.MeshBasicMaterial({
+      map: trayShadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+
+    const watchShadowMat = new THREE.MeshBasicMaterial({
+      map: watchShadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    const boxGroup = new THREE.Group();
+    scene.add(boxGroup);
+
+    const slotsGroup = new THREE.Group();
+    boxGroup.add(slotsGroup);
+
+    // Shared slot geometries (reused across all batches)
+    const dividerGeo = new THREE.BoxGeometry(
+      SLOT_GAP * 0.72,
+      0.56,
+      TRAY_DEPTH - 0.04,
+    );
+    const outerSideBolsterGeo = createRoundedBoxGeometry(0.32, 0.34, 2.0, 0.1);
+    const endLipGeo = createRoundedBoxGeometry(
+      SLOT_WIDTH * 0.82,
+      0.3,
+      0.28,
+      0.09,
+    );
+    const cavityFloorGeo = createRoundedBoxGeometry(
+      SLOT_WIDTH * 0.62,
+      0.06,
+      1.64,
+      0.08,
+    );
+    const innerCushionGeo = createRoundedBoxGeometry(
+      SLOT_WIDTH * 0.56,
+      0.24,
+      1.5,
+      0.12,
+    );
+    const watchShadowGeo = new THREE.PlaneGeometry(1.24, 0.78);
+    const watchPlaneGeo = new THREE.PlaneGeometry(1.82, 1.82);
+    const hitGeo = new THREE.BoxGeometry(
+      SLOT_WIDTH * 0.96,
+      2.1,
+      TRAY_DEPTH * 0.88,
+    );
+
+    const disposableGeos: THREE.BufferGeometry[] = [
+      dividerGeo,
+      outerSideBolsterGeo,
+      endLipGeo,
+      cavityFloorGeo,
+      innerCushionGeo,
+      watchShadowGeo,
+      watchPlaneGeo,
+      hitGeo,
+    ];
+    const disposableMats: THREE.Material[] = [
+      leatherMat,
+      lidSideMat,
+      lidTopMat,
+      suedeMat,
+      bolsterMat,
+      recessMat,
+      brassMat,
+      trayShadowMat,
+      watchShadowMat,
+      hitMat,
+    ];
+    const disposableTex: THREE.Texture[] = [
+      leatherTex.map,
+      leatherTex.bumpMap,
+      lidTopTex,
+      suedeBayTex.map,
+      suedeBayTex.bumpMap,
+      bolsterTex.map,
+      bolsterTex.bumpMap,
+      recessTex.map,
+      recessTex.bumpMap,
+      trayShadowTex,
+      watchShadowTex,
+    ];
+
+    // Grounded soft studio shadow underneath tray
+    const trayShadowGeo = new THREE.PlaneGeometry(
+      OUTER_W * 1.18,
+      OUTER_D * 1.38,
+    );
+    disposableGeos.push(trayShadowGeo);
+    const trayShadow = new THREE.Mesh(trayShadowGeo, trayShadowMat);
+    trayShadow.rotation.x = -Math.PI / 2;
+    trayShadow.position.set(0, -0.56, 0.22);
+    boxGroup.add(trayShadow);
+
+    // Solid bottom slab
+    const trayBottomGeo = new THREE.BoxGeometry(OUTER_W, 0.22, OUTER_D);
+    disposableGeos.push(trayBottomGeo);
+    const trayBottom = new THREE.Mesh(trayBottomGeo, leatherMat);
+    trayBottom.position.y = -0.44;
+    trayBottom.castShadow = true;
+    trayBottom.receiveShadow = true;
+    boxGroup.add(trayBottom);
+
+    // Inner suede floor bed
+    const suedeFloorGeo = new THREE.BoxGeometry(TRAY_INNER_W, 0.08, TRAY_DEPTH);
+    disposableGeos.push(suedeFloorGeo);
+    const suedeFloor = new THREE.Mesh(suedeFloorGeo, suedeMat);
+    suedeFloor.position.y = -0.3;
+    suedeFloor.receiveShadow = true;
+    boxGroup.add(suedeFloor);
+
+    // 4 watertight closed leather walls
+    const frontBackGeo = new THREE.BoxGeometry(OUTER_W, WALL_H, WALL_THICK);
+    const sideWallGeo = new THREE.BoxGeometry(WALL_THICK, WALL_H, OUTER_D);
+    disposableGeos.push(frontBackGeo, sideWallGeo);
+
+    const wallCenterY = -0.33 + WALL_H / 2;
+
+    const backWall = new THREE.Mesh(frontBackGeo, leatherMat);
+    backWall.position.set(0, wallCenterY, -(TRAY_DEPTH + WALL_THICK) / 2);
+    backWall.castShadow = true;
+    backWall.receiveShadow = true;
+    boxGroup.add(backWall);
+
+    const frontWall = new THREE.Mesh(frontBackGeo, leatherMat);
+    frontWall.position.set(0, wallCenterY, (TRAY_DEPTH + WALL_THICK) / 2);
+    frontWall.castShadow = true;
+    frontWall.receiveShadow = true;
+    boxGroup.add(frontWall);
+
+    const leftWall = new THREE.Mesh(sideWallGeo, leatherMat);
+    leftWall.position.set(-(TRAY_INNER_W + WALL_THICK) / 2, wallCenterY, 0);
+    leftWall.castShadow = true;
+    leftWall.receiveShadow = true;
+    boxGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(sideWallGeo, leatherMat);
+    rightWall.position.set((TRAY_INNER_W + WALL_THICK) / 2, wallCenterY, 0);
+    rightWall.castShadow = true;
+    rightWall.receiveShadow = true;
+    boxGroup.add(rightWall);
+
+    // Antique brass ring-pull drawer handle
+    const rosetteGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.05, 24);
+    rosetteGeo.rotateX(Math.PI / 2);
+    const pinGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.1, 16);
+    pinGeo.rotateX(Math.PI / 2);
+    const ringGeo = new THREE.TorusGeometry(0.16, 0.032, 14, 32);
+    disposableGeos.push(rosetteGeo, pinGeo, ringGeo);
+
+    const pullGroup = new THREE.Group();
+    pullGroup.position.set(0, wallCenterY, OUTER_D / 2 + 0.025);
+    pullGroup.add(new THREE.Mesh(rosetteGeo, brassMat));
+    const pin = new THREE.Mesh(pinGeo, brassMat);
+    pin.position.z = 0.05;
+    pullGroup.add(pin);
+    const ring = new THREE.Mesh(ringGeo, brassMat);
+    ring.position.set(0, -0.15, 0.08);
+    ring.rotation.x = -0.18;
+    pullGroup.add(ring);
+    boxGroup.add(pullGroup);
+
+    // Outer sliding sleeve
+    const sleeveGroup = new THREE.Group();
+    const sleeveGap = 0.08;
+    const sleeveThick = 0.09;
+    const sleeveH = WALL_H + 0.24 + sleeveGap;
+    const sleeveD = OUTER_D + sleeveGap * 2;
+    const sleeveCenterY = -0.44 + sleeveH / 2;
+
+    const sleeveTopGeo = new THREE.BoxGeometry(
+      SLEEVE_W,
+      sleeveThick,
+      sleeveD + sleeveThick * 2,
+    );
+    const sleeveSideGeo = new THREE.BoxGeometry(
+      SLEEVE_W,
+      sleeveH,
+      sleeveThick,
+    );
+    disposableGeos.push(sleeveTopGeo, sleeveSideGeo);
+
+    const sleeveTop = new THREE.Mesh(sleeveTopGeo, [
+      lidSideMat,
+      lidSideMat,
+      lidTopMat,
+      lidSideMat,
+      lidSideMat,
+      lidSideMat,
+    ]);
+    sleeveTop.position.set(0, sleeveCenterY + sleeveH / 2 - sleeveThick / 2, 0);
+    sleeveTop.castShadow = true;
+    sleeveTop.receiveShadow = true;
+    sleeveGroup.add(sleeveTop);
+
+    const sleeveFront = new THREE.Mesh(sleeveSideGeo, lidSideMat);
+    sleeveFront.position.set(0, sleeveCenterY, sleeveD / 2 + sleeveThick / 2);
+    sleeveFront.castShadow = true;
+    sleeveFront.receiveShadow = true;
+    sleeveGroup.add(sleeveFront);
+
+    const sleeveBack = new THREE.Mesh(sleeveSideGeo, lidSideMat);
+    sleeveBack.position.set(0, sleeveCenterY, -(sleeveD / 2 + sleeveThick / 2));
+    sleeveBack.castShadow = true;
+    sleeveBack.receiveShadow = true;
+    sleeveGroup.add(sleeveBack);
+
+    sleeveGroup.visible = !reduceAtMount;
+    boxGroup.add(sleeveGroup);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let hoveredId: string | null = null;
+
+    const resetHover = () => {
+      hoveredId = null;
+      renderer.domElement.style.cursor = "default";
+    };
+
+    const sceneCtx: SharedBoxScene = {
+      slotsGroup,
+      rigs: [],
+      hitTargets: [],
+      revealClipPlane,
+      boxGroup,
+      sleeveGroup,
+      sleeveW: SLEEVE_W,
+      camera,
+      container,
+      getEndY,
+      getEndZ,
+      sharedGeos: {
+        dividerGeo,
+        outerSideBolsterGeo,
+        endLipGeo,
+        cavityFloorGeo,
+        innerCushionGeo,
+        watchShadowGeo,
+        watchPlaneGeo,
+        hitGeo,
+      },
+      sharedMats: {
+        suedeMat,
+        bolsterMat,
+        recessMat,
+        watchShadowMat,
+        hitMat,
+      },
+      resetHover,
+    };
+    sceneCtxRef.current = sceneCtx;
+
+    if (reduceAtMount) {
+      unboxClockRef.current = {
+        start: performance.now() - 8000,
+        notified: true,
+      };
+      revealClipPlane.constant = 100;
+    } else {
+      unboxClockRef.current = { start: performance.now(), notified: false };
+      revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+    }
+
+    const pickSlotId = (clientX: number, clientY: number): string | null => {
+      if (sceneCtx.hitTargets.length === 0) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.set(
+        ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1,
+        -(((clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1),
+      );
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(sceneCtx.hitTargets, false);
+      return (hits[0]?.object.userData?.productId as string | undefined) ?? null;
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      hoveredId = pickSlotId(e.clientX, e.clientY);
+      renderer.domElement.style.cursor = hoveredId ? "pointer" : "default";
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      const hitId = pickSlotId(e.clientX, e.clientY);
+      if (hitId) onSelectRef.current(hitId);
+    };
+
+    renderer.domElement.addEventListener("pointermove", handlePointerMove);
+    renderer.domElement.addEventListener("pointerleave", resetHover);
+    renderer.domElement.addEventListener("click", handleClick);
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (disposed) return;
+      const nextW = container.clientWidth || 1280;
+      const nextH = container.clientHeight || 480;
+      camera.aspect = nextW / nextH;
+      camera.updateProjectionMatrix();
+      renderer.setSize(nextW, nextH);
+    });
+    resizeObserver.observe(container);
+
+    let rafId = 0;
+    let signalledReady = false;
+    let lastAnimating = !reduceAtMount;
+    onAnimatingChangeRef.current?.(lastAnimating);
+
+    const animate = () => {
+      if (disposed) return;
+      rafId = requestAnimationFrame(animate);
+
+      const reduceMotion = prefersReducedMotionRef.current;
+      const elapsedSec = (performance.now() - unboxClockRef.current.start) / 1000;
+      const currW = container.clientWidth || 1280;
+      const endY = getEndY(currW);
+      const endZ = getEndZ(currW);
+
+      // Smooth drawer slide settling on PREV / NEXT batch switch
+      if (Math.abs(slideOffsetRef.current) > 0.002) {
+        slideOffsetRef.current += (0 - slideOffsetRef.current) * 0.11;
+        boxGroup.position.x = slideOffsetRef.current;
+      } else {
+        slideOffsetRef.current = 0;
+        boxGroup.position.x = 0;
+      }
+
+      if (!reduceMotion && elapsedSec < UNBOX_TOTAL_SEC) {
+        if (elapsedSec < 1.15) {
+          sleeveGroup.visible = true;
+          sleeveGroup.position.set(0, 0, 0);
+          revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+          lidSideMat.opacity = 1;
+          lidTopMat.opacity = 1;
+          camera.position.set(0, startY, startZ);
+          camera.lookAt(0, 0, 0);
+        } else if (elapsedSec < 2.35) {
+          const p = easeInOutQuart((elapsedSec - 1.15) / 1.2);
+          sleeveGroup.visible = true;
+          sleeveGroup.position.set(0, 0, 0);
+          revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+          lidSideMat.opacity = 1;
+          lidTopMat.opacity = 1;
+          camera.position.set(
+            0,
+            startY + (midY - startY) * p,
+            startZ + (midZ - startZ) * p,
+          );
+          camera.lookAt(0, p * 0.08, p * 0.06);
+        } else if (elapsedSec < 4.35) {
+          const slideP = easeInOutQuart((elapsedSec - 2.35) / 1.85);
+          const sleeveX = slideP * (SLEEVE_W + 1.8);
+          sleeveGroup.visible = true;
+          sleeveGroup.position.set(sleeveX, 0, 0);
+          revealClipPlane.constant = sleeveX - SLEEVE_W / 2 - 0.05;
+          const fadeOut =
+            slideP > 0.78 ? Math.max(0, 1 - (slideP - 0.78) / 0.22) : 1;
+          lidSideMat.opacity = fadeOut;
+          lidTopMat.opacity = fadeOut;
+          camera.position.set(0, midY, midZ);
+          camera.lookAt(0, 0.08, 0.06);
+        } else {
+          sleeveGroup.visible = false;
+          revealClipPlane.constant = 100;
+          const tiltP = easeOutCubic(Math.max(0, (elapsedSec - 4.65) / 1.45));
+          camera.position.set(
+            0,
+            midY + (endY - midY) * tiltP,
+            midZ + (endZ - midZ) * tiltP,
+          );
+          camera.lookAt(0, 0.08 - tiltP * 0.12, 0.06 + tiltP * 0.02);
+        }
+      } else {
+        sleeveGroup.visible = false;
+        revealClipPlane.constant = 100;
+        camera.position.set(0, endY, endZ);
+        camera.lookAt(0, -0.04, 0.08);
+        if (!unboxClockRef.current.notified) {
+          unboxClockRef.current.notified = true;
+          onUnboxCompleteRef.current?.();
+        }
+      }
+
+      // Per-slot active/hover lift physics & 3D -> real photo crossfade
+      const unboxReady = elapsedSec > 5.85 || reduceMotion;
+      const rigs = sceneCtx.rigs;
+      for (let i = 0; i < rigs.length; i++) {
+        const rig = rigs[i];
+        const isActive = unboxReady && rig.productId === activeIdRef.current;
+        const isHovered = unboxReady && rig.productId === hoveredId;
+
+        const targetLift = isActive ? 0.24 : isHovered ? 0.12 : 0;
+        const targetScale = isActive ? 1.12 : isHovered ? 1.05 : 1.0;
+        const hasPhoto = rig.photoMat !== null;
+        const targetPhotoMix = hasPhoto && (isActive || isHovered) ? 1 : 0;
+
+        rig.currentLift += (targetLift - rig.currentLift) * 0.12;
+        rig.currentScale += (targetScale - rig.currentScale) * 0.12;
+        rig.currentPhotoMix += (targetPhotoMix - rig.currentPhotoMix) * 0.14;
+
+        rig.itemGroup.position.y = rig.baseY + rig.currentLift;
+        rig.itemGroup.scale.setScalar(rig.currentScale);
+
+        const modelOpacity = Math.max(0, 1 - rig.currentPhotoMix);
+        const photoOpacity = Math.max(0, Math.min(1, rig.currentPhotoMix));
+
+        rig.modelGroup.visible = modelOpacity > 0.01;
+        for (let m = 0; m < rig.modelMaterials.length; m++) {
+          const mat = rig.modelMaterials[m];
+          mat.transparent = modelOpacity < 0.995;
+          mat.depthWrite = modelOpacity > 0.5;
+          mat.opacity = modelOpacity;
+        }
+
+        if (rig.photoMat) {
+          rig.photoMat.opacity = photoOpacity;
+          rig.photoMat.visible = photoOpacity > 0.01;
+        }
+
+        rig.shadowMesh.scale.setScalar(
+          Math.max(0.7, 1 - rig.currentLift * 0.85),
+        );
+      }
+
+      const slideSettled = Math.abs(slideOffsetRef.current) <= 0.02;
+      const unboxSettled = reduceMotion || elapsedSec >= UNBOX_TOTAL_SEC;
+      const isNowAnimating = !slideSettled || !unboxSettled;
+      if (isNowAnimating !== lastAnimating) {
+        lastAnimating = isNowAnimating;
+        onAnimatingChangeRef.current?.(isNowAnimating);
+      }
+
+      renderer.render(scene, camera);
+      if (!signalledReady) {
+        signalledReady = true;
+        unboxClockRef.current.start = performance.now();
+        setIsReady(true);
+      }
+    };
+
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener("pointermove", handlePointerMove);
+      renderer.domElement.removeEventListener("pointerleave", resetHover);
+      renderer.domElement.removeEventListener("click", handleClick);
+
+      sceneCtxRef.current = null;
+      for (const geo of disposableGeos) geo.dispose();
+      for (const mat of disposableMats) mat.dispose();
+      for (const tex of disposableTex) tex.dispose();
+      renderer.forceContextLoss();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  // ── 2. DATA EFFECT: swap ONLY per-slot rigs inside the existing WebGL scene ──
+  useEffect(() => {
+    const ctx = sceneCtxRef.current;
+    if (!ctx || entries.length === 0) return;
+
+    let cancelled = false;
+    const batchMats: THREE.Material[] = [];
+    const batchTex: THREE.Texture[] = [];
+    const rigs: SlotRig[] = [];
+    const hitTargets: THREE.Object3D[] = [];
+
+    const {
+      slotsGroup,
+      revealClipPlane,
+      boxGroup,
+      sleeveGroup,
+      sleeveW,
+      camera,
+      container,
+      getEndY,
+      getEndZ,
+      sharedGeos,
+      sharedMats,
+      resetHover,
+    } = ctx;
+
+    // Clear previous batch hover state and skip unbox on drawer swap
+    resetHover();
+    const width = container.clientWidth || 1280;
+    const skipUnbox = prefersReducedMotion || batchDirection !== null;
+    if (skipUnbox) {
+      unboxClockRef.current = {
+        start: performance.now() - 8000,
+        notified: true,
+      };
+      sleeveGroup.visible = false;
+      revealClipPlane.constant = 100;
+      camera.position.set(0, getEndY(width), getEndZ(width));
+      camera.lookAt(0, -0.04, 0.08);
+    } else {
+      revealClipPlane.constant = -(sleeveW / 2) - 0.5;
+    }
+
+    if (!prefersReducedMotion && batchDirection) {
+      slideOffsetRef.current = batchDirection === "next" ? 4.2 : -4.2;
+      boxGroup.position.x = slideOffsetRef.current;
+    }
+
+    const slotCount = entries.length;
+    const startX = -((slotCount - 1) * (SLOT_WIDTH + SLOT_GAP)) / 2;
+
+    entries.forEach((entry, index) => {
+      const slotX = startX + index * (SLOT_WIDTH + SLOT_GAP);
+
+      if (index > 0) {
+        const div = new THREE.Mesh(sharedGeos.dividerGeo, sharedMats.suedeMat);
+        div.position.set(slotX - (SLOT_WIDTH + SLOT_GAP) / 2, -0.04, 0);
+        div.castShadow = true;
+        div.receiveShadow = true;
+        slotsGroup.add(div);
+      }
+
+      const cradleGroup = new THREE.Group();
+      cradleGroup.position.set(slotX, -0.1, -0.08);
+      cradleGroup.rotation.x = 0.12;
+      slotsGroup.add(cradleGroup);
+
+      const leftBolster = new THREE.Mesh(
+        sharedGeos.outerSideBolsterGeo,
+        sharedMats.bolsterMat,
+      );
+      leftBolster.position.set(-SLOT_WIDTH * 0.34, 0.04, 0);
+      leftBolster.castShadow = true;
+      leftBolster.receiveShadow = true;
+      cradleGroup.add(leftBolster);
+
+      const rightBolster = new THREE.Mesh(
+        sharedGeos.outerSideBolsterGeo,
+        sharedMats.bolsterMat,
+      );
+      rightBolster.position.set(SLOT_WIDTH * 0.34, 0.04, 0);
+      rightBolster.castShadow = true;
+      rightBolster.receiveShadow = true;
+      cradleGroup.add(rightBolster);
+
+      const topLip = new THREE.Mesh(sharedGeos.endLipGeo, sharedMats.bolsterMat);
+      topLip.position.set(0, 0.02, -0.89);
+      topLip.castShadow = true;
+      topLip.receiveShadow = true;
+      cradleGroup.add(topLip);
+
+      const bottomLip = new THREE.Mesh(
+        sharedGeos.endLipGeo,
+        sharedMats.bolsterMat,
+      );
+      bottomLip.position.set(0, 0.02, 0.89);
+      bottomLip.castShadow = true;
+      bottomLip.receiveShadow = true;
+      cradleGroup.add(bottomLip);
+
+      const cavityFloor = new THREE.Mesh(
+        sharedGeos.cavityFloorGeo,
+        sharedMats.recessMat,
+      );
+      cavityFloor.position.set(0, -0.08, 0);
+      cavityFloor.receiveShadow = true;
+      cradleGroup.add(cavityFloor);
+
+      const innerCushion = new THREE.Mesh(
+        sharedGeos.innerCushionGeo,
+        sharedMats.bolsterMat,
+      );
+      innerCushion.position.set(0, -0.02, 0);
+      innerCushion.castShadow = true;
+      innerCushion.receiveShadow = true;
+      cradleGroup.add(innerCushion);
+
+      const watchShadow = new THREE.Mesh(
+        sharedGeos.watchShadowGeo,
+        sharedMats.watchShadowMat,
+      );
+      watchShadow.rotation.x = -Math.PI / 2;
+      watchShadow.position.set(0, 0.145, 0.12);
+      cradleGroup.add(watchShadow);
+
+      const itemGroup = new THREE.Group();
+      const baseY = 0.44;
+      itemGroup.position.set(slotX, baseY, 0.16);
+      slotsGroup.add(itemGroup);
+
+      const modelGroup = new THREE.Group();
+      modelGroup.rotation.x = -0.66;
+      modelGroup.scale.setScalar(0.88);
+      itemGroup.add(modelGroup);
+
+      const hitMesh = new THREE.Mesh(sharedGeos.hitGeo, sharedMats.hitMat);
+      hitMesh.position.set(slotX, 0.45, 0.16);
+      hitMesh.userData = { productId: entry.product.id };
+      slotsGroup.add(hitMesh);
+      hitTargets.push(hitMesh);
+
+      const rig: SlotRig = {
+        productId: entry.product.id,
+        itemGroup,
+        modelGroup,
+        modelMaterials: [],
+        photoMat: null,
+        shadowMesh: watchShadow,
+        baseY,
+        currentLift: 0,
+        currentScale: 1,
+        currentPhotoMix: 0,
+      };
+      rigs.push(rig);
+
+      const glbSrc = entry.meta.glbSrc ?? DEFAULT_WATCH_GLB_SRC;
+      void getCachedWatchGlbTemplate(glbSrc)
+        .then((template) => {
+          if (cancelled) return;
+          const instance = template.clone(true);
+          instance.traverse((child) => {
+            if (child instanceof THREE.Mesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              const rawMats = Array.isArray(child.material)
+                ? child.material
+                : [child.material];
+              const clonedMats = rawMats.map((m) => {
+                const clone = m.clone();
+                clone.clippingPlanes = [revealClipPlane];
+                batchMats.push(clone);
+                rig.modelMaterials.push(clone);
+                return clone;
+              });
+              child.material = Array.isArray(child.material)
+                ? clonedMats
+                : clonedMats[0];
+            }
+          });
+          modelGroup.add(instance);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            rig.currentPhotoMix = 1;
+          }
+        });
+
+      const src = entry.product.media[0]?.src;
+      if (src) {
+        void loadWatchPlaneTexture(src)
+          .then((tex) => {
+            if (cancelled) {
+              tex.dispose();
+              return;
+            }
+            batchTex.push(tex);
+            const mat = new THREE.MeshBasicMaterial({
+              map: tex,
+              transparent: true,
+              opacity: 0,
+              alphaTest: 0.02,
+              depthWrite: false,
+              toneMapped: false,
+              side: THREE.DoubleSide,
+              clippingPlanes: [revealClipPlane],
+            });
+            mat.visible = false;
+            batchMats.push(mat);
+            rig.photoMat = mat;
+            const plane = new THREE.Mesh(sharedGeos.watchPlaneGeo, mat);
+            plane.position.set(0, 0.1, 0.08);
+            plane.lookAt(0, getEndY(width) - baseY, getEndZ(width));
+            itemGroup.add(plane);
+          })
+          .catch(() => {
+            // Keep 3D model visible if studio photo fails to load
+          });
+      }
+    });
+
+    ctx.rigs = rigs;
+    ctx.hitTargets = hitTargets;
+
+    return () => {
+      cancelled = true;
+      ctx.rigs = [];
+      ctx.hitTargets = [];
+      slotsGroup.clear();
+      for (const mat of batchMats) mat.dispose();
+      for (const tex of batchTex) tex.dispose();
+    };
+  }, [entries, batchDirection, prefersReducedMotion]);
+
+  return (
+    <div className="relative w-full">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[54%] h-px bg-border/80"
+      />
+      <div
+        ref={mountRef}
+        aria-label="Interactive 3D leather watch display box"
+        className="relative h-[370px] w-full sm:h-[430px] lg:h-[490px]"
+      />
+      <AnimatePresence>
+        {!isReady && <WatchBoxSkeleton slotCount={entries.length} />}
+      </AnimatePresence>
+    </div>
+  );
+}
