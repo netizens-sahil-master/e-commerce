@@ -5,6 +5,7 @@ import {
   resolveCartLines,
 } from "@/features/cart/model/cart.selectors";
 import { useCartStore } from "@/features/cart/model/cart.store";
+import { sanitizeInternalHref } from "@/features/cart/model/cart.utils";
 
 describe("cart.store & cart.selectors", () => {
   beforeEach(() => {
@@ -70,5 +71,40 @@ describe("cart.store & cart.selectors", () => {
         quantity: 2,
       },
     ]);
+  });
+
+  it("sanitizes internal hrefs and blocks open-redirect payloads", () => {
+    expect(sanitizeInternalHref("/womens-wear/sarees")).toBe(
+      "/womens-wear/sarees",
+    );
+    expect(sanitizeInternalHref("/#lookbook")).toBe("/#lookbook");
+    expect(sanitizeInternalHref(undefined)).toBeUndefined();
+    expect(sanitizeInternalHref("")).toBeUndefined();
+    expect(sanitizeInternalHref("https://evil.com")).toBeUndefined();
+    expect(sanitizeInternalHref("//evil.com")).toBeUndefined();
+    expect(sanitizeInternalHref("/\\evil.com")).toBeUndefined();
+    expect(sanitizeInternalHref("/foo\\bar")).toBeUndefined();
+    expect(sanitizeInternalHref("/\t/evil.com")).toBeUndefined();
+    expect(sanitizeInternalHref("/mens-wear\n")).toBeUndefined();
+  });
+
+  it("persists safe sourceHref and falls back to the product rail href", () => {
+    const store = useCartStore.getState();
+    store.addItem(
+      "prod-royal-teal-banarasi-saree",
+      "royal-teal-banarasi-saree-free",
+      1,
+      "/womens-wear/sarees",
+    );
+    store.addItem(
+      "prod-linen-overshirt",
+      "overshirt-m-black",
+      1,
+      "//evil.com/phish",
+    );
+
+    const lines = resolveCartLines(useCartStore.getState().items);
+    expect(lines[0]?.href).toBe("/womens-wear/sarees");
+    expect(lines[1]?.href).toBe("/mens-wear/overshirts-jackets");
   });
 });

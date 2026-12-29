@@ -37,7 +37,7 @@ export function CartLineRow({ line, onRemove }: CartLineRowProps) {
               alt={thumb.alt}
               fill
               sizes="96px"
-              className="transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+              className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:group-hover:scale-[1.04]"
             />
           )}
         </MediaFrame>
@@ -49,7 +49,7 @@ export function CartLineRow({ line, onRemove }: CartLineRowProps) {
             <h3 className="font-serif text-base leading-snug font-medium text-fg">
               <AppLink
                 href={line.href}
-                className="underline-offset-4 transition-colors hover:text-fg-muted hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                className="underline-offset-4 transition-colors hover:text-fg-muted hover:underline"
               >
                 {line.product.name}
               </AppLink>

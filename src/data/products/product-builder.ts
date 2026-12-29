@@ -1,4 +1,4 @@
-import type { Product } from "@/entities/product/model/product.types";
+import type { Money, Product } from "@/entities/product/model/product.types";
 
 export interface ProductSizeOption {
   id: string;
@@ -36,6 +36,7 @@ export interface StudioProductSeed {
 
 export interface StudioProductBuilderDefaults {
   categoryId: string;
+  currency?: Money["currency"];
   defaultSizes: ProductSizeOption[];
   mediaWidth: number;
   mediaHeight: number;
@@ -50,6 +51,8 @@ export interface StudioProductBuilderDefaults {
 export function createStudioProductBuilder(
   defaults: StudioProductBuilderDefaults,
 ) {
+  const currency: Money["currency"] = defaults.currency ?? "INR";
+
   return function buildStudioProduct(seed: StudioProductSeed): Product {
     const sizes = seed.sizes ?? defaults.defaultSizes;
     const mediaId = `${seed.slug}-main`;
@@ -62,12 +65,12 @@ export function createStudioProductBuilder(
       description: seed.description,
       categoryId: defaults.categoryId,
       tags: seed.tags,
-      basePrice: { amountMinor: seed.priceMinor, currency: "INR" },
-      ...(seed.compareAtPriceMinor
+      basePrice: { amountMinor: seed.priceMinor, currency },
+      ...(seed.compareAtPriceMinor !== undefined
         ? {
             compareAtPrice: {
               amountMinor: seed.compareAtPriceMinor,
-              currency: "INR",
+              currency,
             },
           }
         : {}),

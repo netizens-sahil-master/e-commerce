@@ -409,6 +409,11 @@ function buildProductSlugToHrefMap(): ReadonlyMap<string, string> {
 
 const PRODUCT_SLUG_TO_RAIL_HREF = buildProductSlugToHrefMap();
 
+const DEPARTMENT_ROOT_HREFS: Readonly<Record<string, string>> = {
+  "mens-wear": ROUTES.mensWear,
+  "womens-wear": ROUTES.womensWear,
+};
+
 /**
  * Resolves the fallback collection/hanger-rail route for a product when no explicit
  * `sourceHref` was recorded in persisted cart state. Scales naturally as new
@@ -420,7 +425,5 @@ export function getProductRailHref(
 ): string {
   const railHref = PRODUCT_SLUG_TO_RAIL_HREF.get(productSlug);
   if (railHref) return railHref;
-  if (categoryId === "mens-wear") return ROUTES.mensWear;
-  if (categoryId === "womens-wear") return ROUTES.womensWear;
-  return ROUTES.category(categoryId);
+  return DEPARTMENT_ROOT_HREFS[categoryId] ?? ROUTES.category(categoryId);
 }
