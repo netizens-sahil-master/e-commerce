@@ -247,7 +247,7 @@ export function WomensWearRunwayExperience({
           <div className="min-w-0 flex-1">
             <BackButton
               label="WOMEN'S WEAR // RUNWAY"
-              hoverLabel="Back to previous"
+              hoverLabel="Back to Home"
               fallbackHref={ROUTES.home}
             />
             <h1 className="mt-2 whitespace-nowrap text-[clamp(1.55rem,4.4vw,4.25rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">

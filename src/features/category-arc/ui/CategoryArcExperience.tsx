@@ -434,7 +434,7 @@ export function CategoryArcExperience({
         <div className="max-w-md">
           <BackButton
             label={eyebrow}
-            hoverLabel="Back to previous"
+            hoverLabel="Back to Home"
             fallbackHref={backHref}
           />
           <p className="mt-1.5 font-sans text-lg leading-snug font-normal tracking-[-0.015em] text-fg sm:text-[1.25rem]">

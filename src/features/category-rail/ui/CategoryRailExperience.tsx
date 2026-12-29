@@ -1356,7 +1356,7 @@ export function CategoryRailExperience({
   collection,
   products,
   backFallbackHref = ROUTES.home,
-  backHoverLabel = "Back to previous",
+  backHoverLabel = "Back to Home",
 }: CategoryRailExperienceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inspectSectionRef = useRef<HTMLDivElement>(null);

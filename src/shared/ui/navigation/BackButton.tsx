@@ -1,15 +1,13 @@
-"use client";
-
-import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { AppLink } from "./AppLink";
 
 export interface BackButtonProps {
   /** Existing eyebrow/section label rendered inline as the interactive return trigger. */
   label: string;
   /** Text revealed smoothly on hover/focus via vertical editorial text-roll. */
   hoverLabel?: string;
-  /** Destination used when there is no browser history entry to return to. */
+  /** Deterministic parent route to navigate to (never relies on brittle `router.back()`). */
   fallbackHref?: string;
   className?: string;
 }
@@ -17,8 +15,8 @@ export interface BackButtonProps {
 /**
  * Zero-footprint inline editorial return trigger designed to replace static
  * eyebrow labels without allocating a separate back-button row or pill box.
- * On hover/focus, the eyebrow rolls vertically to reveal the return cue while
- * a hairline underline draws smoothly from the left (GPU transform-only).
+ * Uses a deterministic `<AppLink>` so navigating from `/cart`, `/checkout`, or
+ * an external deep link never loops back unexpectedly or exits the storefront.
  */
 export function BackButton({
   label,
@@ -26,21 +24,10 @@ export function BackButton({
   fallbackHref = "/",
   className,
 }: BackButtonProps) {
-  const router = useRouter();
-
-  const handleBack = () => {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push(fallbackHref);
-    }
-  };
-
   return (
-    <button
-      type="button"
-      onClick={handleBack}
-      aria-label={`Go back from ${label}`}
+    <AppLink
+      href={fallbackHref}
+      aria-label={`${hoverLabel} (${label})`}
       className={cn(
         "group relative inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-mono text-[11px] font-medium tracking-[0.2em] text-fg-muted uppercase transition-colors duration-300 hover:text-fg focus-visible:text-fg focus-visible:outline-none",
         className,
@@ -70,6 +57,6 @@ export function BackButton({
         aria-hidden="true"
         className="pointer-events-none absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-fg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100"
       />
-    </button>
+    </AppLink>
   );
 }
