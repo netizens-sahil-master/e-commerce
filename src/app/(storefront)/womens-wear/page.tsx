@@ -32,7 +32,6 @@ export default function WomensWearPage() {
         initialIndex={DEFAULT_WOMENS_RUNWAY_INDEX}
         ctaLabel="Explore Category →"
         backHref={ROUTES.home}
-        backLabel="Home"
       />
     </main>
   );

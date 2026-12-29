@@ -22,7 +22,7 @@ import {
   normalizeIndex,
 } from "@/shared/lib/carousel";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink } from "@/shared/ui";
+import { AppImage, AppLink, BackButton } from "@/shared/ui";
 
 export interface CategoryArcExperienceProps {
   eyebrow: string;
@@ -31,7 +31,6 @@ export interface CategoryArcExperienceProps {
   ctaLabel?: string;
   initialIndex?: number;
   backHref?: string;
-  backLabel?: string;
 }
 
 const ARC_CYCLE_SHIFTS_FULL = [-1, 0, 1] as const;
@@ -224,8 +223,7 @@ export function CategoryArcExperience({
   items,
   ctaLabel = "Explore Category →",
   initialIndex = 0,
-  backHref,
-  backLabel = "Back",
+  backHref = "/",
 }: CategoryArcExperienceProps) {
   const router = useRouter();
   const hasHydrated = useHasHydrated();
@@ -462,18 +460,11 @@ export function CategoryArcExperience({
       {/* Top-Left Minimal Header */}
       <div className="w-full px-5 sm:px-8 lg:px-12 xl:px-16">
         <div className="max-w-md">
-          {backHref ? (
-            <AppLink
-              href={backHref}
-              className="mb-3 inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.18em] text-fg-muted transition-colors hover:text-fg"
-            >
-              <span aria-hidden="true">←</span>
-              <span>{backLabel}</span>
-            </AppLink>
-          ) : null}
-          <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.2em] text-fg-muted">
-            {eyebrow}
-          </p>
+          <BackButton
+            label={eyebrow}
+            hoverLabel="Back to previous"
+            fallbackHref={backHref}
+          />
           <p className="mt-1.5 font-sans text-lg leading-snug font-normal tracking-[-0.015em] text-fg sm:text-[1.25rem]">
             {subtitle}
           </p>

@@ -42,7 +42,6 @@ export default function MensWearPage() {
         initialIndex={DEFAULT_MENS_RING_INDEX}
         ctaLabel="Explore Category →"
         backHref={ROUTES.home}
-        backLabel="Home"
       />
     </main>
   );
