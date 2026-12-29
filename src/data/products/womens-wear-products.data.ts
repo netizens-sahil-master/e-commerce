@@ -1,30 +1,5 @@
 import type { Product } from "@/entities/product/model/product.types";
-
-interface WomensWearProductSeed {
-  id: string;
-  slug: string;
-  skuPrefix: string;
-  name: string;
-  shortDescription: string;
-  description: string;
-  tags: string[];
-  priceMinor: number;
-  compareAtPriceMinor?: number;
-  imageSrc: string;
-  imageAlt: string;
-  colorId: string;
-  colorLabel: string;
-  colorSwatch: string;
-  craftNote: string;
-  fitNote: string;
-  fabric: string;
-  detailLabel: string;
-  detailValue: string;
-  isNew?: boolean;
-  rating: number;
-  reviewCount: number;
-  sizes?: Array<{ id: string; label: string }>;
-}
+import { createStudioProductBuilder } from "./product-builder";
 
 const DEFAULT_WOMENS_SIZES = [
   { id: "s", label: "S" },
@@ -34,77 +9,13 @@ const DEFAULT_WOMENS_SIZES = [
 
 const FREE_SIZE_SAREE = [{ id: "free", label: "Free Size" }];
 
-function buildWomensProduct(seed: WomensWearProductSeed): Product {
-  const sizes = seed.sizes ?? DEFAULT_WOMENS_SIZES;
-  const mediaId = `${seed.slug}-main`;
-
-  return {
-    id: seed.id,
-    slug: seed.slug,
-    name: seed.name,
-    shortDescription: seed.shortDescription,
-    description: seed.description,
-    categoryId: "womens-wear",
-    tags: seed.tags,
-    basePrice: { amountMinor: seed.priceMinor, currency: "INR" },
-    ...(seed.compareAtPriceMinor
-      ? {
-          compareAtPrice: {
-            amountMinor: seed.compareAtPriceMinor,
-            currency: "INR",
-          },
-        }
-      : {}),
-    motionPreset: "turn",
-    ...(seed.isNew ? { isNew: true } : {}),
-    rating: seed.rating,
-    reviewCount: seed.reviewCount,
-    craftNote: seed.craftNote,
-    fitNote: seed.fitNote,
-    media: [
-      {
-        id: mediaId,
-        type: "image",
-        src: seed.imageSrc,
-        alt: seed.imageAlt,
-        width: 864,
-        height: 1152,
-      },
-    ],
-    optionGroups: [
-      {
-        id: "size",
-        name: "Size",
-        displayType: "pills",
-        values: sizes,
-      },
-      {
-        id: "color",
-        name: "Color",
-        displayType: "swatch",
-        values: [
-          {
-            id: seed.colorId,
-            label: seed.colorLabel,
-            swatch: seed.colorSwatch,
-          },
-        ],
-      },
-    ],
-    variants: sizes.map((size) => ({
-      id: `${seed.slug}-${size.id}`,
-      sku: `${seed.skuPrefix}-${size.label.toUpperCase().replace(/\s+/g, "")}`,
-      optionValueIds: { size: size.id, color: seed.colorId },
-      mediaId,
-      available: true,
-    })),
-    attributes: [
-      { group: "Material", label: "Fabric", value: seed.fabric },
-      { group: "Craft", label: seed.detailLabel, value: seed.detailValue },
-      { group: "Care", label: "Care", value: "Gentle dry clean recommended" },
-    ],
-  };
-}
+const buildWomensProduct = createStudioProductBuilder({
+  categoryId: "womens-wear",
+  defaultSizes: DEFAULT_WOMENS_SIZES,
+  mediaWidth: 864,
+  mediaHeight: 1152,
+  careNote: "Gentle dry clean recommended",
+});
 
 /**
  * Type-specific Women's Wear products backed by standalone ghost-mannequin studio cutouts
