@@ -26,8 +26,17 @@ export interface RunwayShowcaseConfig {
   subtitle: string;
 }
 
+export interface DepartmentCarouselConfig {
+  type: "department-carousel";
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}
+
 export type HomeSectionConfig =
   | HeroSectionConfig
   | FeaturedProductsConfig
-  | RunwayShowcaseConfig;
+  | RunwayShowcaseConfig
+  | DepartmentCarouselConfig;
 

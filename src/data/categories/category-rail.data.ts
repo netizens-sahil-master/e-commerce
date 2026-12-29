@@ -412,6 +412,7 @@ const PRODUCT_SLUG_TO_RAIL_HREF = buildProductSlugToHrefMap();
 const DEPARTMENT_ROOT_HREFS: Readonly<Record<string, string>> = {
   "mens-wear": ROUTES.mensWear,
   "womens-wear": ROUTES.womensWear,
+  "kids-wear": ROUTES.kidsWear,
 };
 
 /**

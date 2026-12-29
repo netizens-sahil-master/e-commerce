@@ -5,6 +5,7 @@
 export const ROUTES = {
   home: "/",
   lookbook: "/#lookbook",
+  departments: "/#lookbook",
   featured: "/#featured",
   cart: "/cart",
   checkout: "/checkout",
@@ -12,6 +13,8 @@ export const ROUTES = {
   mensWearCategory: (slug: string) => `/mens-wear/${slug}`,
   womensWear: "/womens-wear",
   womensWearCategory: (slug: string) => `/womens-wear/${slug}`,
+  kidsWear: "/kids-wear",
+  kidsWearCategory: (slug: string) => `/kids-wear/${slug}`,
   category: (slug: string) => `/categories/${slug}`,
 } as const;
 

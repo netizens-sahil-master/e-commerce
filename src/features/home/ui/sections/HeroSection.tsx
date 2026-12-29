@@ -25,6 +25,7 @@ import { useCartStore } from "@/features/cart/model/cart.store";
 import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { normalizeIndex } from "@/shared/lib/carousel";
 import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
 import { AppImage, AppLink } from "@/shared/ui";
@@ -150,7 +151,7 @@ export function HeroSection({ config }: HeroSectionProps) {
   }, [isLgDesktop, prefersReducedMotion, sceneModalOpen]);
 
   const totalSlides = HERO_SLIDES.length;
-  const activeSlideIndex = ((stepCount % totalSlides) + totalSlides) % totalSlides;
+  const activeSlideIndex = normalizeIndex(stepCount, totalSlides);
   const activeSlide = HERO_SLIDES[activeSlideIndex] ?? HERO_SLIDES[0]!;
 
   const canAutoAdvance =
