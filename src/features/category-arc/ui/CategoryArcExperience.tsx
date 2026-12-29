@@ -10,7 +10,6 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { CategoryArcItem } from "@/features/category-arc/model/category-arc.types";
 import {
   ARC_CYCLE_SHIFTS_COMPACT,
@@ -26,7 +25,6 @@ import {
   getWatermarkLabel,
 } from "@/features/category-arc/model/arc-math";
 import { animationConfig } from "@/shared/animations";
-import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import {
@@ -157,7 +155,7 @@ function ArcCategoryNode({
         {/* Uniform uppercase label beneath flanking items only */}
         <span
           className={cn(
-            "pointer-events-none absolute -bottom-11 left-1/2 -translate-x-1/2 whitespace-nowrap font-sans text-[20px] font-semibold tracking-[0.14em] text-fg/80 uppercase transition-opacity duration-300",
+            "pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap font-sans text-[13px] font-semibold tracking-[0.14em] text-fg/80 uppercase transition-opacity duration-300 sm:-bottom-9 sm:text-[16px] lg:-bottom-11 lg:text-[20px]",
             isActive ? "opacity-0" : "opacity-100",
           )}
         >
@@ -170,8 +168,9 @@ function ArcCategoryNode({
 
 /**
  * Lookbook-inspired curved-arc spring-inertia category carousel.
- * Supports pointer drag, horizontal wheel/trackpad scroll, keyboard arrows,
- * and a touch-friendly horizontal swipe rail on tablet/mobile or reduced motion.
+ * Always renders the curved arc across all viewports (mobile to widescreen)
+ * and honours `prefers-reduced-motion` at the motion level instead of swapping
+ * to a flat fallback layout.
  */
 export function CategoryArcExperience({
   eyebrow,
@@ -182,8 +181,8 @@ export function CategoryArcExperience({
   backHref = "/",
 }: CategoryArcExperienceProps) {
   const router = useRouter();
-  const hasHydrated = useHasHydrated();
   const prefersReducedMotion = useReducedMotion();
+  const isTablet = useMediaQuery("(min-width: 768px)");
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const isWide = useMediaQuery("(min-width: 1400px)");
   const { runwayArc } = animationConfig;
@@ -192,7 +191,6 @@ export function CategoryArcExperience({
   const clampedInitial = total > 0 ? normalizeIndex(initialIndex, total) : 0;
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const mobileRailRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -213,7 +211,10 @@ export function CategoryArcExperience({
   const [isDragging, setIsDragging] = useState(false);
 
   const posTarget = useMotionValue(clampedInitial);
-  const smoothPos = useSpring(posTarget, runwayArc.spring);
+  const smoothPos = useSpring(
+    posTarget,
+    prefersReducedMotion ? runwayArc.reducedSpring : runwayArc.spring,
+  );
 
   const tiltXTarget = useMotionValue(0);
   const tiltYTarget = useMotionValue(0);
@@ -248,7 +249,7 @@ export function CategoryArcExperience({
 
   useEffect(() => {
     const el = stageRef.current;
-    if (!el || !hasHydrated || !isDesktop || prefersReducedMotion || total === 0) {
+    if (!el || total === 0) {
       return;
     }
 
@@ -294,10 +295,7 @@ export function CategoryArcExperience({
     };
   }, [
     clearResetClickTimer,
-    hasHydrated,
-    isDesktop,
     posTarget,
-    prefersReducedMotion,
     runwayArc.wheelPxPerStep,
     runwayArc.wheelSnapDelayMs,
     snapToNearest,
@@ -391,36 +389,18 @@ export function CategoryArcExperience({
     return null;
   }
 
-  const isArcDesktop = hasHydrated && isDesktop && !prefersReducedMotion;
   const { spread, drop, itemWidth, itemHeight } = isWide
     ? ARC_LAYOUT.wide
-    : ARC_LAYOUT.desktop;
+    : isDesktop
+      ? ARC_LAYOUT.desktop
+      : isTablet
+        ? ARC_LAYOUT.tablet
+        : ARC_LAYOUT.mobile;
   const cycleShifts =
     total >= ARC_MIN_TOTAL_FOR_COMPACT_CYCLES
       ? ARC_CYCLE_SHIFTS_COMPACT
       : ARC_CYCLE_SHIFTS_FULL;
   const watermarkWord = getWatermarkLabel(activeItem);
-
-  const handleMobileRailScroll = () => {
-    const el = mobileRailRef.current;
-    if (!el || total <= 1) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 4) return;
-    const ratio = Math.min(1, Math.max(0, el.scrollLeft / maxScroll));
-    const nextIdx = Math.min(total - 1, Math.round(ratio * (total - 1)));
-    setActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
-  };
-
-  const scrollMobileRail = (nextIndex: number) => {
-    const clamped = normalizeIndex(nextIndex, total);
-    setActiveIndex(clamped);
-    const child = mobileRailRef.current?.children[clamped] as HTMLElement | undefined;
-    child?.scrollIntoView({
-      behavior: prefersReducedMotion ? "auto" : "smooth",
-      block: "nearest",
-      inline: "center",
-    });
-  };
 
   return (
     <section
@@ -443,189 +423,137 @@ export function CategoryArcExperience({
         </div>
       </div>
 
-      {isArcDesktop ? (
-        <div className="relative mt-4 w-full">
-          {/* Open Full-Bleed Curved Arc Stage */}
+      <div className="relative mt-4 w-full">
+        {/* Open Full-Bleed Curved Arc Stage */}
+        <div
+          ref={stageRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerLeave}
+          onClickCapture={handleClickCapture}
+          style={{ perspective: "1200px" }}
+          className={cn(
+            "relative h-[340px] w-full overflow-hidden select-none touch-pan-y sm:h-[410px] lg:h-[465px] xl:h-[510px]",
+            isDragging ? "cursor-grabbing" : "cursor-grab",
+          )}
+        >
+          {/* Oversized Muted Serif Watermark Word */}
           <div
-            ref={stageRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onPointerLeave={handlePointerLeave}
-            onClickCapture={handleClickCapture}
-            style={{ perspective: "1200px" }}
-            className={cn(
-              "relative h-[465px] w-full overflow-hidden select-none touch-pan-y xl:h-[510px]",
-              isDragging ? "cursor-grabbing" : "cursor-grab",
-            )}
-          >
-            {/* Oversized Muted Serif Watermark Word */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1 flex justify-center overflow-hidden select-none"
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={activeItem.id}
-                  initial={{ opacity: 0, y: 18, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -16, scale: 1.02 }}
-                  transition={{
-                    duration: runwayArc.watermarkDuration,
-                    ease: animationConfig.ease.editorial,
-                  }}
-                  className="whitespace-nowrap font-serif text-[clamp(7rem,16.5vw,18rem)] leading-[0.88] font-normal uppercase tracking-[0.06em] text-fg/[0.11]"
-                >
-                  {watermarkWord}
-                </motion.span>
-              </AnimatePresence>
-            </div>
-
-            {/* Floating Category Cutouts on a Seamless Infinite Curved Arc */}
-            {items.flatMap((item, index) =>
-              cycleShifts.map((cycleShift) => (
-                <ArcCategoryNode
-                  key={`${item.id}-c${cycleShift}`}
-                  item={item}
-                  index={index}
-                  total={total}
-                  cycleShift={cycleShift}
-                  isActive={cycleShift === 0 && index === safeIndex}
-                  smoothPos={smoothPos}
-                  spread={spread}
-                  drop={drop}
-                  itemWidth={itemWidth}
-                  itemHeight={itemHeight}
-                  tiltX={tiltX}
-                  tiltY={tiltY}
-                  onSelect={() => rotateToIndex(index)}
-                  onOpen={() => router.push(item.href)}
-                />
-              )),
-            )}
-
-            {/* Curved Hairline Arc SVG Beneath the Center Spotlight */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1440 120"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[108px] w-full text-border-strong/70"
-            >
-              <path
-                d="M 120 118 Q 720 -18 1320 118"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
-              />
-              <line x1="470" y1="45" x2="474" y2="57" stroke="currentColor" strokeWidth="1" />
-              <line x1="966" y1="45" x2="962" y2="57" stroke="currentColor" strokeWidth="1" />
-            </svg>
-
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-8 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap font-mono text-[9.5px] tracking-[0.18em] text-fg-muted/85 uppercase"
-            >
-              Drag to Rotate · Spring Inertia
-            </span>
-          </div>
-
-          {/* Minimal Centered Readout */}
-          <div
-            aria-live="polite"
-            className="relative z-10 -mt-1 flex flex-col items-center px-5 text-center"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-1 flex justify-center overflow-hidden select-none"
           >
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div
+              <motion.span
                 key={activeItem.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 18, scale: 0.97 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -16, scale: 1.02 }
+                }
                 transition={{
-                  duration: runwayArc.readoutDuration,
+                  duration: prefersReducedMotion ? 0 : runwayArc.watermarkDuration,
                   ease: animationConfig.ease.editorial,
                 }}
-                className="flex flex-col items-center"
+                className="whitespace-nowrap font-serif text-[clamp(3.75rem,16.5vw,18rem)] leading-[0.88] font-normal uppercase tracking-[0.06em] text-fg/[0.11]"
               >
-                <p className="font-sans text-xs font-semibold tracking-[0.14em] text-fg uppercase">
-                  {activeItem.title}
-                </p>
-                <p className="mt-1 max-w-md text-xs text-fg-muted sm:text-[13px]">
-                  {activeItem.tagline}
-                </p>
-                <AppLink
-                  href={activeItem.href}
-                  className="mt-3 inline-flex items-center gap-1 border-b border-fg pb-0.5 font-sans text-xs font-medium text-fg transition-opacity hover:opacity-70"
-                >
-                  <span>{ctaLabel}</span>
-                </AppLink>
-              </motion.div>
+                {watermarkWord}
+              </motion.span>
             </AnimatePresence>
           </div>
-        </div>
-      ) : (
-        /* Tablet / Mobile / Reduced-Motion Horizontal Swipe Rail */
-        <div className="mt-8 w-full px-5 sm:px-8">
-          <div className="mb-4 flex items-center justify-between">
-            <span className="font-mono text-[11px] font-medium tabular-nums tracking-[0.16em] text-fg-muted">
-              {String(safeIndex + 1).padStart(2, "0")} —{" "}
-              {String(total).padStart(2, "0")}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Previous category"
-                onClick={() => scrollMobileRail(safeIndex - 1)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-fg transition-colors hover:bg-surface-elevated"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label="Next category"
-                onClick={() => scrollMobileRail(safeIndex + 1)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-fg transition-colors hover:bg-surface-elevated"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
 
-          <div
-            ref={mobileRailRef}
-            onScroll={handleMobileRailScroll}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          {/* Floating Category Cutouts on a Seamless Infinite Curved Arc */}
+          {items.flatMap((item, index) =>
+            cycleShifts.map((cycleShift) => (
+              <ArcCategoryNode
+                key={`${item.id}-c${cycleShift}`}
+                item={item}
+                index={index}
+                total={total}
+                cycleShift={cycleShift}
+                isActive={cycleShift === 0 && index === safeIndex}
+                smoothPos={smoothPos}
+                spread={spread}
+                drop={drop}
+                itemWidth={itemWidth}
+                itemHeight={itemHeight}
+                tiltX={tiltX}
+                tiltY={tiltY}
+                onSelect={() => rotateToIndex(index)}
+                onOpen={() => router.push(item.href)}
+              />
+            )),
+          )}
+
+          {/* Curved Hairline Arc SVG Beneath the Center Spotlight */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[76px] w-full text-border-strong/70 sm:h-[92px] lg:h-[108px]"
           >
-            {items.map((item, idx) => (
-              <AppLink
-                key={item.id}
-                href={item.href}
-                onFocus={() => setActiveIndex(idx)}
-                className="group flex w-[78vw] max-w-[320px] shrink-0 snap-center flex-col items-center rounded-2xl border border-border bg-surface/60 p-6 text-center transition-colors hover:bg-surface"
-              >
-                <div className="relative h-64 w-full">
-                  <AppImage
-                    src={item.imageSrc}
-                    alt={item.imageAlt}
-                    fill
-                    sizes="(max-width: 640px) 78vw, 320px"
-                    className="object-contain object-center transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <p className="mt-4 font-sans text-xs font-semibold tracking-[0.14em] text-fg uppercase">
-                  {item.title}
-                </p>
-                <p className="mt-1 line-clamp-2 text-xs text-fg-muted">
-                  {item.tagline}
-                </p>
-                <span className="mt-3 inline-flex items-center border-b border-fg pb-0.5 font-sans text-xs font-medium text-fg">
-                  {ctaLabel}
-                </span>
-              </AppLink>
-            ))}
-          </div>
+            <path
+              d="M 120 118 Q 720 -18 1320 118"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+            <line x1="470" y1="45" x2="474" y2="57" stroke="currentColor" strokeWidth="1" />
+            <line x1="966" y1="45" x2="962" y2="57" stroke="currentColor" strokeWidth="1" />
+          </svg>
+
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-5 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] text-fg-muted/85 uppercase sm:bottom-7 sm:text-[9.5px] lg:bottom-8"
+          >
+            Drag to Rotate · Spring Inertia
+          </span>
         </div>
-      )}
+
+        {/* Minimal Centered Readout */}
+        <div
+          aria-live="polite"
+          className="relative z-10 -mt-1 flex flex-col items-center px-5 text-center"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeItem.id}
+              initial={
+                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }
+              }
+              animate={{ opacity: 1, y: 0 }}
+              exit={
+                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+              }
+              transition={{
+                duration: prefersReducedMotion ? 0 : runwayArc.readoutDuration,
+                ease: animationConfig.ease.editorial,
+              }}
+              className="flex flex-col items-center"
+            >
+              <p className="font-sans text-xs font-semibold tracking-[0.14em] text-fg uppercase">
+                {activeItem.title}
+              </p>
+              <p className="mt-1 max-w-md text-xs text-fg-muted sm:text-[13px]">
+                {activeItem.tagline}
+              </p>
+              <AppLink
+                href={activeItem.href}
+                className="mt-3 inline-flex items-center gap-1 border-b border-fg pb-0.5 font-sans text-xs font-medium text-fg transition-opacity hover:opacity-70"
+              >
+                <span>{ctaLabel}</span>
+              </AppLink>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
     </section>
   );
 }
