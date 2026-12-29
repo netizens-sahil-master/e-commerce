@@ -94,10 +94,11 @@ function ArcCategoryNode({
   const zIndex = useTransform(smoothPos, (pos) =>
     getArcZIndex(getContinuousOffset(pos, index, total, cycleShift)),
   );
-  const pointerEvents = useTransform(smoothPos, (pos) => {
-    const o = getContinuousOffset(pos, index, total, cycleShift);
-    return o >= -3.1 && o <= 3.15 ? "auto" : "none";
-  });
+  const pointerEvents = useTransform(smoothPos, (pos) =>
+    getArcOpacity(getContinuousOffset(pos, index, total, cycleShift)) > 0
+      ? "auto"
+      : "none",
+  );
 
   return (
     <motion.div
@@ -199,6 +200,14 @@ export function CategoryArcExperience({
     hasDragged: boolean;
   } | null>(null);
   const didDragRef = useRef(false);
+  const resetClickTimerRef = useRef<number | null>(null);
+
+  const clearResetClickTimer = useCallback(() => {
+    if (resetClickTimerRef.current !== null) {
+      window.clearTimeout(resetClickTimerRef.current);
+      resetClickTimerRef.current = null;
+    }
+  }, []);
 
   const [activeIndex, setActiveIndex] = useState(clampedInitial);
   const [isDragging, setIsDragging] = useState(false);
@@ -251,6 +260,7 @@ export function CategoryArcExperience({
         window.clearTimeout(snapTimer);
         snapTimer = null;
       }
+      clearResetClickTimer();
       dragRef.current = null;
       didDragRef.current = false;
       setIsDragging((prev) => (prev ? false : prev));
@@ -283,6 +293,7 @@ export function CategoryArcExperience({
       resetTransientState();
     };
   }, [
+    clearResetClickTimer,
     hasHydrated,
     isDesktop,
     posTarget,
@@ -307,6 +318,7 @@ export function CategoryArcExperience({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragRef.current) return;
+    clearResetClickTimer();
     didDragRef.current = false;
     dragRef.current = {
       pointerId: e.pointerId,
@@ -352,6 +364,11 @@ export function CategoryArcExperience({
     }
     if (drag.hasDragged) {
       snapToNearest();
+      clearResetClickTimer();
+      resetClickTimerRef.current = window.setTimeout(() => {
+        resetClickTimerRef.current = null;
+        didDragRef.current = false;
+      }, 0);
     }
     dragRef.current = null;
     setIsDragging(false);

@@ -35,6 +35,8 @@ import { RunwayVerticalDial } from "./RunwayVerticalDial";
 
 export interface WomensWearRunwayExperienceProps {
   looks: WomensWearCategoryLook[];
+  /** Disable window-level arrow shortcuts when multiple showcases share a page. */
+  enableGlobalKeyboard?: boolean;
 }
 
 interface DragSession {
@@ -50,6 +52,7 @@ interface DragSession {
  */
 export function WomensWearRunwayExperience({
   looks,
+  enableGlobalKeyboard = true,
 }: WomensWearRunwayExperienceProps) {
   const router = useRouter();
   const hasHydrated = useHasHydrated();
@@ -112,6 +115,7 @@ export function WomensWearRunwayExperience({
 
   // Keyboard navigation
   useEffect(() => {
+    if (!enableGlobalKeyboard) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
@@ -120,7 +124,8 @@ export function WomensWearRunwayExperience({
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          target.closest("[role='tablist']"))
       ) {
         return;
       }
@@ -134,7 +139,7 @@ export function WomensWearRunwayExperience({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleNext, handlePrev]);
+  }, [enableGlobalKeyboard, handleNext, handlePrev]);
 
   // Pointer drag left <-> right from any garment or empty runway space.
   // Dragging right walks the next look forward from the left queue into the front-right hero spot.

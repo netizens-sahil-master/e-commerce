@@ -17,11 +17,11 @@ export interface FavouritesShowcaseProps {
   womensLooks: WomensWearCategoryLook[];
 }
 
-const TABS: Array<{ id: FavouriteTab; label: string }> = [
+const TABS = [
   { id: "both", label: "All Saved" },
   { id: "mens", label: "Men's Lineup" },
   { id: "womens", label: "Women's Runway" },
-];
+] as const;
 
 /**
  * Preserves the interactive Men's Wear lineup and Women's Wear runway showcases
@@ -35,7 +35,7 @@ export function FavouritesShowcase({
   const [activeTab, setActiveTab] = useState<FavouriteTab>("both");
 
   const transition = {
-    duration: prefersReducedMotion ? 0 : 0.35,
+    duration: prefersReducedMotion ? 0 : animationConfig.duration.fast,
     ease: animationConfig.ease.editorial,
   };
 
@@ -101,7 +101,10 @@ export function FavouritesShowcase({
         >
           {activeTab === "both" || activeTab === "mens" ? (
             <section aria-label="Men's Wear Lineup Showcase">
-              <MensWearRingExperience looks={mensLooks} />
+              <MensWearRingExperience
+                looks={mensLooks}
+                enableGlobalKeyboard={activeTab === "mens"}
+              />
             </section>
           ) : null}
 
@@ -114,7 +117,10 @@ export function FavouritesShowcase({
 
           {activeTab === "both" || activeTab === "womens" ? (
             <section aria-label="Women's Wear Runway Showcase">
-              <WomensWearRunwayExperience looks={womensLooks} />
+              <WomensWearRunwayExperience
+                looks={womensLooks}
+                enableGlobalKeyboard={activeTab === "womens"}
+              />
             </section>
           ) : null}
         </motion.div>

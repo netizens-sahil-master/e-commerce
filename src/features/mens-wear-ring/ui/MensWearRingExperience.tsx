@@ -41,6 +41,8 @@ import { OrbitModelNode } from "./OrbitModelNode";
 
 export interface MensWearRingExperienceProps {
   looks: MensWearCategoryLook[];
+  /** Disable window-level arrow/space shortcuts when multiple showcases share a page. */
+  enableGlobalKeyboard?: boolean;
 }
 
 interface DragSession {
@@ -56,7 +58,10 @@ interface DragSession {
  * tightly across the stage with subtle side blur, drag/keyboard navigation,
  * gentle auto-advance, and a segmented hairline timeline bar.
  */
-export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
+export function MensWearRingExperience({
+  looks,
+  enableGlobalKeyboard = true,
+}: MensWearRingExperienceProps) {
   const router = useRouter();
   const hasHydrated = useHasHydrated();
   const prefersReducedMotion = useReducedMotion();
@@ -153,6 +158,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
 
   // Keyboard navigation
   useEffect(() => {
+    if (!enableGlobalKeyboard) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
@@ -161,7 +167,8 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          target.closest("[role='tablist']"))
       ) {
         return;
       }
@@ -180,7 +187,7 @@ export function MensWearRingExperience({ looks }: MensWearRingExperienceProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleNext, handlePrev, prefersReducedMotion]);
+  }, [enableGlobalKeyboard, handleNext, handlePrev, prefersReducedMotion]);
 
   // Pointer Drag to Slide
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
