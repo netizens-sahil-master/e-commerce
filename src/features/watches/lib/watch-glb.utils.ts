@@ -1,8 +1,9 @@
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { WatchFinishPalette } from "@/data/products/watches-products.data";
 
-export const DEFAULT_WATCH_GLB_SRC = "/media/products/watch.glb";
+export const DEFAULT_WATCH_GLB_SRC = "/media/products/watch-base.glb";
 
 interface RawTexturePixels {
   width: number;
@@ -247,43 +248,51 @@ export function getCachedWatchGlbTemplate(
   }
 
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   const promise = new Promise<THREE.Group>((resolve, reject) => {
-    loader.load(
-      src,
-      (gltf) => {
-        const root = gltf.scene;
-        root.updateMatrixWorld(true);
+    void MeshoptDecoder.ready
+      .then(() => {
+        loader.load(
+          src,
+          (gltf) => {
+            const root = gltf.scene;
+            root.updateMatrixWorld(true);
 
-        const box = new THREE.Box3().setFromObject(root);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
+            const box = new THREE.Box3().setFromObject(root);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
 
-        const maxAxis = Math.max(size.x, size.y, size.z, 0.001);
-        const normalizedScale = 1.56 / maxAxis;
+            const maxAxis = Math.max(size.x, size.y, size.z, 0.001);
+            const normalizedScale = 1.56 / maxAxis;
 
-        // Center inside a wrapper group so cloned bays can scale freely without overriding normalization
-        const wrapper = new THREE.Group();
-        root.scale.setScalar(normalizedScale);
-        root.position.sub(center.multiplyScalar(normalizedScale));
+            // Center inside a wrapper group so cloned bays can scale freely without overriding normalization
+            const wrapper = new THREE.Group();
+            root.scale.setScalar(normalizedScale);
+            root.position.sub(center.multiplyScalar(normalizedScale));
 
-        root.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
-          }
-        });
+            root.traverse((child) => {
+              if (child instanceof THREE.Mesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+              }
+            });
 
-        wrapper.add(root);
-        resolve(wrapper);
-      },
-      undefined,
-      (err) => {
+            wrapper.add(root);
+            resolve(wrapper);
+          },
+          undefined,
+          (err) => {
+            cachedWatchPromises.delete(src);
+            reject(err);
+          },
+        );
+      })
+      .catch((err) => {
         cachedWatchPromises.delete(src);
         reject(err);
-      },
-    );
+      });
   });
 
   cachedWatchPromises.set(src, promise);
