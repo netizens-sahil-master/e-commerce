@@ -93,7 +93,23 @@ const TRAY_INNER_W =
 const OUTER_W = TRAY_INNER_W + WALL_THICK * 2;
 const OUTER_D = TRAY_DEPTH + WALL_THICK * 2;
 const SLEEVE_W = OUTER_W + 0.14;
-const UNBOX_TOTAL_SEC = 6.1;
+const UNBOX_TIMELINE = {
+  /** Brief top-view beat showing the embossed OMNI lid. */
+  topHoldEndSec: 0.55,
+  /** Camera arc from flat top view into the angled reveal view. */
+  topTiltEndSec: 1.45,
+  topTiltDurationSec: 0.9,
+  /** Leather sleeve slide-out window and duration. */
+  sleevePhaseEndSec: 3.1,
+  sleeveSlideDurationSec: 1.55,
+  /** Short breath after sleeve hides before final camera settle. */
+  finalTiltStartSec: 3.22,
+  finalTiltDurationSec: 1.13,
+  /** Unlock hover/active tilt just as the camera settles. */
+  interactiveReadySec: 4.15,
+  totalSec: 4.35,
+} as const;
+const UNBOX_TOTAL_SEC = UNBOX_TIMELINE.totalSec;
 const MAX_FRAME_DELTA_SEC = 0.05;
 const RIG_SMOOTH_RATE = 7.0;
 
@@ -702,7 +718,7 @@ export function ThreeWatchDisplayBox({
       }
 
       if (!reduceMotion && elapsedSec < UNBOX_TOTAL_SEC) {
-        if (elapsedSec < 1.15) {
+        if (elapsedSec < UNBOX_TIMELINE.topHoldEndSec) {
           sleeveGroup.visible = true;
           sleeveGroup.position.set(0, 0, 0);
           revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
@@ -710,8 +726,11 @@ export function ThreeWatchDisplayBox({
           lidTopMat.opacity = 1;
           camera.position.set(0, startY, startZ);
           camera.lookAt(0, 0, 0);
-        } else if (elapsedSec < 2.35) {
-          const p = easeInOutQuart((elapsedSec - 1.15) / 1.2);
+        } else if (elapsedSec < UNBOX_TIMELINE.topTiltEndSec) {
+          const p = easeInOutQuart(
+            (elapsedSec - UNBOX_TIMELINE.topHoldEndSec) /
+              UNBOX_TIMELINE.topTiltDurationSec,
+          );
           sleeveGroup.visible = true;
           sleeveGroup.position.set(0, 0, 0);
           revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
@@ -723,8 +742,11 @@ export function ThreeWatchDisplayBox({
             startZ + (midZ - startZ) * p,
           );
           camera.lookAt(0, p * 0.08, p * 0.06);
-        } else if (elapsedSec < 4.35) {
-          const slideP = easeInOutQuart((elapsedSec - 2.35) / 1.85);
+        } else if (elapsedSec < UNBOX_TIMELINE.sleevePhaseEndSec) {
+          const slideP = easeInOutQuart(
+            (elapsedSec - UNBOX_TIMELINE.topTiltEndSec) /
+              UNBOX_TIMELINE.sleeveSlideDurationSec,
+          );
           const sleeveX = slideP * (SLEEVE_W + 1.8);
           sleeveGroup.visible = true;
           sleeveGroup.position.set(sleeveX, 0, 0);
@@ -738,7 +760,13 @@ export function ThreeWatchDisplayBox({
         } else {
           sleeveGroup.visible = false;
           revealClipPlane.constant = 100;
-          const tiltP = easeOutCubic(Math.max(0, (elapsedSec - 4.65) / 1.45));
+          const tiltP = easeOutCubic(
+            Math.max(
+              0,
+              (elapsedSec - UNBOX_TIMELINE.finalTiltStartSec) /
+                UNBOX_TIMELINE.finalTiltDurationSec,
+            ),
+          );
           camera.position.set(
             0,
             midY + (endY - midY) * tiltP,
@@ -758,7 +786,8 @@ export function ThreeWatchDisplayBox({
       }
 
       // Per-slot 3D tilt-up presentation on hover and active selection
-      const unboxReady = elapsedSec > 5.85 || reduceMotion;
+      const unboxReady =
+        elapsedSec > UNBOX_TIMELINE.interactiveReadySec || reduceMotion;
       const rigs = sceneCtx.rigs;
       for (let i = 0; i < rigs.length; i++) {
         const rig = rigs[i];
