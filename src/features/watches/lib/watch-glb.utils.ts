@@ -50,7 +50,7 @@ const WATCH_RECOLOR_CONFIG = {
 const cachedWatchPromises = new Map<string, Promise<THREE.Group>>();
 const rawPixelCache = new WeakMap<object, RawTexturePixels>();
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.trim().replace(/^#/, "");
   const normalized =
     clean.length === 3

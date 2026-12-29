@@ -18,6 +18,12 @@ import {
   DEFAULT_WATCH_GLB_SRC,
   getCachedWatchGlbTemplate,
 } from "../lib/watch-glb.utils";
+import {
+  createSharedWatchDialGeometries,
+  createWatchDialAssembly,
+  disposeSharedWatchDialGeometries,
+} from "../lib/watch-dial.utils";
+import type { SharedWatchDialGeometries } from "../lib/watch-dial.utils";
 import { WatchBoxSkeleton } from "./WatchBoxSkeleton";
 
 export interface WatchSlotEntry {
@@ -72,6 +78,7 @@ interface SharedBoxScene {
     watchShadowGeo: THREE.PlaneGeometry;
     hitGeo: THREE.BoxGeometry;
   };
+  dialGeos: SharedWatchDialGeometries;
   sharedMats: {
     suedeMat: THREE.MeshStandardMaterial;
     bolsterMat: THREE.MeshStandardMaterial;
@@ -80,6 +87,7 @@ interface SharedBoxScene {
     hitMat: THREE.MeshBasicMaterial;
   };
   resetHover: () => void;
+  requestRender: () => void;
 }
 
 const BOX_MAX_SLOTS = 4;
@@ -233,10 +241,12 @@ export function ThreeWatchDisplayBox({
 
   useEffect(() => {
     activeIdRef.current = activeProductId;
+    sceneCtxRef.current?.requestRender();
   }, [activeProductId]);
 
   useEffect(() => {
     prefersReducedMotionRef.current = prefersReducedMotion;
+    sceneCtxRef.current?.requestRender();
   }, [prefersReducedMotion]);
 
   useEffect(() => {
@@ -263,6 +273,7 @@ export function ThreeWatchDisplayBox({
     if (prefersReducedMotion) {
       onUnboxCompleteRef.current?.();
     }
+    sceneCtxRef.current?.requestRender();
   }, [replayKey, prefersReducedMotion]);
 
   // ── 1. MOUNT EFFECT: create WebGLRenderer, scene, box frame, lights & loop ONCE ──
@@ -626,10 +637,32 @@ export function ThreeWatchDisplayBox({
     const pointerNdc = new THREE.Vector2();
     let hoveredId: string | null = null;
 
+    let rafId = 0;
+    let isInView = true;
+    let isTabVisible = !document.hidden;
+    let signalledReady = false;
+    let lastAnimating = !reduceAtMount;
+    let prevFrameMs = performance.now();
+
+    const RIG_SETTLE_EPSILON = 0.0008;
+
     const resetHover = () => {
-      hoveredId = null;
-      renderer.domElement.style.cursor = "default";
+      if (hoveredId !== null) {
+        hoveredId = null;
+        renderer.domElement.style.cursor = "default";
+        requestRender();
+      } else {
+        renderer.domElement.style.cursor = "default";
+      }
     };
+
+    const requestRender = () => {
+      if (disposed || !isInView || !isTabVisible || rafId !== 0) return;
+      prevFrameMs = performance.now();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    const dialGeos = createSharedWatchDialGeometries();
 
     const sceneCtx: SharedBoxScene = {
       slotsGroup,
@@ -652,6 +685,7 @@ export function ThreeWatchDisplayBox({
         watchShadowGeo,
         hitGeo,
       },
+      dialGeos,
       sharedMats: {
         suedeMat,
         bolsterMat,
@@ -660,6 +694,7 @@ export function ThreeWatchDisplayBox({
         hitMat,
       },
       resetHover,
+      requestRender,
     };
     sceneCtxRef.current = sceneCtx;
 
@@ -687,13 +722,20 @@ export function ThreeWatchDisplayBox({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      hoveredId = pickSlotId(e.clientX, e.clientY);
-      renderer.domElement.style.cursor = hoveredId ? "pointer" : "default";
+      const nextHovered = pickSlotId(e.clientX, e.clientY);
+      if (nextHovered !== hoveredId) {
+        hoveredId = nextHovered;
+        renderer.domElement.style.cursor = hoveredId ? "pointer" : "default";
+        requestRender();
+      }
     };
 
     const handleClick = (e: MouseEvent) => {
       const hitId = pickSlotId(e.clientX, e.clientY);
-      if (hitId) onSelectRef.current(hitId);
+      if (hitId) {
+        onSelectRef.current(hitId);
+        requestRender();
+      }
     };
 
     renderer.domElement.addEventListener("pointermove", handlePointerMove);
@@ -707,18 +749,40 @@ export function ThreeWatchDisplayBox({
       camera.aspect = nextW / nextH;
       camera.updateProjectionMatrix();
       renderer.setSize(nextW, nextH);
+      requestRender();
     });
     resizeObserver.observe(container);
 
-    let rafId = 0;
-    let signalledReady = false;
-    let lastAnimating = !reduceAtMount;
-    let prevFrameMs = performance.now();
+    const intersectionObserver = new IntersectionObserver(
+      (observerEntries) => {
+        isInView = observerEntries.some((entry) => entry.isIntersecting);
+        if (isInView) {
+          requestRender();
+        } else if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    intersectionObserver.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) {
+        requestRender();
+      } else if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     onAnimatingChangeRef.current?.(lastAnimating);
 
-    const animate = () => {
-      if (disposed) return;
-      rafId = requestAnimationFrame(animate);
+    function animate() {
+      rafId = 0;
+      if (disposed || !isInView || !isTabVisible) return;
 
       const nowMs = performance.now();
       const dt = Math.min(MAX_FRAME_DELTA_SEC, Math.max(0.001, (nowMs - prevFrameMs) / 1000));
@@ -727,7 +791,7 @@ export function ThreeWatchDisplayBox({
 
       const reduceMotion = prefersReducedMotionRef.current;
       const elapsedSec = (nowMs - unboxClockRef.current.start) / 1000;
-      const currW = container.clientWidth || 1280;
+      const currW = sceneCtx.container.clientWidth || 1280;
       const endY = getEndY(currW);
       const endZ = getEndZ(currW);
 
@@ -880,6 +944,7 @@ export function ThreeWatchDisplayBox({
           elapsedSec > UNBOX_TIMELINE.interactiveReadySec) ||
         reduceMotion;
       const rigs = sceneCtx.rigs;
+      let anyRigMoving = false;
       for (let i = 0; i < rigs.length; i++) {
         const rig = rigs[i];
         const isActive = unboxReady && rig.productId === activeIdRef.current;
@@ -911,11 +976,32 @@ export function ThreeWatchDisplayBox({
             ? SLOT_RIG_POSE.hoverScale
             : SLOT_RIG_POSE.restScale;
 
-        rig.currentLift += (targetLift - rig.currentLift) * smoothFactor;
-        rig.currentZ += (targetZ - rig.currentZ) * smoothFactor;
-        rig.currentRotX += (targetRotX - rig.currentRotX) * smoothFactor;
-        rig.currentRotY += (targetRotY - rig.currentRotY) * smoothFactor;
-        rig.currentScale += (targetScale - rig.currentScale) * smoothFactor;
+        const dLift = targetLift - rig.currentLift;
+        const dZ = targetZ - rig.currentZ;
+        const dRotX = targetRotX - rig.currentRotX;
+        const dRotY = targetRotY - rig.currentRotY;
+        const dScale = targetScale - rig.currentScale;
+
+        if (
+          Math.abs(dLift) > RIG_SETTLE_EPSILON ||
+          Math.abs(dZ) > RIG_SETTLE_EPSILON ||
+          Math.abs(dRotX) > RIG_SETTLE_EPSILON ||
+          Math.abs(dRotY) > RIG_SETTLE_EPSILON ||
+          Math.abs(dScale) > RIG_SETTLE_EPSILON
+        ) {
+          rig.currentLift += dLift * smoothFactor;
+          rig.currentZ += dZ * smoothFactor;
+          rig.currentRotX += dRotX * smoothFactor;
+          rig.currentRotY += dRotY * smoothFactor;
+          rig.currentScale += dScale * smoothFactor;
+          anyRigMoving = true;
+        } else {
+          rig.currentLift = targetLift;
+          rig.currentZ = targetZ;
+          rig.currentRotX = targetRotX;
+          rig.currentRotY = targetRotY;
+          rig.currentScale = targetScale;
+        }
 
         rig.itemGroup.position.y = rig.baseY + rig.currentLift;
         rig.itemGroup.position.z = rig.baseZ + rig.currentZ;
@@ -946,19 +1032,30 @@ export function ThreeWatchDisplayBox({
         unboxClockRef.current.start = performance.now();
         setIsReady(true);
       }
-    };
 
-    animate();
+      // On-demand loop: continue only while motion is active, sleep at 0% idle GPU otherwise
+      if (isNowAnimating || anyRigMoving || Math.abs(slideOffsetRef.current) > 0.002) {
+        rafId = requestAnimationFrame(animate);
+      }
+    }
+
+    requestRender();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerleave", resetHover);
       renderer.domElement.removeEventListener("click", handleClick);
 
       sceneCtxRef.current = null;
+      disposeSharedWatchDialGeometries(dialGeos);
       for (const geo of disposableGeos) geo.dispose();
       for (const mat of disposableMats) mat.dispose();
       for (const tex of disposableTex) tex.dispose();
@@ -992,8 +1089,10 @@ export function ThreeWatchDisplayBox({
       getEndY,
       getEndZ,
       sharedGeos,
+      dialGeos,
       sharedMats,
       resetHover,
+      requestRender,
     } = ctx;
 
     // Clear previous batch hover state and run quick unbox on PREV / NEXT swap
@@ -1195,7 +1294,18 @@ export function ThreeWatchDisplayBox({
                 : clonedMats[0];
             }
           });
+          if (finish) {
+            const dialAssembly = createWatchDialAssembly(
+              dialGeos,
+              finish,
+              revealClipPlane,
+            );
+            batchMats.push(...dialAssembly.materials);
+            batchTex.push(...dialAssembly.textures);
+            instance.add(dialAssembly.group);
+          }
           modelGroup.add(instance);
+          requestRender();
         })
         .catch((err) => {
           if (!cancelled) {
@@ -1209,6 +1319,7 @@ export function ThreeWatchDisplayBox({
 
     ctx.rigs = rigs;
     ctx.hitTargets = hitTargets;
+    requestRender();
 
     return () => {
       cancelled = true;
