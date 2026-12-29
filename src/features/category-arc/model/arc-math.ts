@@ -5,6 +5,8 @@ export const ARC_CYCLE_SHIFTS_COMPACT = [0, 1] as const;
 export const ARC_MIN_TOTAL_FOR_COMPACT_CYCLES = 6;
 
 export const ARC_LAYOUT = {
+  mobile: { spread: 118, drop: 24, itemWidth: 196, itemHeight: 196 },
+  tablet: { spread: 162, drop: 30, itemWidth: 256, itemHeight: 238 },
   desktop: { spread: 200, drop: 36, itemWidth: 316, itemHeight: 288 },
   wide: { spread: 248, drop: 42, itemWidth: 380, itemHeight: 345 },
 } as const;

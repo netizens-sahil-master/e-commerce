@@ -101,6 +101,7 @@ export const animationConfig = {
   },
   runwayArc: {
     spring: { stiffness: 78, damping: 20, mass: 1.05 },
+    reducedSpring: { stiffness: 1000, damping: 100 },
     tiltSpring: { stiffness: 180, damping: 24, mass: 0.65 },
     dragPxPerStep: 195,
     wheelPxPerStep: 260,

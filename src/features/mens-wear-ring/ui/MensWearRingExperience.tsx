@@ -281,7 +281,7 @@ export function MensWearRingExperience({
           <div className="max-w-2xl">
             <BackButton
               label="MEN'S WEAR // COLLECTIONS"
-              hoverLabel="Back to previous"
+              hoverLabel="Back to Home"
               fallbackHref={ROUTES.home}
             />
             <h1 className="mt-2 text-[clamp(2.4rem,5.2vw,4.5rem)] leading-[0.94] font-semibold tracking-[-0.04em] text-fg">
