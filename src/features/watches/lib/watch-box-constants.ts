@@ -13,7 +13,7 @@ export const OUTER_D = TRAY_DEPTH + WALL_THICK * 2;
 export const SLEEVE_W = OUTER_W + 0.14;
 
 export const UNBOX_TIMELINE = {
-  /** Max time to hold the closed lid while initial watch GLB/textures attach & compile. */
+  /** Max time to hold right before the sleeve opens if watch GLB/textures are still attaching. */
   maxWarmupWaitSec: 2.2,
   /** Brief top-view beat showing the embossed OMNI lid. */
   topHoldEndSec: 0.25,

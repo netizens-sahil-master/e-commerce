@@ -357,16 +357,16 @@ export function ThreeWatchDisplayBox({
       const reduceMotion = prefersReducedMotionRef.current;
       const clock = unboxClockRef.current;
       const warmupElapsedSec = (nowMs - clock.warmupStartedMs) / 1000;
-      const canAdvanceUnbox =
+      const canOpenSleeve =
         clock.watchesReady ||
         warmupElapsedSec >= UNBOX_TIMELINE.maxWarmupWaitSec;
-      if (
-        !reduceMotion &&
-        !quickUnboxRef.current.active &&
-        signalledReady &&
-        canAdvanceUnbox
-      ) {
-        clock.elapsedSec += dt;
+      if (!reduceMotion && !quickUnboxRef.current.active && signalledReady) {
+        // Run the top-view hold & camera tilt immediately while the lid is closed;
+        // only pause right before the sleeve slides if watch meshes aren't ready yet.
+        const nextElapsed = clock.elapsedSec + dt;
+        clock.elapsedSec = canOpenSleeve
+          ? nextElapsed
+          : Math.min(nextElapsed, UNBOX_TIMELINE.sleeveStartSec);
       }
       const elapsedSec = clock.elapsedSec;
       const currW = sceneCtx.container.clientWidth || 1280;
@@ -700,6 +700,8 @@ export function ThreeWatchDisplayBox({
         boxGroup.position.x = fromX;
         sleeveGroup.visible = true;
         sleeveGroup.position.set(0, 0, 0);
+        frame.lidSideMat.opacity = 1;
+        frame.lidTopMat.opacity = 1;
         syncRevealClipPlane(
           revealClipPlane,
           fromX,
