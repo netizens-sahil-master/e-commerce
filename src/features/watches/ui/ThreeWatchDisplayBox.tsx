@@ -124,6 +124,9 @@ const UNBOX_TIMELINE = {
 const UNBOX_TOTAL_SEC = UNBOX_TIMELINE.totalSec;
 
 const LID_FADE_START_PROGRESS = 0.78;
+const REVEAL_CLIP_CLOSED_MARGIN = 0.5;
+const REVEAL_CLIP_SLIDE_MARGIN = 0.05;
+const REVEAL_CLIP_OPEN_CONSTANT = 100;
 
 function getLidFadeOpacity(slideProgress: number): number {
   if (slideProgress <= LID_FADE_START_PROGRESS) return 1;
@@ -133,6 +136,24 @@ function getLidFadeOpacity(slideProgress: number): number {
       (slideProgress - LID_FADE_START_PROGRESS) /
         (1 - LID_FADE_START_PROGRESS),
   );
+}
+
+/**
+ * Aligns the world-space clipping plane (`normal = (-1, 0, 0)`, visible where
+ * `worldX <= constant`) with the moving sleeve's left edge.
+ *
+ * Must include `boxGroup.position.x`: when sliding in from the left on PREV,
+ * omitting the box offset leaves leftmost watches in the unclipped half-space
+ * and lets them poke through the closed leather lid.
+ */
+function syncRevealClipPlane(
+  plane: THREE.Plane,
+  boxWorldX: number,
+  sleeveLocalX: number,
+  sleeveWidth: number,
+  margin: number,
+): void {
+  plane.constant = boxWorldX + sleeveLocalX - sleeveWidth / 2 - margin;
 }
 
 /** Shortened closed-box glide + sleeve reveal used on PREV / NEXT batch swaps. */
@@ -765,7 +786,7 @@ export function ThreeWatchDisplayBox({
         warmupStartedMs: performance.now(),
         watchesReady: true,
       };
-      revealClipPlane.constant = 100;
+      revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
     } else {
       unboxClockRef.current = {
         elapsedSec: 0,
@@ -773,7 +794,13 @@ export function ThreeWatchDisplayBox({
         warmupStartedMs: performance.now(),
         watchesReady: false,
       };
-      revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+      syncRevealClipPlane(
+        revealClipPlane,
+        boxGroup.position.x,
+        0,
+        SLEEVE_W,
+        REVEAL_CLIP_CLOSED_MARGIN,
+      );
     }
 
     const pickSlotId = (clientX: number, clientY: number): string | null => {
@@ -894,7 +921,13 @@ export function ThreeWatchDisplayBox({
           boxGroup.position.x = nextX;
           sleeveGroup.visible = true;
           sleeveGroup.position.set(0, 0, 0);
-          revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+          syncRevealClipPlane(
+            revealClipPlane,
+            nextX,
+            0,
+            SLEEVE_W,
+            REVEAL_CLIP_CLOSED_MARGIN,
+          );
           lidSideMat.opacity = 1;
           lidTopMat.opacity = 1;
           quickUnboxReady = false;
@@ -910,7 +943,13 @@ export function ThreeWatchDisplayBox({
           const sleeveX = slideP * (SLEEVE_W + 1.8);
           sleeveGroup.visible = true;
           sleeveGroup.position.set(sleeveX, 0, 0);
-          revealClipPlane.constant = sleeveX - SLEEVE_W / 2 - 0.05;
+          syncRevealClipPlane(
+            revealClipPlane,
+            0,
+            sleeveX,
+            SLEEVE_W,
+            REVEAL_CLIP_SLIDE_MARGIN,
+          );
           const fadeOut = getLidFadeOpacity(slideP);
           lidSideMat.opacity = fadeOut;
           lidTopMat.opacity = fadeOut;
@@ -921,7 +960,7 @@ export function ThreeWatchDisplayBox({
           slideOffsetRef.current = 0;
           boxGroup.position.x = 0;
           sleeveGroup.visible = false;
-          revealClipPlane.constant = 100;
+          revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
           quickUnboxReady =
             qElapsed >= QUICK_UNBOX_TIMELINE.interactiveReadySec;
           quickUnboxSettled = false;
@@ -930,7 +969,7 @@ export function ThreeWatchDisplayBox({
           slideOffsetRef.current = 0;
           boxGroup.position.x = 0;
           sleeveGroup.visible = false;
-          revealClipPlane.constant = 100;
+          revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
         }
       } else {
         if (quick.active) {
@@ -950,7 +989,13 @@ export function ThreeWatchDisplayBox({
           if (elapsedSec < UNBOX_TIMELINE.sleeveStartSec) {
             sleeveGroup.visible = true;
             sleeveGroup.position.set(0, 0, 0);
-            revealClipPlane.constant = -(SLEEVE_W / 2) - 0.5;
+            syncRevealClipPlane(
+              revealClipPlane,
+              boxGroup.position.x,
+              0,
+              SLEEVE_W,
+              REVEAL_CLIP_CLOSED_MARGIN,
+            );
             lidSideMat.opacity = 1;
             lidTopMat.opacity = 1;
           } else if (elapsedSec < UNBOX_TIMELINE.sleevePhaseEndSec) {
@@ -961,13 +1006,19 @@ export function ThreeWatchDisplayBox({
             const sleeveX = slideP * (SLEEVE_W + 1.8);
             sleeveGroup.visible = true;
             sleeveGroup.position.set(sleeveX, 0, 0);
-            revealClipPlane.constant = sleeveX - SLEEVE_W / 2 - 0.05;
+            syncRevealClipPlane(
+              revealClipPlane,
+              boxGroup.position.x,
+              sleeveX,
+              SLEEVE_W,
+              REVEAL_CLIP_SLIDE_MARGIN,
+            );
             const fadeOut = getLidFadeOpacity(slideP);
             lidSideMat.opacity = fadeOut;
             lidTopMat.opacity = fadeOut;
           } else {
             sleeveGroup.visible = false;
-            revealClipPlane.constant = 100;
+            revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
           }
 
           // 2. Smooth polar orbital camera path (zero dead pauses, zero velocity snaps)
@@ -999,7 +1050,7 @@ export function ThreeWatchDisplayBox({
           }
         } else {
           sleeveGroup.visible = false;
-          revealClipPlane.constant = 100;
+          revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
           camera.position.set(0, endY, endZ);
           camera.lookAt(0, -0.04, 0.08);
           if (!unboxClockRef.current.notified) {
@@ -1200,14 +1251,20 @@ export function ThreeWatchDisplayBox({
         boxGroup.position.x = fromX;
         sleeveGroup.visible = true;
         sleeveGroup.position.set(0, 0, 0);
-        revealClipPlane.constant = -(sleeveW / 2) - 0.5;
+        syncRevealClipPlane(
+          revealClipPlane,
+          fromX,
+          0,
+          sleeveW,
+          REVEAL_CLIP_CLOSED_MARGIN,
+        );
       } else {
         quickUnboxRef.current.active = false;
         quickUnboxRef.current.elapsedSec = 0;
         slideOffsetRef.current = 0;
         boxGroup.position.x = 0;
         sleeveGroup.visible = false;
-        revealClipPlane.constant = 100;
+        revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
       }
     } else {
       const alreadyUnboxed =
@@ -1216,11 +1273,17 @@ export function ThreeWatchDisplayBox({
       quickUnboxRef.current.elapsedSec = 0;
       if (alreadyUnboxed) {
         unboxClockRef.current.watchesReady = true;
-        revealClipPlane.constant = 100;
+        revealClipPlane.constant = REVEAL_CLIP_OPEN_CONSTANT;
       } else {
         unboxClockRef.current.watchesReady = false;
         unboxClockRef.current.warmupStartedMs = performance.now();
-        revealClipPlane.constant = -(sleeveW / 2) - 0.5;
+        syncRevealClipPlane(
+          revealClipPlane,
+          boxGroup.position.x,
+          0,
+          sleeveW,
+          REVEAL_CLIP_CLOSED_MARGIN,
+        );
       }
     }
 
