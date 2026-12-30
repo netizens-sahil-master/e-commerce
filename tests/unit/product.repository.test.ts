@@ -16,16 +16,16 @@ describe("product.repository", () => {
     const products = getAllProducts();
     const categories = getAllCategories();
 
-    expect(products.length).toBe(49);
+    expect(products.length).toBe(53);
     expect(categories.length).toBe(6);
     expect(getCategoryBySlug("bags")?.name).toBe("Bags & Carry");
     expect(getCategoryBySlug("mens-wear")?.name).toBe("Men's Wear");
   });
 
   it("filters by category and returns related products", () => {
-    expect(getProductsByCategory("all").length).toBe(49);
+    expect(getProductsByCategory("all").length).toBe(53);
     expect(getProductsByCategory("bags").length).toBe(1);
-    expect(getProductsByCategory("mens-wear").length).toBe(26);
+    expect(getProductsByCategory("mens-wear").length).toBe(30);
     expect(getProductsByCategory("womens-wear").length).toBe(14);
     expect(getProductsByCategory("watches").length).toBe(8);
     expect(getFeaturedProducts().length).toBeGreaterThanOrEqual(3);

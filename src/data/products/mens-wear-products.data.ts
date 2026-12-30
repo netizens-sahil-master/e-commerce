@@ -176,6 +176,32 @@ export const mensWearExtraProducts: Product[] = [
     rating: 4.9,
     reviewCount: 24,
   }),
+  buildMensProduct({
+    id: "prod-ice-blue-jacquard-blazer",
+    slug: "ice-blue-jacquard-blazer",
+    skuPrefix: "MSB-IBJ",
+    name: "Ice Blue Floral Jacquard Blazer",
+    shortDescription: "Satin peak-lapel evening blazer in silver floral jacquard.",
+    description:
+      "Statement single-breasted tuxedo blazer woven in pale ice-blue silk jacquard with silver botanical motifs, tone-on-tone satin peak lapels, and a decorative crest button.",
+    tags: ["suit", "blazer", "suits-blazers", "jacquard", "evening"],
+    priceMinor: 1499900,
+    compareAtPriceMinor: 1749900,
+    imageSrc:
+      "/media/studio/products/mens-wear/suits-blazers/ice-blue-jacquard-blazer.webp",
+    imageAlt: "Ice Blue Floral Jacquard Blazer front cutout",
+    colorId: "ice-blue",
+    colorLabel: "Ice Blue",
+    colorSwatch: "#b7ccd6",
+    craftNote: "Woven Floral Jacquard · Satin Peak Lapels",
+    fitNote: "Slim evening tailored fit · Single button closure",
+    fabric: "Silk-Blend Floral Jacquard",
+    detailLabel: "Lapel",
+    detailValue: "Ice-blue satin peak lapel",
+    isNew: true,
+    rating: 4.9,
+    reviewCount: 18,
+  }),
 
   // Kurta
   buildMensProduct({
@@ -226,6 +252,31 @@ export const mensWearExtraProducts: Product[] = [
     rating: 4.9,
     reviewCount: 27,
   }),
+  buildMensProduct({
+    id: "prod-champagne-zari-silk-kurta",
+    slug: "champagne-zari-silk-kurta",
+    skuPrefix: "MKR-CZS",
+    name: "Champagne Silk Zari-Placket Kurta",
+    shortDescription: "Raw silk festive kurta with antique-gold vertical zari border.",
+    description:
+      "Luminous champagne-ivory raw silk kurta accented with intricate antique-gold zari embroidery running cleanly down the collar, center front placket, and sleeve cuffs.",
+    tags: ["kurta", "ethnic", "silk", "zari", "festive"],
+    priceMinor: 679900,
+    imageSrc:
+      "/media/studio/products/mens-wear/kurta/champagne-zari-silk-kurta.webp",
+    imageAlt: "Champagne Silk Zari-Placket Kurta front cutout",
+    colorId: "champagne-silk",
+    colorLabel: "Champagne Ivory",
+    colorSwatch: "#dfd2b8",
+    craftNote: "Raw Mulberry Silk · Vertical Zari Embroidery",
+    fitNote: "Tailored straight silhouette with chest welt pocket",
+    fabric: "100% Raw Silk Slub",
+    detailLabel: "Work",
+    detailValue: "Antique-gold collar, placket & cuff border",
+    isNew: true,
+    rating: 4.9,
+    reviewCount: 23,
+  }),
 
   // Overshirts & Jackets
   buildMensProduct({
@@ -252,6 +303,32 @@ export const mensWearExtraProducts: Product[] = [
     isNew: true,
     rating: 4.8,
     reviewCount: 22,
+  }),
+  buildMensProduct({
+    id: "prod-plum-floral-embroidered-jacket",
+    slug: "plum-floral-embroidered-jacket",
+    skuPrefix: "MOJ-PFE",
+    name: "Plum Floral Embroidered Linen Jacket",
+    shortDescription: "Artisan open-front linen jacket with tie-dye lapel & florals.",
+    description:
+      "Deep plum-burgundy relaxed linen chore jacket elevated by painterly hand-dyed watercolor lapels and cuffs, contrast saddle-stitched patch pockets, and delicate floral embroidery.",
+    tags: ["overshirt", "jacket", "overshirts-jackets", "linen", "embroidered"],
+    priceMinor: 789900,
+    compareAtPriceMinor: 929900,
+    imageSrc:
+      "/media/studio/products/mens-wear/overshirts-jackets/plum-floral-embroidered-jacket.webp",
+    imageAlt: "Plum Floral Embroidered Linen Jacket front cutout",
+    colorId: "deep-plum",
+    colorLabel: "Deep Plum",
+    colorSwatch: "#4a2736",
+    craftNote: "Hand-Dyed Watercolor Lapel · Floral Embroidery",
+    fitNote: "Relaxed open-front layering fit",
+    fabric: "100% Heavyweight Artisan Linen",
+    detailLabel: "Detail",
+    detailValue: "Contrast saddle-stitch pockets & floral motif",
+    isNew: true,
+    rating: 4.9,
+    reviewCount: 17,
   }),
 
   // Hoodies & Sweatshirts
@@ -303,6 +380,31 @@ export const mensWearExtraProducts: Product[] = [
     detailValue: "Matte brushed full zipper",
     rating: 4.8,
     reviewCount: 20,
+  }),
+  buildMensProduct({
+    id: "prod-olive-charcoal-fleece-hoodie",
+    slug: "olive-charcoal-fleece-hoodie",
+    skuPrefix: "MHD-OCF",
+    name: "Olive Charcoal Drawstring Fleece Hoodie",
+    shortDescription: "Garment-washed brushed fleece pullover with kangaroo pocket.",
+    description:
+      "Soft brushed-back cotton fleece hoodie dyed in muted olive charcoal, built with a tonal drawstring hood, wide kangaroo pocket, and heavy ribbed cuffs and hem.",
+    tags: ["hoodie", "hoodies-sweatshirts", "fleece", "garment-dyed"],
+    priceMinor: 419900,
+    imageSrc:
+      "/media/studio/products/mens-wear/hoodies-sweatshirts/olive-charcoal-fleece-hoodie.webp",
+    imageAlt: "Olive Charcoal Drawstring Fleece Hoodie front cutout",
+    colorId: "olive-charcoal",
+    colorLabel: "Olive Charcoal",
+    colorSwatch: "#484a40",
+    craftNote: "Garment-Washed Fleece · Tonal Drawstrings",
+    fitNote: "Relaxed everyday pullover fit",
+    fabric: "100% Brushed Cotton Fleece",
+    detailLabel: "Pocket",
+    detailValue: "Classic front kangaroo pocket",
+    isNew: true,
+    rating: 4.8,
+    reviewCount: 25,
   }),
 
   // Pants & Trousers
