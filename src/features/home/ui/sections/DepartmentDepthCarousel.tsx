@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -20,7 +21,6 @@ import type { MainDepartment } from "@/data/departments/departments.data";
 import { DEFAULT_DEPARTMENT_INDEX } from "@/data/departments/departments.data";
 import type { DepartmentCarouselConfig } from "@/features/home/model/homepage.types";
 import { animationConfig } from "@/shared/animations/animation.config";
-import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { normalizeIndex } from "@/shared/lib/carousel";
 import { AppImage, AppLink, IconButton, MediaFrame } from "@/shared/ui";
@@ -50,14 +50,14 @@ interface CardVariantCustom {
   prefersReducedMotion: boolean;
 }
 
-function getTrackMetrics(
-  isWide: boolean,
-  isDesktop: boolean,
-  isTablet: boolean,
-): TrackMetrics {
-  if (isWide) {
+/**
+ * Computes mathematically non-overlapping slot spacing from actual measured
+ * stage width so cards never collapse on SSR/hydration or overlap on desktop.
+ */
+function getTrackMetricsFromWidth(stageWidth: number): TrackMetrics {
+  if (stageWidth >= 1400) {
     return {
-      slotGapX: 520,
+      slotGapX: Math.min(480, Math.round(stageWidth * 0.3)),
       exitDropY: 140,
       sideRotateYDeg: 9,
       exitTiltZDeg: 4,
@@ -65,9 +65,9 @@ function getTrackMetrics(
       sideOpacity: 1,
     };
   }
-  if (isDesktop) {
+  if (stageWidth >= 1024) {
     return {
-      slotGapX: 435,
+      slotGapX: Math.max(336, Math.round(stageWidth * 0.31)),
       exitDropY: 120,
       sideRotateYDeg: 8,
       exitTiltZDeg: 3.5,
@@ -75,9 +75,9 @@ function getTrackMetrics(
       sideOpacity: 1,
     };
   }
-  if (isTablet) {
+  if (stageWidth >= 768) {
     return {
-      slotGapX: 315,
+      slotGapX: Math.max(296, Math.round(stageWidth * 0.38)),
       exitDropY: 96,
       sideRotateYDeg: 7,
       exitTiltZDeg: 3,
@@ -86,7 +86,7 @@ function getTrackMetrics(
     };
   }
   return {
-    slotGapX: 205,
+    slotGapX: Math.max(185, Math.round(stageWidth * 0.52)),
     exitDropY: 64,
     sideRotateYDeg: 0,
     exitTiltZDeg: 2,
@@ -95,6 +95,10 @@ function getTrackMetrics(
   };
 }
 
+/**
+ * Pure transform/opacity pose (never puts zIndex inside Motion animate so
+ * stacking order switches instantaneously and can never invert).
+ */
 function getSlotPose(
   offset: number,
   metrics: TrackMetrics,
@@ -107,10 +111,12 @@ function getSlotPose(
 
   return {
     x: offset * metrics.slotGapX,
-    // Side cards stay vertically balanced like the reference; rise/set curve happens on entry/exit
     y: prefersReducedMotion ? 0 : isOffStage ? metrics.exitDropY : 0,
-    scale: isActive ? 1 : isOffStage ? metrics.sideScale * 0.92 : metrics.sideScale,
-    // Upright resting side cards with subtle inward perspective (no heavy Z-slant)
+    scale: isActive
+      ? 1
+      : isOffStage
+        ? metrics.sideScale * 0.92
+        : metrics.sideScale,
     rotateY:
       prefersReducedMotion || isActive
         ? 0
@@ -120,7 +126,6 @@ function getSlotPose(
         ? 0
         : direction * metrics.exitTiltZDeg,
     opacity: isOffStage ? 0 : isActive ? 1 : metrics.sideOpacity,
-    zIndex: isActive ? 20 : isOffStage ? 1 : 10,
   };
 }
 
@@ -141,29 +146,52 @@ const cardVariants = {
 
 /**
  * Homepage Monumental Depth Carousel showcasing the 3 core departments.
- * Cards slide linearly left/right (entering from the right edge and exiting
- * to the left edge on Next, and vice versa on Previous) — never passing behind
- * the center card.
+ * Preserves the exact circular conveyor animation (cards enter from the trailing
+ * edge rising up and exit off the leading edge dropping down, never passing
+ * behind the center card) while preventing overlap, z-index inversion, and
+ * hydration spacing jumps via ResizeObserver + non-animated stacking order.
  */
 export function DepartmentDepthCarousel({
   config,
   departments,
 }: DepartmentDepthCarouselProps) {
   const prefersReducedMotion = useReducedMotion();
-  const isWide = useMediaQuery("(min-width: 1400px)");
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const isTablet = useMediaQuery("(min-width: 768px)");
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const total = departments.length;
   const initialIndex =
     total > DEFAULT_DEPARTMENT_INDEX ? DEFAULT_DEPARTMENT_INDEX : 0;
 
-  // Unbounded step counter keeps slide direction consistent across wraparound
+  // Unbounded step counter preserves circular conveyor direction across wraparound
   const [stepIndex, setStepIndex] = useState(initialIndex);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [stageWidth, setStageWidth] = useState(1280);
   const suppressClickRef = useRef(false);
   const hasSteppedThisPanRef = useRef(false);
   const resetClickTimerRef = useRef<number | null>(null);
+
+  // Measure actual stage width synchronously (safe fallback for non-ResizeObserver environments)
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const nextWidth = Math.round(el.getBoundingClientRect().width);
+      if (nextWidth > 0) {
+        setStageWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+      }
+    };
+
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const clearResetClickTimer = useCallback(() => {
     if (resetClickTimerRef.current !== null) {
@@ -174,7 +202,7 @@ export function DepartmentDepthCarousel({
 
   useEffect(() => clearResetClickTimer, [clearResetClickTimer]);
 
-  // Bounded live follow offset — track container itself never moves off-screen
+  // Bounded live drag follow offset — track container never drifts off-screen
   const rawDragX = useMotionValue(0);
   const dragFollowX = useSpring(
     rawDragX,
@@ -189,11 +217,17 @@ export function DepartmentDepthCarousel({
   const step = useCallback(
     (delta: number) => {
       if (total <= 1) return;
+      rawDragX.set(0);
       setSlideDir(delta >= 0 ? 1 : -1);
       setStepIndex((prev) => prev + delta);
     },
-    [total],
+    [rawDragX, total],
   );
+
+  const resetDrag = useCallback(() => {
+    rawDragX.set(0);
+    hasSteppedThisPanRef.current = false;
+  }, [rawDragX]);
 
   const handlePanStart = useCallback(() => {
     clearResetClickTimer();
@@ -218,21 +252,17 @@ export function DepartmentDepthCarousel({
 
       if (hasSteppedThisPanRef.current) return;
 
-      // Clamp live drag follow so cards never fly off under the edge arrows
       const clamped = Math.max(
         -dragMaxFollowPx,
         Math.min(dragMaxFollowPx, info.offset.x * dragFollowFactor),
       );
       rawDragX.set(clamped);
 
-      // Advance smoothly once user pulls past threshold — no waiting for release
       if (info.offset.x <= -dragThresholdPx) {
         hasSteppedThisPanRef.current = true;
-        rawDragX.set(0);
         step(1);
       } else if (info.offset.x >= dragThresholdPx) {
         hasSteppedThisPanRef.current = true;
-        rawDragX.set(0);
         step(-1);
       }
     },
@@ -242,7 +272,6 @@ export function DepartmentDepthCarousel({
   const handlePanEnd = useCallback(
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       const { dragVelocityThreshold } = animationConfig.departmentCarousel;
-      rawDragX.set(0);
 
       if (!hasSteppedThisPanRef.current && total > 1) {
         if (info.velocity.x <= -dragVelocityThreshold) {
@@ -254,7 +283,7 @@ export function DepartmentDepthCarousel({
         }
       }
 
-      hasSteppedThisPanRef.current = false;
+      resetDrag();
       clearResetClickTimer();
       if (suppressClickRef.current) {
         resetClickTimerRef.current = window.setTimeout(() => {
@@ -263,7 +292,7 @@ export function DepartmentDepthCarousel({
         }, 0);
       }
     },
-    [clearResetClickTimer, rawDragX, step, total],
+    [clearResetClickTimer, resetDrag, step, total],
   );
 
   const handleClickCapture = useCallback(
@@ -291,7 +320,7 @@ export function DepartmentDepthCarousel({
 
   if (!activeDepartment) return null;
 
-  const metrics = getTrackMetrics(isWide, isDesktop, isTablet);
+  const metrics = getTrackMetricsFromWidth(stageWidth);
 
   const slideTransition = prefersReducedMotion
     ? { duration: animationConfig.departmentCarousel.reducedDuration }
@@ -343,7 +372,7 @@ export function DepartmentDepthCarousel({
         aria-label="Core departments"
         className="relative mx-auto mt-6 flex w-full max-w-[1600px] shrink-0 items-center justify-center pt-10 sm:mt-8 sm:pt-14 lg:pt-16"
       >
-        {/* Editorial watermark anchored in the upper band so MEN'S / WOMEN'S / KIDS' stay readable */}
+        {/* Editorial watermark anchored in the upper band */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 z-0 flex justify-center overflow-hidden select-none"
@@ -373,11 +402,13 @@ export function DepartmentDepthCarousel({
           </IconButton>
         )}
 
-        {/* Stationary gesture track — prevents container from flying off-screen */}
+        {/* Stationary gesture track */}
         <motion.div
+          ref={stageRef}
           onPanStart={handlePanStart}
           onPan={handlePan}
           onPanEnd={handlePanEnd}
+          onPointerCancel={resetDrag}
           onClickCapture={handleClickCapture}
           onDragStartCapture={(event) => event.preventDefault()}
           className="relative flex h-[470px] w-full touch-pan-y cursor-grab items-center justify-center overflow-hidden select-none active:cursor-grabbing sm:h-[515px] lg:h-[545px]"
@@ -390,46 +421,100 @@ export function DepartmentDepthCarousel({
               initial={false}
               custom={{ entryOffset, exitOffset, metrics, prefersReducedMotion }}
             >
-            {VISIBLE_OFFSETS.map((offset) => {
-              const virtualIndex = stepIndex + offset;
-              const deptIndex = normalizeIndex(virtualIndex, total);
-              const department = departments[deptIndex];
-              if (!department) return null;
+              {VISIBLE_OFFSETS.map((offset) => {
+                const virtualIndex = stepIndex + offset;
+                const deptIndex = normalizeIndex(virtualIndex, total);
+                const department = departments[deptIndex];
+                if (!department) return null;
 
-              const isActive = offset === 0;
-              const targetPose = getSlotPose(
-                offset,
-                metrics,
-                prefersReducedMotion,
-              );
+                const isActive = offset === 0;
+                const targetPose = getSlotPose(
+                  offset,
+                  metrics,
+                  prefersReducedMotion,
+                );
+                // Deterministic non-animated stacking order (no preserve-3d Z-fighting)
+                const staticZIndex = isActive ? 20 : 10;
 
-              return (
-                <motion.article
-                  key={virtualIndex}
-                  aria-hidden={!isActive}
-                  variants={cardVariants}
-                  custom={{
-                    entryOffset,
-                    exitOffset,
-                    metrics,
-                    prefersReducedMotion,
-                  }}
-                  initial="enter"
-                  animate={targetPose}
-                  exit="exit"
-                  transition={slideTransition}
-                  style={{
-                    zIndex: targetPose.zIndex,
-                    transformStyle: "preserve-3d",
-                  }}
-                  className="absolute w-[240px] origin-center sm:w-[276px] lg:w-[300px] xl:w-[320px]"
-                >
-                  {isActive ? (
-                    <div className="overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated p-2 shadow-2xl shadow-fg/12 transition-colors">
-                      <AppLink
-                        href={department.href}
-                        draggable={false}
-                        className="group block rounded-xl select-none"
+                return (
+                  <motion.article
+                    key={virtualIndex}
+                    aria-hidden={!isActive}
+                    variants={cardVariants}
+                    custom={{
+                      entryOffset,
+                      exitOffset,
+                      metrics,
+                      prefersReducedMotion,
+                    }}
+                    initial="enter"
+                    animate={targetPose}
+                    exit="exit"
+                    transition={slideTransition}
+                    style={{ zIndex: staticZIndex }}
+                    className="absolute w-[240px] origin-center sm:w-[276px] lg:w-[300px] xl:w-[320px]"
+                  >
+                    {isActive ? (
+                      <div className="overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated p-2 shadow-2xl shadow-fg/12 transition-colors">
+                        <AppLink
+                          href={department.href}
+                          draggable={false}
+                          className="group block rounded-xl select-none"
+                        >
+                          <MediaFrame
+                            ratio="3/4"
+                            className="rounded-xl bg-surface"
+                          >
+                            <AppImage
+                              src={department.imageSrc}
+                              alt={department.imageAlt}
+                              fill
+                              sizes={DEPARTMENT_CARD_SIZES}
+                              className="object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.03]"
+                            />
+                          </MediaFrame>
+                        </AppLink>
+
+                        <motion.div
+                          key={`${department.id}-meta`}
+                          initial={{
+                            opacity: 0,
+                            y: prefersReducedMotion ? 0 : 8,
+                          }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={copyTransition}
+                          className="px-3 pt-4 pb-3 text-center"
+                        >
+                          <h3 className="font-serif text-xl font-medium tracking-tight text-fg sm:text-2xl">
+                            {department.name}
+                          </h3>
+                          <p className="mt-1.5 font-mono text-[9px] tracking-[0.16em] text-fg-muted uppercase">
+                            {department.subCategoriesLabel}
+                          </p>
+                          <AppLink
+                            href={department.href}
+                            draggable={false}
+                            className="group/cta mt-3.5 inline-flex items-center gap-1.5 rounded-pill text-xs font-medium tracking-wide text-fg transition-colors select-none hover:text-fg-muted"
+                          >
+                            <span>
+                              {department.available
+                                ? "Explore Department"
+                                : "Preview Department"}
+                            </span>
+                            <ArrowRight
+                              className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/cta:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </AppLink>
+                        </motion.div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => step(offset)}
+                        aria-label={`View ${department.name}`}
+                        className="group block w-full cursor-pointer overflow-hidden rounded-2xl border border-border bg-surface-elevated p-2 text-center shadow-lg shadow-fg/5 transition-colors hover:border-border-strong"
                       >
                         <MediaFrame
                           ratio="3/4"
@@ -440,69 +525,17 @@ export function DepartmentDepthCarousel({
                             alt={department.imageAlt}
                             fill
                             sizes={DEPARTMENT_CARD_SIZES}
-                            className="object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.03]"
+                            className="object-cover object-top"
                           />
                         </MediaFrame>
-                      </AppLink>
-
-                      <motion.div
-                        key={`${department.id}-meta`}
-                        initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={copyTransition}
-                        className="px-3 pt-4 pb-3 text-center"
-                      >
-                        <h3 className="font-serif text-xl font-medium tracking-tight text-fg sm:text-2xl">
+                        <p className="py-3 font-serif text-lg font-medium tracking-tight text-fg sm:text-xl">
                           {department.name}
-                        </h3>
-                        <p className="mt-1.5 font-mono text-[9px] tracking-[0.16em] text-fg-muted uppercase">
-                          {department.subCategoriesLabel}
                         </p>
-                        <AppLink
-                          href={department.href}
-                          draggable={false}
-                          className="group/cta mt-3.5 inline-flex items-center gap-1.5 rounded-pill text-xs font-medium tracking-wide text-fg transition-colors select-none hover:text-fg-muted"
-                        >
-                          <span>
-                            {department.available
-                              ? "Explore Department"
-                              : "Preview Department"}
-                          </span>
-                          <ArrowRight
-                            className="h-3.5 w-3.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/cta:translate-x-0.5"
-                            aria-hidden="true"
-                          />
-                        </AppLink>
-                      </motion.div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      onClick={() => step(offset)}
-                      aria-label={`View ${department.name}`}
-                      className="group block w-full cursor-pointer overflow-hidden rounded-2xl border border-border bg-surface-elevated p-2 text-center shadow-lg shadow-fg/5 transition-colors hover:border-border-strong"
-                    >
-                      <MediaFrame
-                        ratio="3/4"
-                        className="rounded-xl bg-surface"
-                      >
-                        <AppImage
-                          src={department.imageSrc}
-                          alt={department.imageAlt}
-                          fill
-                          sizes={DEPARTMENT_CARD_SIZES}
-                          className="object-cover object-top"
-                        />
-                      </MediaFrame>
-                      <p className="py-3 font-serif text-lg font-medium tracking-tight text-fg sm:text-xl">
-                        {department.name}
-                      </p>
-                    </button>
-                  )}
-                </motion.article>
-              );
-            })}
+                      </button>
+                    )}
+                  </motion.article>
+                );
+              })}
             </AnimatePresence>
           </motion.div>
         </motion.div>
