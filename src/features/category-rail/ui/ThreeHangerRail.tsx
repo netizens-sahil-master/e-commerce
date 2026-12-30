@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CategoryRailItem } from "@/data/categories/category-rail.data";
 import { animationConfig } from "@/shared/animations";
+import { getDeviceRenderTier } from "@/shared/lib/device-tier";
 import { HangerRailStageSkeleton } from "./CategoryRailSkeleton";
 import {
   attachClothFlutterShader,
@@ -18,7 +19,6 @@ import {
 import {
   createLinenBumpTexture,
   getCachedGlbTemplate,
-  getDeviceRenderTier,
 } from "../lib/three-garment.utils";
 
 export interface ThreeHangerRailProps {
