@@ -193,24 +193,36 @@ const MENS_WEAR_RAIL_ITEM_IDS: Record<string, readonly string[]> = {
     "cloth-suit-green",
     "cloth-suit-white",
     "prod-charcoal-merino-blazer",
+    "prod-ice-blue-jacquard-blazer",
   ],
   kurta: [
     "cloth-kurta-designer",
     "prod-sage-linen-kurta",
     "prod-navy-silk-kurta",
+    "prod-champagne-zari-silk-kurta",
   ],
   "overshirts-jackets": [
     "cloth-woolen-jacket",
     "cloth-3d-product1",
     "prod-olive-chore-overshirt",
+    "prod-plum-floral-embroidered-jacket",
   ],
   "hoodies-sweatshirts": [
     "cloth-hoodie",
     "prod-charcoal-terry-hoodie",
     "prod-navy-zip-hoodie",
+    "prod-olive-charcoal-fleece-hoodie",
   ],
-  "pants-trousers": ["prod-oat-pleated-linen-trouser"],
-  sherwani: ["prod-champagne-brocade-sherwani"],
+  "pants-trousers": [
+    "prod-oat-pleated-linen-trouser",
+    "prod-charcoal-wool-trouser",
+    "prod-raw-indigo-selvedge-denim",
+  ],
+  sherwani: [
+    "prod-champagne-brocade-sherwani",
+    "prod-emerald-velvet-sherwani",
+    "prod-ivory-raw-silk-sherwani",
+  ],
 };
 
 const MENS_WEAR_EXTRA_GARMENT_TYPES: Record<string, CategoryGarmentType> = {
@@ -220,12 +232,18 @@ const MENS_WEAR_EXTRA_GARMENT_TYPES: Record<string, CategoryGarmentType> = {
   "prod-slate-boxy-tee": "tshirt",
   "prod-sand-pocket-tee": "tshirt",
   "prod-charcoal-merino-blazer": "suit",
+  "prod-ice-blue-jacquard-blazer": "suit",
   "prod-sage-linen-kurta": "kurta",
   "prod-navy-silk-kurta": "kurta",
+  "prod-champagne-zari-silk-kurta": "kurta",
   "prod-olive-chore-overshirt": "jacket",
+  "prod-plum-floral-embroidered-jacket": "jacket",
   "prod-charcoal-terry-hoodie": "hoodie",
   "prod-navy-zip-hoodie": "hoodie",
+  "prod-olive-charcoal-fleece-hoodie": "hoodie",
   "prod-champagne-brocade-sherwani": "kurta",
+  "prod-emerald-velvet-sherwani": "kurta",
+  "prod-ivory-raw-silk-sherwani": "kurta",
 };
 
 function productToRailItem(
@@ -309,7 +327,10 @@ export function getMensWearRailBySlug(
 }
 
 const WOMENS_WEAR_RAIL_ITEM_IDS: Record<string, readonly string[]> = {
-  "festive-coord-sets": ["prod-mustard-mirror-coord"],
+  "festive-coord-sets": [
+    "prod-mustard-mirror-coord",
+    "prod-emerald-bandhani-coord",
+  ],
   "maxi-dresses": [
     "prod-coral-eyelet-maxi-dress",
     "prod-indigo-blockprint-maxi",
@@ -326,8 +347,14 @@ const WOMENS_WEAR_RAIL_ITEM_IDS: Record<string, readonly string[]> = {
     "prod-camel-tailored-blazer-suit",
     "prod-charcoal-pinstripe-suit",
   ],
-  "coats-knitwear": ["prod-burgundy-belted-wool-coat"],
-  "indo-western": ["prod-navy-embroidered-cape-set"],
+  "coats-knitwear": [
+    "prod-burgundy-belted-wool-coat",
+    "prod-camel-ribbed-cashmere-cardigan",
+  ],
+  "indo-western": [
+    "prod-navy-embroidered-cape-set",
+    "prod-ivory-gold-dhoti-cape-set",
+  ],
 };
 
 const WOMENS_WEAR_RAIL_ITEM_BY_ID: ReadonlyMap<string, CategoryRailItem> =

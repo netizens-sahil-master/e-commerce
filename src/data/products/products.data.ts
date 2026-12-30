@@ -48,13 +48,6 @@ const rawProducts: Product[] = [
         width: 800,
         height: 1000,
       },
-      {
-        id: "overshirt-video",
-        type: "video",
-        src: "/media/studio/products/linen-overshirt/showcase.mp4",
-        poster: "/media/studio/products/linen-overshirt/poster.webp",
-        alt: "Relaxed Linen Overshirt movement showcase",
-      },
     ],
     optionGroups: [
       {

@@ -50,6 +50,33 @@ export const womensWearExtraProducts: Product[] = [
     rating: 4.9,
     reviewCount: 28,
   }),
+  buildWomensProduct({
+    id: "prod-emerald-bandhani-coord",
+    slug: "emerald-bandhani-coord",
+    skuPrefix: "WFC-EBC",
+    name: "Emerald Silk Bandhani Co-ord Set",
+    shortDescription:
+      "Zari-bordered peplum jacket paired with pleated wide-leg silk palazzos.",
+    description:
+      "Rich emerald green pure silk festive two-piece set decorated with delicate gold bandhani micro-dot motifs, antique-gold zari floral borders along the neckline, cuffs, and peplum hem, and sweeping wide-leg palazzos.",
+    tags: ["festive", "coord", "festive-coord-sets", "bandhani", "silk"],
+    priceMinor: 829900,
+    compareAtPriceMinor: 969900,
+    imageSrc:
+      "/media/studio/products/womens-wear/festive-coord-sets/emerald-bandhani-coord.webp",
+    imageAlt: "Emerald Silk Bandhani Co-ord Set front cutout",
+    colorId: "emerald-green",
+    colorLabel: "Emerald Green",
+    colorSwatch: "#0f6348",
+    craftNote: "Gold Bandhani Weave · Antique Zari Borders",
+    fitNote: "Tailored peplum waist · Flowing wide-leg palazzo",
+    fabric: "100% Pure Mulberry Silk",
+    detailLabel: "Border",
+    detailValue: "Antique-gold floral zari trim",
+    isNew: true,
+    rating: 4.9,
+    reviewCount: 23,
+  }),
 
   // Maxi Dresses
   buildWomensProduct({
@@ -301,6 +328,33 @@ export const womensWearExtraProducts: Product[] = [
     rating: 5.0,
     reviewCount: 29,
   }),
+  buildWomensProduct({
+    id: "prod-camel-ribbed-cashmere-cardigan",
+    slug: "camel-ribbed-cashmere-cardigan",
+    skuPrefix: "WCK-CRC",
+    name: "Camel Cashmere Cable-Knit Coatigan",
+    shortDescription:
+      "Longline shawl-collar cashmere coatigan with knotted waist tie.",
+    description:
+      "Plush warm camel coatigan knitted in a chunky vertical rib and cable-knit pattern from pure cashmere-wool. Finished with a cozy shawl collar, deep patch pockets, ribbed cuffs, and a matching knitted tie belt.",
+    tags: ["coat", "knitwear", "cardigan", "coats-knitwear", "cashmere"],
+    priceMinor: 1049900,
+    compareAtPriceMinor: 1249900,
+    imageSrc:
+      "/media/studio/products/womens-wear/coats-knitwear/camel-ribbed-cashmere-cardigan.webp",
+    imageAlt: "Camel Cashmere Cable-Knit Coatigan front cutout",
+    colorId: "warm-camel",
+    colorLabel: "Warm Camel",
+    colorSwatch: "#b89670",
+    craftNote: "Cable-Knit Cashmere · Self-Tie Waist Belt",
+    fitNote: "Relaxed mid-calf layering silhouette",
+    fabric: "100% Cashmere-Wool Blend",
+    detailLabel: "Knit",
+    detailValue: "Chunky vertical rib & cable stitch",
+    isNew: true,
+    rating: 4.9,
+    reviewCount: 26,
+  }),
 
   // Indo-Western Capes
   buildWomensProduct({
@@ -329,6 +383,33 @@ export const womensWearExtraProducts: Product[] = [
     isNew: true,
     rating: 4.9,
     reviewCount: 21,
+  }),
+  buildWomensProduct({
+    id: "prod-ivory-gold-dhoti-cape-set",
+    slug: "ivory-gold-dhoti-cape-set",
+    skuPrefix: "WIW-IGD",
+    name: "Ivory & Gold Draped Dhoti Cape Set",
+    shortDescription:
+      "Zari embroidered bustier, draped silk dhoti pants & sheer cape.",
+    description:
+      "Sculptural warm ivory Indo-Western three-piece set combining a sweetheart zari-embroidered bustier with fluid high-waisted draped silk dhoti trousers and a floor-grazing sheer georgette chiffon cape edged in antique gold.",
+    tags: ["indo-western", "cape", "dhoti", "festive", "wedding"],
+    priceMinor: 1249900,
+    compareAtPriceMinor: 1449900,
+    imageSrc:
+      "/media/studio/products/womens-wear/indo-western/ivory-gold-dhoti-cape-set.webp",
+    imageAlt: "Ivory & Gold Draped Dhoti Cape Set front cutout",
+    colorId: "ivory-gold",
+    colorLabel: "Warm Ivory & Gold",
+    colorSwatch: "#e8e0d0",
+    craftNote: "Hand Zari Embroidery · Draped Silk Dhoti",
+    fitNote: "Fitted bustier with fluid ankle-length draped pants",
+    fabric: "Pure Silk & Sheer Georgette Chiffon",
+    detailLabel: "Pieces",
+    detailValue: "3-piece bustier, dhoti trouser & sheer cape",
+    isNew: true,
+    rating: 5.0,
+    reviewCount: 19,
   }),
 ];
 

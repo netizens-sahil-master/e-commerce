@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",
-    "@types/three": "^0.187.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.93.0",
     "motion": "^15.0.3",
@@ -31,6 +30,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
