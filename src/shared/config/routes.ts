@@ -8,6 +8,7 @@ export const ROUTES = {
   featured: "/#featured",
   cart: "/cart",
   checkout: "/checkout",
+  inquiry: "/inquiry",
   mensWear: "/mens-wear",
   mensWearCategory: (slug: string) => `/mens-wear/${slug}`,
   womensWear: "/womens-wear",
