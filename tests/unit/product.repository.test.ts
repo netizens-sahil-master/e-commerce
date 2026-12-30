@@ -16,17 +16,18 @@ describe("product.repository", () => {
     const products = getAllProducts();
     const categories = getAllCategories();
 
-    expect(products.length).toBe(34);
+    expect(products.length).toBe(42);
     expect(categories.length).toBe(6);
     expect(getCategoryBySlug("bags")?.name).toBe("Bags & Carry");
     expect(getCategoryBySlug("mens-wear")?.name).toBe("Men's Wear");
   });
 
   it("filters by category and returns related products", () => {
-    expect(getProductsByCategory("all").length).toBe(34);
+    expect(getProductsByCategory("all").length).toBe(42);
     expect(getProductsByCategory("bags").length).toBe(1);
     expect(getProductsByCategory("mens-wear").length).toBe(22);
     expect(getProductsByCategory("womens-wear").length).toBe(11);
+    expect(getProductsByCategory("watches").length).toBe(8);
     expect(getFeaturedProducts().length).toBeGreaterThanOrEqual(3);
 
     const overshirt = getProductBySlug("linen-overshirt")!;
