@@ -190,6 +190,8 @@ export const mensWearExtraProducts: Product[] = [
     imageSrc:
       "/media/studio/products/mens-wear/suits-blazers/ice-blue-jacquard-blazer.webp",
     imageAlt: "Ice Blue Floral Jacquard Blazer front cutout",
+    mediaWidth: 730,
+    mediaHeight: 986,
     colorId: "ice-blue",
     colorLabel: "Ice Blue",
     colorSwatch: "#b7ccd6",
@@ -265,6 +267,8 @@ export const mensWearExtraProducts: Product[] = [
     imageSrc:
       "/media/studio/products/mens-wear/kurta/champagne-zari-silk-kurta.webp",
     imageAlt: "Champagne Silk Zari-Placket Kurta front cutout",
+    mediaWidth: 451,
+    mediaHeight: 894,
     colorId: "champagne-silk",
     colorLabel: "Champagne Ivory",
     colorSwatch: "#dfd2b8",
@@ -318,6 +322,8 @@ export const mensWearExtraProducts: Product[] = [
     imageSrc:
       "/media/studio/products/mens-wear/overshirts-jackets/plum-floral-embroidered-jacket.webp",
     imageAlt: "Plum Floral Embroidered Linen Jacket front cutout",
+    mediaWidth: 759,
+    mediaHeight: 888,
     colorId: "deep-plum",
     colorLabel: "Deep Plum",
     colorSwatch: "#4a2736",
@@ -394,6 +400,8 @@ export const mensWearExtraProducts: Product[] = [
     imageSrc:
       "/media/studio/products/mens-wear/hoodies-sweatshirts/olive-charcoal-fleece-hoodie.webp",
     imageAlt: "Olive Charcoal Drawstring Fleece Hoodie front cutout",
+    mediaWidth: 615,
+    mediaHeight: 884,
     colorId: "olive-charcoal",
     colorLabel: "Olive Charcoal",
     colorSwatch: "#484a40",

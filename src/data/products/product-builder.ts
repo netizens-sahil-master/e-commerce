@@ -30,6 +30,9 @@ export interface StudioProductSeed {
   reviewCount: number;
   /** Optional per-product sizing override (e.g. trousers, sarees, footwear, kids). */
   sizes?: ProductSizeOption[];
+  /** Optional per-product media dimension overrides when an image differs from defaults. */
+  mediaWidth?: number;
+  mediaHeight?: number;
   /** Optional per-product care note override. */
   careNote?: string;
 }
@@ -86,8 +89,8 @@ export function createStudioProductBuilder(
           type: "image",
           src: seed.imageSrc,
           alt: seed.imageAlt,
-          width: defaults.mediaWidth,
-          height: defaults.mediaHeight,
+          width: seed.mediaWidth ?? defaults.mediaWidth,
+          height: seed.mediaHeight ?? defaults.mediaHeight,
         },
       ],
       optionGroups: [
