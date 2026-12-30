@@ -3,33 +3,40 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import * as THREE from "three";
-import type { WatchShowcaseMeta } from "@/data/products/watches-products.data";
-import type { Product } from "@/entities/product/model/product.types";
 import { getDeviceRenderTier } from "@/shared/lib/device-tier";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import {
-  createLeatherTextures,
-  createLidTopTexture,
-  createSoftShadowTexture,
-  createSuedeTextures,
-} from "../lib/watch-box-textures";
+  easeInOutCubic,
+  easeOutCubic,
+  getCameraEndY,
+  getCameraEndZ,
+  getCameraStartY,
+  getLidFadeOpacity,
+  interpolateCameraArc,
+  MAX_FRAME_DELTA_SEC,
+  QUICK_UNBOX_TIMELINE,
+  REVEAL_CLIP_CLOSED_MARGIN,
+  REVEAL_CLIP_OPEN_CONSTANT,
+  REVEAL_CLIP_SLIDE_MARGIN,
+  RIG_SETTLE_EPSILON,
+  RIG_SMOOTH_RATE,
+  SLEEVE_W,
+  SLOT_RIG_POSE,
+  syncRevealClipPlane,
+  UNBOX_TIMELINE,
+  UNBOX_TOTAL_SEC,
+} from "../lib/watch-box-constants";
+import { addWatchBoxLights, createWatchBoxFrame } from "../lib/watch-box-scene";
+import type { WatchBoxFrame } from "../lib/watch-box-scene";
+import { populateWatchSlots } from "../lib/watch-box-slots";
+import type { SlotRig, WatchSlotEntry } from "../lib/watch-box-slots";
 import {
-  createRecoloredWatchBaseColorTexture,
   DEFAULT_WATCH_GLB_SRC,
   getCachedWatchGlbTemplate,
 } from "../lib/watch-glb.utils";
-import {
-  createSharedWatchDialGeometries,
-  createWatchDialAssembly,
-  disposeSharedWatchDialGeometries,
-} from "../lib/watch-dial.utils";
-import type { SharedWatchDialGeometries } from "../lib/watch-dial.utils";
 import { WatchBoxSkeleton } from "./WatchBoxSkeleton";
 
-export interface WatchSlotEntry {
-  product: Product;
-  meta: WatchShowcaseMeta;
-}
+export type { WatchSlotEntry };
 
 export interface ThreeWatchDisplayBoxProps {
   entries: WatchSlotEntry[];
@@ -41,221 +48,16 @@ export interface ThreeWatchDisplayBoxProps {
   onAnimatingChange?: (animating: boolean) => void;
 }
 
-interface SlotRig {
-  productId: string;
-  itemGroup: THREE.Group;
-  modelGroup: THREE.Group;
-  shadowMesh: THREE.Mesh;
-  baseY: number;
-  baseZ: number;
-  restRotX: number;
-  focusRotY: number;
-  currentLift: number;
-  currentZ: number;
-  currentRotX: number;
-  currentRotY: number;
-  currentScale: number;
-}
-
 interface SharedBoxScene {
-  slotsGroup: THREE.Group;
+  frame: WatchBoxFrame;
   rigs: SlotRig[];
   hitTargets: THREE.Object3D[];
   revealClipPlane: THREE.Plane;
-  boxGroup: THREE.Group;
-  sleeveGroup: THREE.Group;
-  sleeveW: number;
   camera: THREE.PerspectiveCamera;
   container: HTMLDivElement;
-  getEndY: (w: number) => number;
-  getEndZ: (w: number) => number;
-  sharedGeos: {
-    dividerGeo: THREE.BoxGeometry;
-    outerSideBolsterGeo: THREE.ExtrudeGeometry;
-    endLipGeo: THREE.ExtrudeGeometry;
-    cavityFloorGeo: THREE.ExtrudeGeometry;
-    innerCushionGeo: THREE.ExtrudeGeometry;
-    watchShadowGeo: THREE.PlaneGeometry;
-    hitGeo: THREE.BoxGeometry;
-  };
-  dialGeos: SharedWatchDialGeometries;
-  sharedMats: {
-    suedeMat: THREE.MeshStandardMaterial;
-    bolsterMat: THREE.MeshStandardMaterial;
-    recessMat: THREE.MeshStandardMaterial;
-    watchShadowMat: THREE.MeshBasicMaterial;
-    hitMat: THREE.MeshBasicMaterial;
-  };
   resetHover: () => void;
   requestRender: () => void;
   compileScene: () => void;
-}
-
-const BOX_MAX_SLOTS = 4;
-const SLOT_WIDTH = 2.02;
-const SLOT_GAP = 0.22;
-const TRAY_DEPTH = 3.04;
-const WALL_THICK = 0.28;
-const WALL_H = 0.8;
-const TRAY_INNER_W =
-  BOX_MAX_SLOTS * SLOT_WIDTH + (BOX_MAX_SLOTS - 1) * SLOT_GAP + 0.56;
-const OUTER_W = TRAY_INNER_W + WALL_THICK * 2;
-const OUTER_D = TRAY_DEPTH + WALL_THICK * 2;
-const SLEEVE_W = OUTER_W + 0.14;
-const UNBOX_TIMELINE = {
-  /** Max time to hold the closed lid while initial watch GLB/textures attach & compile. */
-  maxWarmupWaitSec: 2.2,
-  /** Brief top-view beat showing the embossed OMNI lid. */
-  topHoldEndSec: 0.25,
-  /** Camera arc from flat top view into the angled reveal view. */
-  topTiltEndSec: 1.25,
-  topTiltDurationSec: 1.0,
-  /** Leather sleeve slide-out window and duration (gently overlaps end of tilt). */
-  sleeveStartSec: 1.18,
-  sleevePhaseEndSec: 2.73,
-  sleeveSlideDurationSec: 1.55,
-  /** Smooth settle starts as sleeve finishes clearing (no dead pause/snap). */
-  finalTiltStartSec: 2.6,
-  finalTiltDurationSec: 1.25,
-  /** Unlock hover/active tilt just as the camera settles. */
-  interactiveReadySec: 3.7,
-  totalSec: 3.9,
-} as const;
-const UNBOX_TOTAL_SEC = UNBOX_TIMELINE.totalSec;
-
-const LID_FADE_START_PROGRESS = 0.78;
-const REVEAL_CLIP_CLOSED_MARGIN = 0.5;
-const REVEAL_CLIP_SLIDE_MARGIN = 0.05;
-const REVEAL_CLIP_OPEN_CONSTANT = 100;
-
-function getLidFadeOpacity(slideProgress: number): number {
-  if (slideProgress <= LID_FADE_START_PROGRESS) return 1;
-  return Math.max(
-    0,
-    1 -
-      (slideProgress - LID_FADE_START_PROGRESS) /
-        (1 - LID_FADE_START_PROGRESS),
-  );
-}
-
-/**
- * Aligns the world-space clipping plane (`normal = (-1, 0, 0)`, visible where
- * `worldX <= constant`) with the moving sleeve's left edge.
- *
- * Must include `boxGroup.position.x`: when sliding in from the left on PREV,
- * omitting the box offset leaves leftmost watches in the unclipped half-space
- * and lets them poke through the closed leather lid.
- */
-function syncRevealClipPlane(
-  plane: THREE.Plane,
-  boxWorldX: number,
-  sleeveLocalX: number,
-  sleeveWidth: number,
-  margin: number,
-): void {
-  plane.constant = boxWorldX + sleeveLocalX - sleeveWidth / 2 - margin;
-}
-
-/** Shortened closed-box glide + sleeve reveal used on PREV / NEXT batch swaps. */
-const QUICK_UNBOX_TIMELINE = {
-  /** Horizontal starting offset for the incoming closed box. */
-  slideStartOffsetX: 4.2,
-  /** Phase 1: closed box glides smoothly into center at hero angle. */
-  boxSlideInEndSec: 0.42,
-  /** Phase 2: leather sleeve slides open to reveal the new batch. */
-  sleeveSlideDurationSec: 1.3,
-  sleevePhaseEndSec: 1.72,
-  /** Unlock hover/active tilt slightly before full settle. */
-  interactiveReadySec: 1.65,
-  totalSec: 1.85,
-} as const;
-const MAX_FRAME_DELTA_SEC = 0.05;
-const RIG_SMOOTH_RATE = 7.0;
-const RIG_SETTLE_EPSILON = 0.0008;
-
-const SLOT_RIG_POSE = {
-  baseY: 0.42,
-  baseZ: 0.16,
-  restRotX: -0.68,
-  hoverRotX: -0.44,
-  activeRotX: -0.34,
-  hoverLift: 0.12,
-  activeLift: 0.18,
-  hoverZ: 0.08,
-  activeZ: 0.12,
-  restScale: 0.88,
-  hoverScale: 0.92,
-  activeScale: 0.95,
-  hoverFocusYawFactor: 0.6,
-  maxFocusYaw: 0.18,
-  focusYawPerUnitX: 0.06,
-  minShadowScale: 0.78,
-  shadowLiftShrink: 0.65,
-} as const;
-
-function easeInOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
-}
-
-function easeOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 3);
-}
-
-/**
- * Interpolates camera Y/Z along a smooth polar orbital arc around (0, 0, 0)
- * instead of a straight chord lerp, preventing awkward zoom-in/out while tilting.
- */
-function interpolateCameraArc(
-  fromY: number,
-  fromZ: number,
-  toY: number,
-  toZ: number,
-  t: number,
-): { y: number; z: number } {
-  const rFrom = Math.hypot(fromY, fromZ);
-  const rTo = Math.hypot(toY, toZ);
-  const angleFrom = Math.atan2(fromZ, fromY);
-  const angleTo = Math.atan2(toZ, toY);
-  const r = rFrom + (rTo - rFrom) * t;
-  const angle = angleFrom + (angleTo - angleFrom) * t;
-  return {
-    y: r * Math.cos(angle),
-    z: r * Math.sin(angle),
-  };
-}
-
-function createRoundedBoxGeometry(
-  width: number,
-  height: number,
-  depth: number,
-  radius: number,
-): THREE.ExtrudeGeometry {
-  const hw = Math.max(0.05, width / 2 - radius);
-  const hd = Math.max(0.05, depth / 2 - radius);
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw, -hd - radius);
-  shape.lineTo(hw, -hd - radius);
-  shape.quadraticCurveTo(hw + radius, -hd - radius, hw + radius, -hd);
-  shape.lineTo(hw + radius, hd);
-  shape.quadraticCurveTo(hw + radius, hd + radius, hw, hd + radius);
-  shape.lineTo(-hw, hd + radius);
-  shape.quadraticCurveTo(-hw - radius, hd + radius, -hw - radius, hd);
-  shape.lineTo(-hw - radius, -hd);
-  shape.quadraticCurveTo(-hw - radius, -hd - radius, -hw, -hd - radius);
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: height,
-    bevelEnabled: true,
-    bevelThickness: Math.min(radius * 0.4, 0.06),
-    bevelSize: Math.min(radius * 0.4, 0.06),
-    bevelSegments: 4,
-    curveSegments: 8,
-  });
-  geo.rotateX(-Math.PI / 2);
-  geo.center();
-  return geo;
 }
 
 /**
@@ -264,9 +66,9 @@ function createRoundedBoxGeometry(
  * Lifecycle invariant (05-memory-and-lifecycle.md):
  * - Mount effect (`[]`) creates WebGLRenderer, Scene, Camera, lights, leather box,
  *   sleeve, shared PBR textures/materials/geometries, observers, and RAF loop ONCE.
- * - Data effect (`[entries, batchDirection, prefersReducedMotion]`) swaps ONLY per-slot
- *   rigs inside `slotsGroup` and disposes removed batch materials/textures without
- *   recreating the WebGL context.
+ * - Data effect (`[entries, batchDirection]`) swaps ONLY per-slot rigs inside
+ *   `slotsGroup` and disposes removed batch materials/textures without recreating
+ *   the WebGL context.
  */
 export function ThreeWatchDisplayBox({
   entries,
@@ -365,26 +167,18 @@ export function ThreeWatchDisplayBox({
     const height = container.clientHeight || 480;
 
     const scene = new THREE.Scene();
-
     const camera = new THREE.PerspectiveCamera(27, width / height, 0.1, 60);
-    const getEndZ = (w: number) =>
-      w < 640
-        ? OUTER_W * 1.15
-        : w < 1024
-          ? OUTER_W * 0.84
-          : Math.max(5.55, OUTER_W * 0.635);
-    const getEndY = (w: number) => (w < 640 ? 8.2 : w < 1024 ? 7.0 : 6.15);
 
-    const startY = width < 640 ? 15.5 : width < 1024 ? 12.8 : 11.4;
+    const startY = getCameraStartY(width);
     const startZ = 0.35;
     const midY = 3.2;
-    const midZ = getEndZ(width) * 1.2;
+    const midZ = getCameraEndZ(width) * 1.2;
 
     const reduceAtMount = prefersReducedMotionRef.current;
     camera.position.set(
       0,
-      reduceAtMount ? getEndY(width) : startY,
-      reduceAtMount ? getEndZ(width) : startZ,
+      reduceAtMount ? getCameraEndY(width) : startY,
+      reduceAtMount ? getCameraEndZ(width) : startZ,
     );
     camera.lookAt(0, 0, 0);
 
@@ -404,311 +198,9 @@ export function ThreeWatchDisplayBox({
 
     const revealClipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), -10);
 
-    // Balanced warm 3-point boutique lighting (shadow map capped at 512x512 per memory rule)
-    const ambient = new THREE.AmbientLight("#fff7eb", 0.62);
-    scene.add(ambient);
-
-    const keyLight = new THREE.DirectionalLight("#fffbf5", 1.12);
-    keyLight.position.set(3.2, 8.2, 5.4);
-    keyLight.castShadow = tier.enableShadows;
-    keyLight.shadow.mapSize.set(512, 512);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 26;
-    keyLight.shadow.camera.left = -9;
-    keyLight.shadow.camera.right = 9;
-    keyLight.shadow.camera.top = 7;
-    keyLight.shadow.camera.bottom = -7;
-    keyLight.shadow.bias = -0.0005;
-    scene.add(keyLight);
-
-    const frontBounce = new THREE.DirectionalLight("#f5e6d3", 0.54);
-    frontBounce.position.set(0, 2.2, 7.5);
-    scene.add(frontBounce);
-
-    const rimLight = new THREE.DirectionalLight("#ffffff", 0.36);
-    rimLight.position.set(-5.0, 5.5, -3.5);
-    scene.add(rimLight);
-
-    // Shared procedural PBR textures (painted ONCE on mount, never on batch swap)
-    const leatherTex = createLeatherTextures();
-    const lidTopTex = createLidTopTexture();
-    const suedeBayTex = createSuedeTextures("#cdc0ae");
-    const bolsterTex = createSuedeTextures("#e2d8c9");
-    const recessTex = createSuedeTextures("#2d2722");
-    const trayShadowTex = createSoftShadowTexture(0.28);
-    const watchShadowTex = createSoftShadowTexture(0.42);
-
-    const leatherMat = new THREE.MeshStandardMaterial({
-      map: leatherTex.map,
-      bumpMap: leatherTex.bumpMap,
-      bumpScale: 0.028,
-      roughness: 0.68,
-      metalness: 0.05,
-    });
-
-    const lidSideMat = new THREE.MeshStandardMaterial({
-      map: leatherTex.map,
-      bumpMap: leatherTex.bumpMap,
-      bumpScale: 0.026,
-      roughness: 0.66,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 1,
-    });
-
-    const lidTopMat = new THREE.MeshStandardMaterial({
-      map: lidTopTex,
-      bumpMap: leatherTex.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.64,
-      metalness: 0.06,
-      transparent: true,
-      opacity: 1,
-    });
-
-    const suedeMat = new THREE.MeshStandardMaterial({
-      map: suedeBayTex.map,
-      bumpMap: suedeBayTex.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.95,
-      metalness: 0,
-    });
-
-    const bolsterMat = new THREE.MeshStandardMaterial({
-      map: bolsterTex.map,
-      bumpMap: bolsterTex.bumpMap,
-      bumpScale: 0.016,
-      roughness: 0.96,
-      metalness: 0,
-    });
-
-    const recessMat = new THREE.MeshStandardMaterial({
-      map: recessTex.map,
-      bumpMap: recessTex.bumpMap,
-      bumpScale: 0.018,
-      roughness: 0.98,
-      metalness: 0,
-    });
-
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: "#c8ab7c",
-      roughness: 0.28,
-      metalness: 0.88,
-    });
-
-    const trayShadowMat = new THREE.MeshBasicMaterial({
-      map: trayShadowTex,
-      transparent: true,
-      depthWrite: false,
-    });
-
-    const watchShadowMat = new THREE.MeshBasicMaterial({
-      map: watchShadowTex,
-      transparent: true,
-      depthWrite: false,
-    });
-
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-
-    const boxGroup = new THREE.Group();
-    scene.add(boxGroup);
-
-    const slotsGroup = new THREE.Group();
-    boxGroup.add(slotsGroup);
-
-    // Shared slot geometries (reused across all batches)
-    const dividerGeo = new THREE.BoxGeometry(
-      SLOT_GAP * 0.72,
-      0.56,
-      TRAY_DEPTH - 0.04,
-    );
-    const outerSideBolsterGeo = createRoundedBoxGeometry(0.32, 0.34, 2.0, 0.1);
-    const endLipGeo = createRoundedBoxGeometry(
-      SLOT_WIDTH * 0.82,
-      0.3,
-      0.28,
-      0.09,
-    );
-    const cavityFloorGeo = createRoundedBoxGeometry(
-      SLOT_WIDTH * 0.62,
-      0.06,
-      1.64,
-      0.08,
-    );
-    const innerCushionGeo = createRoundedBoxGeometry(
-      SLOT_WIDTH * 0.56,
-      0.24,
-      1.5,
-      0.12,
-    );
-    const watchShadowGeo = new THREE.PlaneGeometry(1.24, 0.78);
-    const hitGeo = new THREE.BoxGeometry(
-      SLOT_WIDTH * 0.96,
-      2.1,
-      TRAY_DEPTH * 0.88,
-    );
-
-    const disposableGeos: THREE.BufferGeometry[] = [
-      dividerGeo,
-      outerSideBolsterGeo,
-      endLipGeo,
-      cavityFloorGeo,
-      innerCushionGeo,
-      watchShadowGeo,
-      hitGeo,
-    ];
-    const disposableMats: THREE.Material[] = [
-      leatherMat,
-      lidSideMat,
-      lidTopMat,
-      suedeMat,
-      bolsterMat,
-      recessMat,
-      brassMat,
-      trayShadowMat,
-      watchShadowMat,
-      hitMat,
-    ];
-    const disposableTex: THREE.Texture[] = [
-      leatherTex.map,
-      leatherTex.bumpMap,
-      lidTopTex,
-      suedeBayTex.map,
-      suedeBayTex.bumpMap,
-      bolsterTex.map,
-      bolsterTex.bumpMap,
-      recessTex.map,
-      recessTex.bumpMap,
-      trayShadowTex,
-      watchShadowTex,
-    ];
-
-    // Grounded soft studio shadow underneath tray
-    const trayShadowGeo = new THREE.PlaneGeometry(
-      OUTER_W * 1.18,
-      OUTER_D * 1.38,
-    );
-    disposableGeos.push(trayShadowGeo);
-    const trayShadow = new THREE.Mesh(trayShadowGeo, trayShadowMat);
-    trayShadow.rotation.x = -Math.PI / 2;
-    trayShadow.position.set(0, -0.56, 0.22);
-    boxGroup.add(trayShadow);
-
-    // Solid bottom slab
-    const trayBottomGeo = new THREE.BoxGeometry(OUTER_W, 0.22, OUTER_D);
-    disposableGeos.push(trayBottomGeo);
-    const trayBottom = new THREE.Mesh(trayBottomGeo, leatherMat);
-    trayBottom.position.y = -0.44;
-    trayBottom.castShadow = true;
-    trayBottom.receiveShadow = true;
-    boxGroup.add(trayBottom);
-
-    // Inner suede floor bed
-    const suedeFloorGeo = new THREE.BoxGeometry(TRAY_INNER_W, 0.08, TRAY_DEPTH);
-    disposableGeos.push(suedeFloorGeo);
-    const suedeFloor = new THREE.Mesh(suedeFloorGeo, suedeMat);
-    suedeFloor.position.y = -0.3;
-    suedeFloor.receiveShadow = true;
-    boxGroup.add(suedeFloor);
-
-    // 4 watertight closed leather walls
-    const frontBackGeo = new THREE.BoxGeometry(OUTER_W, WALL_H, WALL_THICK);
-    const sideWallGeo = new THREE.BoxGeometry(WALL_THICK, WALL_H, OUTER_D);
-    disposableGeos.push(frontBackGeo, sideWallGeo);
-
-    const wallCenterY = -0.33 + WALL_H / 2;
-
-    const backWall = new THREE.Mesh(frontBackGeo, leatherMat);
-    backWall.position.set(0, wallCenterY, -(TRAY_DEPTH + WALL_THICK) / 2);
-    backWall.castShadow = true;
-    backWall.receiveShadow = true;
-    boxGroup.add(backWall);
-
-    const frontWall = new THREE.Mesh(frontBackGeo, leatherMat);
-    frontWall.position.set(0, wallCenterY, (TRAY_DEPTH + WALL_THICK) / 2);
-    frontWall.castShadow = true;
-    frontWall.receiveShadow = true;
-    boxGroup.add(frontWall);
-
-    const leftWall = new THREE.Mesh(sideWallGeo, leatherMat);
-    leftWall.position.set(-(TRAY_INNER_W + WALL_THICK) / 2, wallCenterY, 0);
-    leftWall.castShadow = true;
-    leftWall.receiveShadow = true;
-    boxGroup.add(leftWall);
-
-    const rightWall = new THREE.Mesh(sideWallGeo, leatherMat);
-    rightWall.position.set((TRAY_INNER_W + WALL_THICK) / 2, wallCenterY, 0);
-    rightWall.castShadow = true;
-    rightWall.receiveShadow = true;
-    boxGroup.add(rightWall);
-
-    // Antique brass ring-pull drawer handle
-    const rosetteGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.05, 24);
-    rosetteGeo.rotateX(Math.PI / 2);
-    const pinGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.1, 16);
-    pinGeo.rotateX(Math.PI / 2);
-    const ringGeo = new THREE.TorusGeometry(0.16, 0.032, 14, 32);
-    disposableGeos.push(rosetteGeo, pinGeo, ringGeo);
-
-    const pullGroup = new THREE.Group();
-    pullGroup.position.set(0, wallCenterY, OUTER_D / 2 + 0.025);
-    pullGroup.add(new THREE.Mesh(rosetteGeo, brassMat));
-    const pin = new THREE.Mesh(pinGeo, brassMat);
-    pin.position.z = 0.05;
-    pullGroup.add(pin);
-    const ring = new THREE.Mesh(ringGeo, brassMat);
-    ring.position.set(0, -0.15, 0.08);
-    ring.rotation.x = -0.18;
-    pullGroup.add(ring);
-    boxGroup.add(pullGroup);
-
-    // Outer sliding sleeve
-    const sleeveGroup = new THREE.Group();
-    const sleeveGap = 0.08;
-    const sleeveThick = 0.09;
-    const sleeveH = WALL_H + 0.24 + sleeveGap;
-    const sleeveD = OUTER_D + sleeveGap * 2;
-    const sleeveCenterY = -0.44 + sleeveH / 2;
-
-    const sleeveTopGeo = new THREE.BoxGeometry(
-      SLEEVE_W,
-      sleeveThick,
-      sleeveD + sleeveThick * 2,
-    );
-    const sleeveSideGeo = new THREE.BoxGeometry(
-      SLEEVE_W,
-      sleeveH,
-      sleeveThick,
-    );
-    disposableGeos.push(sleeveTopGeo, sleeveSideGeo);
-
-    const sleeveTop = new THREE.Mesh(sleeveTopGeo, [
-      lidSideMat,
-      lidSideMat,
-      lidTopMat,
-      lidSideMat,
-      lidSideMat,
-      lidSideMat,
-    ]);
-    sleeveTop.position.set(0, sleeveCenterY + sleeveH / 2 - sleeveThick / 2, 0);
-    sleeveTop.castShadow = true;
-    sleeveTop.receiveShadow = true;
-    sleeveGroup.add(sleeveTop);
-
-    const sleeveFront = new THREE.Mesh(sleeveSideGeo, lidSideMat);
-    sleeveFront.position.set(0, sleeveCenterY, sleeveD / 2 + sleeveThick / 2);
-    sleeveFront.castShadow = true;
-    sleeveFront.receiveShadow = true;
-    sleeveGroup.add(sleeveFront);
-
-    const sleeveBack = new THREE.Mesh(sleeveSideGeo, lidSideMat);
-    sleeveBack.position.set(0, sleeveCenterY, -(sleeveD / 2 + sleeveThick / 2));
-    sleeveBack.castShadow = true;
-    sleeveBack.receiveShadow = true;
-    sleeveGroup.add(sleeveBack);
-
-    sleeveGroup.visible = !reduceAtMount;
-    boxGroup.add(sleeveGroup);
+    addWatchBoxLights(scene, tier.enableShadows);
+    const frame = createWatchBoxFrame(scene, !reduceAtMount);
+    const { boxGroup, sleeveGroup, lidSideMat, lidTopMat } = frame;
 
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -742,37 +234,13 @@ export function ThreeWatchDisplayBox({
       renderer.compile(scene, camera);
     };
 
-    const dialGeos = createSharedWatchDialGeometries();
-
     const sceneCtx: SharedBoxScene = {
-      slotsGroup,
+      frame,
       rigs: [],
       hitTargets: [],
       revealClipPlane,
-      boxGroup,
-      sleeveGroup,
-      sleeveW: SLEEVE_W,
       camera,
       container,
-      getEndY,
-      getEndZ,
-      sharedGeos: {
-        dividerGeo,
-        outerSideBolsterGeo,
-        endLipGeo,
-        cavityFloorGeo,
-        innerCushionGeo,
-        watchShadowGeo,
-        hitGeo,
-      },
-      dialGeos,
-      sharedMats: {
-        suedeMat,
-        bolsterMat,
-        recessMat,
-        watchShadowMat,
-        hitMat,
-      },
       resetHover,
       requestRender,
       compileScene,
@@ -879,7 +347,10 @@ export function ThreeWatchDisplayBox({
       if (disposed || !isInView || !isTabVisible) return;
 
       const nowMs = performance.now();
-      const dt = Math.min(MAX_FRAME_DELTA_SEC, Math.max(0.001, (nowMs - prevFrameMs) / 1000));
+      const dt = Math.min(
+        MAX_FRAME_DELTA_SEC,
+        Math.max(0.001, (nowMs - prevFrameMs) / 1000),
+      );
       prevFrameMs = nowMs;
       const smoothFactor = 1 - Math.exp(-RIG_SMOOTH_RATE * dt);
 
@@ -887,7 +358,8 @@ export function ThreeWatchDisplayBox({
       const clock = unboxClockRef.current;
       const warmupElapsedSec = (nowMs - clock.warmupStartedMs) / 1000;
       const canAdvanceUnbox =
-        clock.watchesReady || warmupElapsedSec >= UNBOX_TIMELINE.maxWarmupWaitSec;
+        clock.watchesReady ||
+        warmupElapsedSec >= UNBOX_TIMELINE.maxWarmupWaitSec;
       if (
         !reduceMotion &&
         !quickUnboxRef.current.active &&
@@ -898,8 +370,8 @@ export function ThreeWatchDisplayBox({
       }
       const elapsedSec = clock.elapsedSec;
       const currW = sceneCtx.container.clientWidth || 1280;
-      const endY = getEndY(currW);
-      const endZ = getEndZ(currW);
+      const endY = getCameraEndY(currW);
+      const endZ = getCameraEndZ(currW);
 
       const quick = quickUnboxRef.current;
       let quickUnboxReady = true;
@@ -1181,10 +653,7 @@ export function ThreeWatchDisplayBox({
       renderer.domElement.removeEventListener("click", handleClick);
 
       sceneCtxRef.current = null;
-      disposeSharedWatchDialGeometries(dialGeos);
-      for (const geo of disposableGeos) geo.dispose();
-      for (const mat of disposableMats) mat.dispose();
-      for (const tex of disposableTex) tex.dispose();
+      frame.dispose();
       renderer.forceContextLoss();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -1198,31 +667,11 @@ export function ThreeWatchDisplayBox({
     const ctx = sceneCtxRef.current;
     if (!ctx || entries.length === 0) return;
 
-    let cancelled = false;
-    const batchMats: THREE.Material[] = [];
-    const batchTex: THREE.Texture[] = [];
-    const rigs: SlotRig[] = [];
-    const hitTargets: THREE.Object3D[] = [];
+    const { frame, revealClipPlane, camera, container, resetHover, requestRender, compileScene } =
+      ctx;
+    const { boxGroup, slotsGroup, sleeveGroup, sharedGeos, dialGeos, sharedMats } =
+      frame;
 
-    const {
-      slotsGroup,
-      revealClipPlane,
-      boxGroup,
-      sleeveGroup,
-      sleeveW,
-      camera,
-      container,
-      getEndY,
-      getEndZ,
-      sharedGeos,
-      dialGeos,
-      sharedMats,
-      resetHover,
-      requestRender,
-      compileScene,
-    } = ctx;
-
-    // Clear previous batch hover state and run quick unbox on PREV / NEXT swap
     resetHover();
     const width = container.clientWidth || 1280;
     const reduceMotion = prefersReducedMotionRef.current;
@@ -1234,7 +683,7 @@ export function ThreeWatchDisplayBox({
         warmupStartedMs: performance.now(),
         watchesReady: true,
       };
-      camera.position.set(0, getEndY(width), getEndZ(width));
+      camera.position.set(0, getCameraEndY(width), getCameraEndZ(width));
       camera.lookAt(0, -0.04, 0.08);
 
       if (!reduceMotion && batchDirection) {
@@ -1255,7 +704,7 @@ export function ThreeWatchDisplayBox({
           revealClipPlane,
           fromX,
           0,
-          sleeveW,
+          SLEEVE_W,
           REVEAL_CLIP_CLOSED_MARGIN,
         );
       } else {
@@ -1281,251 +730,36 @@ export function ThreeWatchDisplayBox({
           revealClipPlane,
           boxGroup.position.x,
           0,
-          sleeveW,
+          SLEEVE_W,
           REVEAL_CLIP_CLOSED_MARGIN,
         );
       }
     }
 
-    const slotCount = entries.length;
-    const startX = -((slotCount - 1) * (SLOT_WIDTH + SLOT_GAP)) / 2;
-    let attachedWatchCount = 0;
-    let buildRafId = 0;
-    const pendingWatchBuilds: Array<() => void> = [];
-
-    const flushNextWatchBuild = () => {
-      buildRafId = 0;
-      if (cancelled) return;
-      const job = pendingWatchBuilds.shift();
-      if (job) {
-        job();
-      }
-      if (pendingWatchBuilds.length > 0) {
-        buildRafId = requestAnimationFrame(flushNextWatchBuild);
-      }
-    };
-
-    const scheduleWatchBuild = (job: () => void) => {
-      pendingWatchBuilds.push(job);
-      if (buildRafId === 0) {
-        buildRafId = requestAnimationFrame(flushNextWatchBuild);
-      }
-    };
-
-    entries.forEach((entry, index) => {
-      const slotX = startX + index * (SLOT_WIDTH + SLOT_GAP);
-
-      if (index > 0) {
-        const div = new THREE.Mesh(sharedGeos.dividerGeo, sharedMats.suedeMat);
-        div.position.set(slotX - (SLOT_WIDTH + SLOT_GAP) / 2, -0.04, 0);
-        div.castShadow = true;
-        div.receiveShadow = true;
-        slotsGroup.add(div);
-      }
-
-      const cradleGroup = new THREE.Group();
-      cradleGroup.position.set(slotX, -0.1, -0.08);
-      cradleGroup.rotation.x = 0.12;
-      slotsGroup.add(cradleGroup);
-
-      const leftBolster = new THREE.Mesh(
-        sharedGeos.outerSideBolsterGeo,
-        sharedMats.bolsterMat,
-      );
-      leftBolster.position.set(-SLOT_WIDTH * 0.34, 0.04, 0);
-      leftBolster.castShadow = true;
-      leftBolster.receiveShadow = true;
-      cradleGroup.add(leftBolster);
-
-      const rightBolster = new THREE.Mesh(
-        sharedGeos.outerSideBolsterGeo,
-        sharedMats.bolsterMat,
-      );
-      rightBolster.position.set(SLOT_WIDTH * 0.34, 0.04, 0);
-      rightBolster.castShadow = true;
-      rightBolster.receiveShadow = true;
-      cradleGroup.add(rightBolster);
-
-      const topLip = new THREE.Mesh(sharedGeos.endLipGeo, sharedMats.bolsterMat);
-      topLip.position.set(0, 0.02, -0.89);
-      topLip.castShadow = true;
-      topLip.receiveShadow = true;
-      cradleGroup.add(topLip);
-
-      const bottomLip = new THREE.Mesh(
-        sharedGeos.endLipGeo,
-        sharedMats.bolsterMat,
-      );
-      bottomLip.position.set(0, 0.02, 0.89);
-      bottomLip.castShadow = true;
-      bottomLip.receiveShadow = true;
-      cradleGroup.add(bottomLip);
-
-      const cavityFloor = new THREE.Mesh(
-        sharedGeos.cavityFloorGeo,
-        sharedMats.recessMat,
-      );
-      cavityFloor.position.set(0, -0.08, 0);
-      cavityFloor.receiveShadow = true;
-      cradleGroup.add(cavityFloor);
-
-      const innerCushion = new THREE.Mesh(
-        sharedGeos.innerCushionGeo,
-        sharedMats.bolsterMat,
-      );
-      innerCushion.position.set(0, -0.02, 0);
-      innerCushion.castShadow = true;
-      innerCushion.receiveShadow = true;
-      cradleGroup.add(innerCushion);
-
-      const watchShadow = new THREE.Mesh(
-        sharedGeos.watchShadowGeo,
-        sharedMats.watchShadowMat,
-      );
-      watchShadow.rotation.x = -Math.PI / 2;
-      watchShadow.position.set(0, 0.145, 0.12);
-      cradleGroup.add(watchShadow);
-
-      const itemGroup = new THREE.Group();
-      const { baseY, baseZ, restRotX, restScale } = SLOT_RIG_POSE;
-      const focusRotY = Math.max(
-        -SLOT_RIG_POSE.maxFocusYaw,
-        Math.min(SLOT_RIG_POSE.maxFocusYaw, -slotX * SLOT_RIG_POSE.focusYawPerUnitX),
-      );
-      itemGroup.position.set(slotX, baseY, baseZ);
-      slotsGroup.add(itemGroup);
-
-      const modelGroup = new THREE.Group();
-      modelGroup.rotation.x = restRotX;
-      modelGroup.scale.setScalar(restScale);
-      itemGroup.add(modelGroup);
-
-      const hitMesh = new THREE.Mesh(sharedGeos.hitGeo, sharedMats.hitMat);
-      hitMesh.position.set(slotX, 0.45, baseZ);
-      hitMesh.userData = { productId: entry.product.id };
-      slotsGroup.add(hitMesh);
-      hitTargets.push(hitMesh);
-
-      const rig: SlotRig = {
-        productId: entry.product.id,
-        itemGroup,
-        modelGroup,
-        shadowMesh: watchShadow,
-        baseY,
-        baseZ,
-        restRotX,
-        focusRotY,
-        currentLift: 0,
-        currentZ: 0,
-        currentRotX: restRotX,
-        currentRotY: 0,
-        currentScale: restScale,
-      };
-      rigs.push(rig);
-
-      const glbSrc = entry.meta.glbSrc ?? DEFAULT_WATCH_GLB_SRC;
-      const finish = entry.meta.swatchFinish;
-      void getCachedWatchGlbTemplate(glbSrc)
-        .then((template) => {
-          if (cancelled) return;
-          // Stagger CPU texture recoloring & dial canvas painting 1 watch per frame
-          // so the main thread never stalls mid-tilt or mid-unbox.
-          scheduleWatchBuild(() => {
-            if (cancelled) return;
-            const instance = template.clone(true);
-            instance.traverse((child) => {
-              if (child instanceof THREE.Mesh) {
-                // Cradle already renders a soft grounded shadow plane; skip 215k-tri shadow-map pass
-                child.castShadow = false;
-                child.receiveShadow = true;
-                const rawMats = Array.isArray(child.material)
-                  ? child.material
-                  : [child.material];
-                const clonedMats = rawMats.map((m) => {
-                  const clone = m.clone();
-                  clone.clippingPlanes = [revealClipPlane];
-
-                  if (clone instanceof THREE.MeshStandardMaterial && finish) {
-                    if (clone.map) {
-                      const tintedMap = createRecoloredWatchBaseColorTexture(
-                        clone.map,
-                        clone.metalnessMap ?? clone.roughnessMap ?? null,
-                        finish,
-                      );
-                      if (tintedMap) {
-                        clone.map = tintedMap;
-                        batchTex.push(tintedMap);
-                      }
-                    }
-                    if (finish.roughness !== undefined) {
-                      clone.roughness = finish.roughness;
-                    }
-                    if (finish.metalness !== undefined) {
-                      clone.metalness = finish.metalness;
-                    }
-                    clone.needsUpdate = true;
-                  }
-
-                  batchMats.push(clone);
-                  return clone;
-                });
-                child.material = Array.isArray(child.material)
-                  ? clonedMats
-                  : clonedMats[0];
-              }
-            });
-            if (finish) {
-              const dialAssembly = createWatchDialAssembly(
-                dialGeos,
-                finish,
-                revealClipPlane,
-              );
-              batchMats.push(...dialAssembly.materials);
-              batchTex.push(...dialAssembly.textures);
-              instance.add(dialAssembly.group);
-            }
-            modelGroup.add(instance);
-            attachedWatchCount += 1;
-
-            if (attachedWatchCount >= slotCount) {
-              // Pre-compile all watch/dial shaders under the closed lid before leaving top view
-              compileScene();
-              unboxClockRef.current.watchesReady = true;
-            }
-            requestRender();
-          });
-        })
-        .catch((err) => {
-          if (!cancelled) {
-            attachedWatchCount += 1;
-            if (attachedWatchCount >= slotCount) {
-              unboxClockRef.current.watchesReady = true;
-            }
-            console.warn(
-              `Failed to load 3D watch model for ${entry.product.id} (${glbSrc}):`,
-              err,
-            );
-            requestRender();
-          }
-        });
+    const populated = populateWatchSlots({
+      entries,
+      slotsGroup,
+      revealClipPlane,
+      sharedGeos,
+      dialGeos,
+      sharedMats,
+      onAllWatchesReady: () => {
+        if (!skipUnbox) {
+          compileScene();
+        }
+        unboxClockRef.current.watchesReady = true;
+      },
+      onFrameNeeded: requestRender,
     });
 
-    ctx.rigs = rigs;
-    ctx.hitTargets = hitTargets;
+    ctx.rigs = populated.rigs;
+    ctx.hitTargets = populated.hitTargets;
     requestRender();
 
     return () => {
-      cancelled = true;
-      if (buildRafId !== 0) {
-        cancelAnimationFrame(buildRafId);
-        buildRafId = 0;
-      }
-      pendingWatchBuilds.length = 0;
       ctx.rigs = [];
       ctx.hitTargets = [];
-      slotsGroup.clear();
-      for (const mat of batchMats) mat.dispose();
-      for (const tex of batchTex) tex.dispose();
+      populated.dispose();
     };
   }, [entries, batchDirection]);
 
