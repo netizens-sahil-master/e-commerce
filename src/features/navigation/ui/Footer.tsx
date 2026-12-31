@@ -35,28 +35,28 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
   {
     title: "KIDS' WEAR",
     links: [
-      { label: "Ribbed Knits", href: ROUTES.lookbook },
-      { label: "Cotton Basics", href: ROUTES.lookbook },
-      { label: "Easy Trousers", href: ROUTES.lookbook },
-      { label: "Sets", href: ROUTES.lookbook },
+      { label: "Clothing", href: ROUTES.kidsWearClothing },
+      { label: "Footwear", href: ROUTES.kidsWearFootwear },
+      { label: "Bags", href: ROUTES.kidsWearBags },
+      { label: "Overview", href: ROUTES.kidsWear },
     ],
   },
   {
     title: "FOOTWEAR",
     links: [
-      { label: "Suede Trainers", href: ROUTES.lookbook },
-      { label: "Court Sneakers", href: ROUTES.lookbook },
-      { label: "Daily Classics", href: ROUTES.lookbook },
-      { label: "New Arrivals", href: ROUTES.lookbook },
+      { label: "Men's Footwear", href: ROUTES.mensWearFootwear },
+      { label: "Women's Footwear", href: ROUTES.womensWearFootwear },
+      { label: "Kids' Footwear", href: ROUTES.kidsWearFootwear },
+      { label: "Lookbook", href: ROUTES.lookbook },
     ],
   },
   {
     title: "ACCESSORIES",
     links: [
-      { label: "Watches", href: ROUTES.lookbook },
-      { label: "Timepieces", href: ROUTES.lookbook },
-      { label: "Bags & Carry", href: ROUTES.lookbook },
-      { label: "Canvas Totes", href: ROUTES.lookbook },
+      { label: "Men's Watches", href: ROUTES.mensWearWatches },
+      { label: "Women's Watches", href: ROUTES.womensWearWatches },
+      { label: "Men's Bags", href: ROUTES.mensWearBags },
+      { label: "Women's Bags", href: ROUTES.womensWearBags },
     ],
   },
   {

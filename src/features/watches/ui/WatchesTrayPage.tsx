@@ -28,15 +28,28 @@ const ThreeWatchDisplayBox = dynamic(
 export interface WatchesTrayPageProps {
   products: Product[];
   metaList: WatchShowcaseMeta[];
+  title?: string;
+  subtitle?: string;
+  backLabel?: string;
+  backHoverLabel?: string;
+  backFallbackHref?: string;
 }
 
 /**
- * Pure, Focused 3D Collector's Watch Display Box Page (/watches):
+ * Pure, Focused 3D Collector's Watch Display Box Page:
  * - No watch pre-selected by default (all 4 rest calmly in their cradles).
  * - < PREV  01/0N  NEXT > locked while unboxing or sliding to prevent spam/lag.
  * - Clean Header + 3D Watch Box only (details/cart workbench comes next).
  */
-export function WatchesTrayPage({ products, metaList }: WatchesTrayPageProps) {
+export function WatchesTrayPage({
+  products,
+  metaList,
+  title = "Watches",
+  subtitle = "Hand-finished chronographs, field steel & dress timepieces.",
+  backLabel = "Watches // Collector Box",
+  backHoverLabel = "Back to home",
+  backFallbackHref = ROUTES.home,
+}: WatchesTrayPageProps) {
   const prefersReducedMotion = useReducedMotion();
 
   const [batchIndex, setBatchIndex] = useState(0);
@@ -116,15 +129,15 @@ export function WatchesTrayPage({ products, metaList }: WatchesTrayPageProps) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <BackButton
-              label="Watches // Collector Box"
-              hoverLabel="Back to home"
-              fallbackHref={ROUTES.home}
+              label={backLabel}
+              hoverLabel={backHoverLabel}
+              fallbackHref={backFallbackHref}
             />
             <h1 className="mt-1 font-serif text-4xl font-medium tracking-tight text-fg sm:text-5xl">
-              Watches
+              {title}
             </h1>
             <p className="mt-1 text-xs text-fg-muted sm:text-sm">
-              Hand-finished chronographs, field steel &amp; dress timepieces.
+              {subtitle}
             </p>
           </div>
 

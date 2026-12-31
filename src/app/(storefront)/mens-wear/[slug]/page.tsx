@@ -1,16 +1,12 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   getAllMensWearRailSlugs,
   getMensWearRailBySlug,
 } from "@/data/categories/category-rail.data";
-import { getAllProducts } from "@/data/products/product.repository";
-import { CategoryRailExperience } from "@/features/category-rail/ui/CategoryRailExperience";
-import { CategoryPageSkeleton } from "@/features/category-rail/ui/CategoryRailSkeleton";
 import { ROUTES } from "@/shared/config/routes";
 
-export interface MensWearCategoryRouteProps {
+export interface LegacyMensWearCategoryProps {
   params: Promise<{ slug: string }>;
 }
 
@@ -18,49 +14,28 @@ export function generateStaticParams() {
   return getAllMensWearRailSlugs().map((slug) => ({ slug }));
 }
 
-export async function generateMetadata({
+async function LegacyMensWearCategoryRedirectContent({
   params,
-}: MensWearCategoryRouteProps): Promise<Metadata> {
+}: LegacyMensWearCategoryProps) {
   const { slug } = await params;
-  const collection = getMensWearRailBySlug(slug);
 
-  if (!collection) {
-    return { title: "Collection Not Found" };
-  }
-
-  return {
-    title: `${collection.title} — Men's Wear`,
-    description: collection.description,
-  };
-}
-
-async function MensWearCategoryContent({ params }: MensWearCategoryRouteProps) {
-  const { slug } = await params;
-  const collection = getMensWearRailBySlug(slug);
-
-  if (!collection) {
+  if (!getMensWearRailBySlug(slug)) {
     notFound();
   }
 
-  const products = getAllProducts();
-
-  return (
-    <main className="flex-1">
-      <CategoryRailExperience
-        collection={collection}
-        products={products}
-        backFallbackHref={ROUTES.mensWear}
-        backHoverLabel="Back to Men's Wear"
-      />
-    </main>
-  );
+  return redirect(ROUTES.mensWearCategory(slug));
 }
 
-export default function MensWearCategoryPage(props: MensWearCategoryRouteProps) {
+/**
+ * Preserves legacy `/mens-wear/<clothing-slug>` URLs by redirecting to the
+ * canonical department-scoped `/mens-wear/clothing/<slug>` route.
+ */
+export default function LegacyMensWearCategoryRedirect(
+  props: LegacyMensWearCategoryProps,
+) {
   return (
-    <Suspense fallback={<CategoryPageSkeleton />}>
-      <MensWearCategoryContent {...props} />
+    <Suspense fallback={null}>
+      <LegacyMensWearCategoryRedirectContent {...props} />
     </Suspense>
   );
 }
-
