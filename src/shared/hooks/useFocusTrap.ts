@@ -73,7 +73,7 @@ export function useFocusTrap(
       cancelAnimationFrame(rafId);
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = originalOverflow;
-      previouslyFocused?.focus();
+      previouslyFocused?.focus({ preventScroll: true });
     };
   }, [isOpen, containerRef, onClose]);
 }
