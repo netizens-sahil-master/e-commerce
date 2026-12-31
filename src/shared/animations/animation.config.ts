@@ -65,6 +65,10 @@ export const animationConfig = {
     dragFollowFactor: 0.45,
     clickSuppressDistancePx: 8,
   },
+  departmentHub: {
+    reducedDuration: 0.1,
+    previewDuration: 0.36,
+  },
   mensWearRing: {
     spring: { stiffness: 115, damping: 24, mass: 0.95 },
     reducedSpring: { stiffness: 1000, damping: 100 },

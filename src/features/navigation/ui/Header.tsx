@@ -6,7 +6,7 @@ import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useWishlistStore } from "@/features/wishlist/model/wishlist.store";
 import { OMNI_FLIGHT_EVENTS } from "@/shared/animations";
-import { ROUTES } from "@/shared/config/routes";
+import { isNavRouteActive, ROUTES } from "@/shared/config/routes";
 import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
 import { cn } from "@/shared/lib/utils";
@@ -255,19 +255,29 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
             aria-label="Primary navigation"
             className="hidden items-center gap-6 lg:flex xl:gap-8"
           >
-            {siteConfig.navLinks.map((item) => (
-              <AppLink
-                key={item.label}
-                href={item.href}
-                className="group relative py-1 text-xs font-medium tracking-wide text-white/90 transition-opacity hover:text-white"
-              >
-                <span>{item.label}</span>
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0 bottom-0 left-0 h-px origin-left scale-x-0 bg-white transition-transform duration-300 ease-out group-hover:scale-x-100"
-                />
-              </AppLink>
-            ))}
+            {siteConfig.navLinks.map((item) => {
+              const isActive = isNavRouteActive(pathname, item.href);
+              return (
+                <AppLink
+                  key={item.label}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "group relative py-1 text-xs font-medium tracking-wide transition-opacity hover:text-white",
+                    isActive ? "text-white" : "text-white/90",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute right-0 bottom-0 left-0 h-px origin-left bg-white transition-transform duration-300 ease-out group-hover:scale-x-100",
+                      isActive ? "scale-x-100" : "scale-x-0",
+                    )}
+                  />
+                </AppLink>
+              );
+            })}
           </nav>
 
           {/* Right: Expandable Search Pill + Wishlist Heart + Solid Dark Bag Pill */}
