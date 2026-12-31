@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { motion } from "motion/react";
 import { animationConfig } from "@/shared/animations";
 import { ROUTES } from "@/shared/config/routes";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
+import { handleSamePageScroll } from "@/shared/lib/scroll";
 import { AppLink } from "@/shared/ui";
 
 interface FooterLinkGroup {
@@ -74,6 +76,7 @@ const FOOTER_GROUPS: FooterLinkGroup[] = [
  * Full-bleed dark editorial footer for OMNI Clothing Atelier.
  */
 export function Footer() {
+  const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
@@ -174,6 +177,9 @@ export function Footer() {
                     <li key={`${group.title}-${link.label}`}>
                       <AppLink
                         href={link.href}
+                        onClick={(event) =>
+                          handleSamePageScroll(event, link.href, pathname)
+                        }
                         className="text-xs text-white/60 transition-colors hover:text-white"
                       >
                         {link.label}
@@ -224,15 +230,33 @@ export function Footer() {
             WOMEN&apos;S • MEN&apos;S • KIDS&apos; • FOOTWEAR • WATCHES • BAGS
           </p>
           <div className="flex items-center gap-3">
-            <AppLink href={ROUTES.featured} className="hover:text-white/80">
+            <AppLink
+              href={ROUTES.featured}
+              onClick={(event) =>
+                handleSamePageScroll(event, ROUTES.featured, pathname)
+              }
+              className="hover:text-white/80"
+            >
               PRIVACY POLICY
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href={ROUTES.featured} className="hover:text-white/80">
+            <AppLink
+              href={ROUTES.featured}
+              onClick={(event) =>
+                handleSamePageScroll(event, ROUTES.featured, pathname)
+              }
+              className="hover:text-white/80"
+            >
               TERMS
             </AppLink>
             <span aria-hidden="true">•</span>
-            <AppLink href={ROUTES.lookbook} className="hover:text-white/80">
+            <AppLink
+              href={ROUTES.lookbook}
+              onClick={(event) =>
+                handleSamePageScroll(event, ROUTES.lookbook, pathname)
+              }
+              className="hover:text-white/80"
+            >
               STORES & LOCATIONS
             </AppLink>
           </div>

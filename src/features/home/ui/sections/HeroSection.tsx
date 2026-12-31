@@ -3,32 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
-  ArrowUpRight,
-  Check,
   ChevronLeft,
   ChevronRight,
   Pause,
   Play,
-  ShoppingBag,
-  X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { productsData } from "@/data/products/products.data";
-import {
-  findMatchingVariant,
-  getDefaultSelection,
-  resolveVariantPrice,
-} from "@/entities/product/model/product.selectors";
-import { getPrimaryImage } from "@/entities/product/model/product.utils";
-import { ROUTES } from "@/shared/config/routes";
-import { useCartStore } from "@/features/cart/model/cart.store";
 import type { HeroSectionConfig } from "@/features/home/model/homepage.types";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useReducedMotion } from "@/shared/hooks/useReducedMotion";
 import { normalizeIndex } from "@/shared/lib/carousel";
-import { formatMoney } from "@/shared/lib/formatters";
 import { cn } from "@/shared/lib/utils";
-import { AppImage, AppLink } from "@/shared/ui";
+import { AppImage } from "@/shared/ui";
 
 export interface HeroSectionProps {
   config: HeroSectionConfig;
@@ -38,8 +24,6 @@ interface HeroSlide {
   id: string;
   src: string;
   alt: string;
-  sceneTitle: string;
-  productSlugs: string[];
 }
 
 const HERO_SLIDES: HeroSlide[] = [
@@ -47,22 +31,16 @@ const HERO_SLIDES: HeroSlide[] = [
     id: "slide-01",
     src: "/media/studio/banners/hero-slide-01.webp",
     alt: "Tailored camel wool coat in sunlit concrete architectural courtyard",
-    sceneTitle: "Tailored Outerwear & Apparel — Shop the Scene",
-    productSlugs: ["linen-overshirt", "canvas-tote"],
   },
   {
     id: "slide-02",
     src: "/media/studio/banners/hero-slide-03.webp",
     alt: "Close-up of tailored camel wool coat lapel and horn button on warm timber table",
-    sceneTitle: "Tailored Wool Coats & Details — Shop the Scene",
-    productSlugs: ["woolen-jacket", "linen-overshirt"],
   },
   {
     id: "slide-03",
     src: "/media/studio/banners/hero-slide-02.webp",
     alt: "Man in tailored brown wool overcoat and knit sweater carrying a leather weekender bag on a city street",
-    sceneTitle: "City Tailoring & Travel Carry — Shop the Scene",
-    productSlugs: ["multi-color-shirt", "canvas-tote"],
   },
 ];
 
@@ -78,14 +56,11 @@ export function HeroSection({ config }: HeroSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const snapLockRef = useRef(false);
   const snapLockTimerRef = useRef<number | null>(null);
-  const addedSlugTimerRef = useRef<number | null>(null);
   const [stepCount, setStepCount] = useState(0);
   const [lastDirection, setLastDirection] = useState<1 | -1>(1);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(true);
   const [isHeroInView, setIsHeroInView] = useState(true);
-  const [sceneModalOpen, setSceneModalOpen] = useState(false);
-  const [addedSlug, setAddedSlug] = useState<string | null>(null);
 
   // Track tab visibility so background tabs never pile up carousel ticks or freeze mid-transition
   useEffect(() => {
@@ -115,7 +90,7 @@ export function HeroSection({ config }: HeroSectionProps) {
 
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el || !isLgDesktop || sceneModalOpen) return;
+    if (!el || !isLgDesktop) return;
 
     const handleWheel = (event: WheelEvent) => {
       if (snapLockRef.current) {
@@ -148,7 +123,7 @@ export function HeroSection({ config }: HeroSectionProps) {
       }
       snapLockRef.current = false;
     };
-  }, [isLgDesktop, prefersReducedMotion, sceneModalOpen]);
+  }, [isLgDesktop, prefersReducedMotion]);
 
   const totalSlides = HERO_SLIDES.length;
   const activeSlideIndex = normalizeIndex(stepCount, totalSlides);
@@ -157,7 +132,6 @@ export function HeroSection({ config }: HeroSectionProps) {
   const canAutoAdvance =
     isPlaying &&
     !prefersReducedMotion &&
-    !sceneModalOpen &&
     isTabVisible &&
     isHeroInView;
 
@@ -199,36 +173,6 @@ export function HeroSection({ config }: HeroSectionProps) {
     if (diff > 1) diff -= totalSlides;
     if (diff < -1) diff += totalSlides;
     return diff;
-  };
-
-  const sceneProducts = productsData.filter((p) =>
-    activeSlide.productSlugs.includes(p.slug),
-  );
-
-  useEffect(() => {
-    return () => {
-      if (addedSlugTimerRef.current !== null) {
-        window.clearTimeout(addedSlugTimerRef.current);
-        addedSlugTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const handleQuickAddSceneProduct = (slug: string) => {
-    const product = productsData.find((p) => p.slug === slug);
-    if (!product) return;
-    const sel = getDefaultSelection(product);
-    const variant = findMatchingVariant(product, sel) ?? product.variants[0];
-    if (!variant || !variant.available) return;
-    useCartStore.getState().addItem(product.id, variant.id, 1, ROUTES.home);
-    setAddedSlug(slug);
-    if (addedSlugTimerRef.current !== null) {
-      window.clearTimeout(addedSlugTimerRef.current);
-    }
-    addedSlugTimerRef.current = window.setTimeout(() => {
-      setAddedSlug((curr) => (curr === slug ? null : curr));
-      addedSlugTimerRef.current = null;
-    }, 1500);
   };
 
   return (
@@ -357,37 +301,11 @@ export function HeroSection({ config }: HeroSectionProps) {
       </div>
 
       {/* Bottom Controls Bar */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-4 px-4 pb-5 sm:px-8 sm:pb-7">
-        {/* Bottom-Left Floating Pill: Now Playing / Shop the Scene */}
-        <button
-          type="button"
-          onClick={() => setSceneModalOpen(true)}
-          className="pointer-events-auto group flex max-w-[290px] items-center gap-3 rounded-2xl border border-white/25 bg-white/15 p-2 pr-4 text-left text-white shadow-[0_8px_32px_rgba(0,0,0,0.2)] backdrop-blur-md transition-all duration-300 hover:bg-white/22 sm:max-w-sm"
-        >
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/20">
-            <AppImage
-              src={activeSlide.src}
-              alt={activeSlide.alt}
-              fill
-              sizes="48px"
-              draggable={false}
-              className="pointer-events-none select-none object-cover transition-transform duration-500 group-hover:scale-105 [-webkit-touch-callout:none] [-webkit-user-drag:none]"
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-medium tracking-wide text-white/75">
-              Now playing:
-            </p>
-            <p className="truncate text-xs font-medium text-white">
-              {activeSlide.sceneTitle}
-            </p>
-          </div>
-        </button>
-
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-end gap-4 px-4 pb-5 sm:px-8 sm:pb-7">
         {/* Bottom-Center Indicator: SCROLL TO DISCOVER */}
         <a
           href="#lookbook"
-          className="pointer-events-auto hidden flex-col items-center gap-2 text-white/90 transition-opacity hover:text-white lg:flex"
+          className="pointer-events-auto hidden flex-col items-center gap-2 text-white/90 transition-opacity hover:text-white lg:absolute lg:bottom-7 lg:left-1/2 lg:flex lg:-translate-x-1/2"
         >
           <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-[0.22em]">
             SCROLL TO DISCOVER
@@ -457,113 +375,6 @@ export function HeroSection({ config }: HeroSectionProps) {
           </div>
         </div>
       </div>
-
-      {/* Quick-Shop the Scene Modal */}
-      <AnimatePresence>
-        {sceneModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-4 backdrop-blur-sm sm:items-center"
-            onClick={() => setSceneModalOpen(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: HERO_EASE }}
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Shop the scene"
-              className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-bg p-5 text-fg shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-fg-muted">
-                    Scene {String(activeSlideIndex + 1).padStart(2, "0")} · Featured Pieces
-                  </p>
-                  <h2 className="mt-1 font-serif text-xl font-medium text-fg">
-                    {activeSlide.sceneTitle.replace(" — Shop the Scene", "")}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close shop the scene"
-                  onClick={() => setSceneModalOpen(false)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border text-fg-muted hover:text-fg"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {sceneProducts.map((product) => {
-                  const img = getPrimaryImage(product);
-                  const defVariant =
-                    findMatchingVariant(product, getDefaultSelection(product)) ??
-                    product.variants[0];
-                  const price = resolveVariantPrice(product, defVariant);
-                  const isAdded = addedSlug === product.slug;
-
-                  return (
-                    <div
-                      key={product.id}
-                      className="flex items-center gap-4 rounded-xl border border-border/80 bg-surface p-3"
-                    >
-                      <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-bg">
-                        {img && (
-                          <AppImage
-                            src={img.src}
-                            alt={img.alt}
-                            fill
-                            sizes="64px"
-                            className="object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <AppLink
-                          href={`/products/${product.slug}`}
-                          onClick={() => setSceneModalOpen(false)}
-                          className="inline-flex items-center gap-1 font-serif text-base font-medium text-fg hover:underline"
-                        >
-                          <span className="truncate">{product.name}</span>
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                        </AppLink>
-                        <p className="mt-0.5 font-mono text-xs text-fg-muted tabular-nums">
-                          {formatMoney(price.price.amountMinor, {
-                            currency: price.price.currency,
-                          })}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickAddSceneProduct(product.slug)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-xs font-medium text-accent-fg transition-opacity hover:opacity-90"
-                      >
-                        {isAdded ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <ShoppingBag className="h-3.5 w-3.5" />
-                            <span>Add</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   );
 }

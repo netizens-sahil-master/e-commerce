@@ -44,6 +44,9 @@ export const animationConfig = {
     inspectScrollDelayMs: 120,
     closeScrollDurationMs: 500,
   },
+  scroll: {
+    smoothDurationMs: 650,
+  },
   categoryCarousel: {
     reducedDuration: 0.1,
     labelDuration: 0.22,

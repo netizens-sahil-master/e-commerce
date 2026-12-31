@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { isNavRouteActive } from "@/shared/config/routes";
 import { siteConfig } from "@/shared/config/site.config";
+import { handleSamePageScroll } from "@/shared/lib/scroll";
 import { cn } from "@/shared/lib/utils";
 import { AppLink, Drawer, Stack } from "@/shared/ui";
 
@@ -27,7 +28,10 @@ export function MobileMenu({ open, onClose }: MobileMenuProps) {
               <AppLink
                 key={item.href + item.label}
                 href={item.href}
-                onClick={onClose}
+                onClick={(event) => {
+                  handleSamePageScroll(event, item.href, pathname);
+                  onClose();
+                }}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "rounded-sm px-2 py-2.5 font-serif text-2xl font-medium transition-colors hover:bg-surface",

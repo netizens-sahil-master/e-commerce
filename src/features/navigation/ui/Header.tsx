@@ -9,6 +9,10 @@ import { OMNI_FLIGHT_EVENTS } from "@/shared/animations";
 import { isNavRouteActive, ROUTES } from "@/shared/config/routes";
 import { siteConfig } from "@/shared/config/site.config";
 import { useHasHydrated } from "@/shared/hooks/useHasHydrated";
+import {
+  cancelActiveSmoothScroll,
+  handleSamePageScroll,
+} from "@/shared/lib/scroll";
 import { cn } from "@/shared/lib/utils";
 import { AppLink } from "@/shared/ui";
 import { MobileMenu } from "./MobileMenu";
@@ -178,6 +182,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
         window.clearTimeout(wishlistPulseTimerRef.current);
         wishlistPulseTimerRef.current = null;
       }
+      cancelActiveSmoothScroll();
       setBagJustLanded(false);
       setWishlistJustLanded(false);
       setPendingBagFlights([]);
@@ -244,6 +249,7 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
 
             <AppLink
               href={ROUTES.home}
+              onClick={(event) => handleSamePageScroll(event, ROUTES.home, pathname)}
               className="truncate text-sm font-bold tracking-[0.06em] text-white sm:text-base"
             >
               {siteConfig.name}
@@ -261,6 +267,9 @@ export function Header({ cartCount = 0, onOpenCart }: HeaderProps) {
                 <AppLink
                   key={item.label}
                   href={item.href}
+                  onClick={(event) =>
+                    handleSamePageScroll(event, item.href, pathname)
+                  }
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "group relative py-1 text-xs font-medium tracking-wide transition-opacity hover:text-white",
